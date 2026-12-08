@@ -4,7 +4,6 @@ import { DISTRICT_INFO, PLACES } from './data/bhavnagarData.js';
 import { INITIAL_CITIZENS } from './data/citizens.js';
 
 const STORAGE_KEY = 'bhavnagar_citizens_v1';
-const PROMPT_SEEN_KEY = 'bhavnagar_house_prompt_seen_v1';
 
 function loadCitizens() {
   try {
@@ -48,18 +47,8 @@ export default function App() {
 
   // Show "Build a house in your name" prompt 10 seconds after opening (optional, skippable)
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem(PROMPT_SEEN_KEY)) return;
-    } catch {
-      // ignore
-    }
     const timer = setTimeout(() => {
       setShowAddModal(true);
-      try {
-        sessionStorage.setItem(PROMPT_SEEN_KEY, '1');
-      } catch {
-        // ignore
-      }
     }, 10000);
     return () => clearTimeout(timer);
   }, []);
