@@ -86,10 +86,13 @@ export default function App() {
     [selectedId]
   );
 
-  const selectedTalukaCitizens = useMemo(
-    () => (selectedPlace ? citizens.filter((c) => c.taluka === selectedPlace.id) : []),
-    [citizens, selectedPlace]
-  );
+  const selectedTalukaCitizens = useMemo(() => {
+    if (!selectedPlace) return [];
+    const list = citizens.filter((c) => c.taluka === selectedPlace.id);
+    const q = searchQuery.trim().toLowerCase().replace(/^@/, '');
+    if (!q) return list;
+    return list.filter((c) => c.handle.toLowerCase().replace(/^@/, '').includes(q));
+  }, [citizens, selectedPlace, searchQuery]);
 
   // Auto-Tour cycles through the 6 hero landmarks
   useEffect(() => {
@@ -116,6 +119,7 @@ export default function App() {
     setAutoTour(false);
     setHighlightedCitizen(null);
     setActiveCitizen(null);
+    setSearchQuery('');
     setSelectedId(id);
     setFlyCounter((c) => c + 1);
   };
@@ -124,22 +128,9 @@ export default function App() {
     setAutoTour(false);
     setHighlightedCitizen(null);
     setActiveCitizen(null);
+    setSearchQuery('');
     setSelectedId(null);
     setFlyCounter((c) => c + 1);
-  };
-
-  const handleSearchCitizen = (e) => {
-    e.preventDefault();
-    const q = searchQuery.trim().toLowerCase().replace(/^@/, '');
-    if (!q) return;
-    const match = citizens.find((c) => c.handle.toLowerCase().replace(/^@/, '').includes(q));
-    if (match) {
-      setAutoTour(false);
-      setHighlightedCitizen(match.handle);
-      setActiveCitizen(match);
-      setSelectedId(match.taluka);
-      setFlyCounter((c) => c + 1);
-    }
   };
 
   const handleAddCitizen = (e) => {
@@ -199,14 +190,6 @@ export default function App() {
         </div>
 
         <div className="top-actions">
-          <form className="search-box" onSubmit={handleSearchCitizen}>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={lang === 'gu' ? '🔍 @Instagram ID શોધો...' : '🔍 Find @Instagram ID...'}
-            />
-          </form>
           <button
             type="button"
             className="pill-btn insta"
@@ -332,24 +315,35 @@ export default function App() {
                   + {lang === 'gu' ? 'ઉમેરો' : 'Add'}
                 </button>
               </div>
+              {citizens.some((c) => c.taluka === selectedPlace.id) && (
+                <input
+                  type="text"
+                  className="taluka-citizen-search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={lang === 'gu' ? '🔍 @ID શોધો...' : '🔍 Filter @ID...'}
+                />
+              )}
               {selectedTalukaCitizens.length === 0 ? (
                 <p className="no-citizens">
                   {lang === 'gu'
-                    ? 'હજુ કોઈ ઉમેરાયું નથી — તમારું @ID ઉમેરો!'
-                    : 'No citizens yet — add the first @ID!'}
+                    ? 'હજુ કોઈ ઘર બન્યું નથી — તમારું ઘર બનાવો!'
+                    : 'No houses yet — build the first one!'}
                 </p>
               ) : (
                 <div className="citizen-chips">
                   {selectedTalukaCitizens.map((c) => (
-                    <a
+                    <button
                       key={c.handle}
-                      href={`https://instagram.com/${c.handle.replace(/^@/, '')}`}
-                      target="_blank"
-                      rel="noreferrer"
+                      type="button"
+                      onClick={() => {
+                        setHighlightedCitizen(c.handle);
+                        setActiveCitizen(c);
+                      }}
                       className={`citizen-chip ${highlightedCitizen === c.handle ? 'active' : ''}`}
                     >
-                      {c.handle}
-                    </a>
+                      🏠 {c.handle}
+                    </button>
                   ))}
                 </div>
               )}

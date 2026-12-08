@@ -500,7 +500,26 @@ body,
   overflow-y: auto;
 }
 
+.taluka-citizen-search {
+  width: 100%;
+  border: 1px solid rgba(244, 114, 182, 0.4);
+  background: rgba(0, 0, 0, 0.3);
+  color: #fff;
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.taluka-citizen-search:focus {
+  border-color: #f472b6;
+}
+
 .citizen-chip {
+  cursor: pointer;
+  font-family: inherit;
   text-decoration: none;
   font-size: 11.5px;
   font-weight: 700;
