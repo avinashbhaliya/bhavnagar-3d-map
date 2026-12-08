@@ -24,16 +24,18 @@ export const INITIAL_CITIZENS = [
 ];
 
 /**
- * Deterministic 3D offset around a taluka center for each citizen
- * so their spot stays consistent across reloads.
+ * Deterministic outward-expanding 3D offset around a taluka center.
+ * As more citizens/homes are added (indexInTaluka grows), the settlement
+ * area expands naturally outward in a golden-angle spiral.
  */
 export function getCitizenOffset(handle, indexInTaluka) {
   let hash = 0;
   for (let i = 0; i < handle.length; i++) {
     hash = (hash * 31 + handle.charCodeAt(i)) | 0;
   }
-  const angle = ((Math.abs(hash) % 360) * Math.PI) / 180 + indexInTaluka * 0.65;
-  const radius = 3.2 + (indexInTaluka % 4) * 2.1 + (Math.abs(hash) % 15) * 0.15;
+  const absHash = Math.abs(hash);
+  const angle = indexInTaluka * 2.399963 + ((absHash % 60) * Math.PI) / 180;
+  const radius = 3.5 + Math.sqrt(indexInTaluka + 1) * 2.4 + (absHash % 20) * 0.15;
   return {
     dx: Math.cos(angle) * radius,
     dz: Math.sin(angle) * radius,

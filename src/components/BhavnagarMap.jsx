@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { createTerrain, getTerrainHeight } from '../scene/terrain.js';
+import { createTerrain, getCoastX, getTerrainHeight } from '../scene/terrain.js';
 import { createLandmarks } from '../scene/landmarks.js';
 import { createRoadsAndNature } from '../scene/roadsAndNature.js';
 import { OVERVIEW_CAMERA, PLACES, NEIGHBOR_DISTRICTS } from '../data/bhavnagarData.js';
@@ -267,8 +267,9 @@ export default function BhavnagarMap({
       perTalukaCount[c.taluka] = idx + 1;
 
       const { dx, dz } = getCitizenOffset(c.handle, idx);
-      const x = taluka.x + dx;
       const z = taluka.z + dz;
+      const maxLandX = getCoastX(z) - 2.8;
+      const x = Math.min(taluka.x + dx, maxLandX);
       const y = Math.max(0.4, getTerrainHeight(x, z));
 
       const house = new THREE.Group();
