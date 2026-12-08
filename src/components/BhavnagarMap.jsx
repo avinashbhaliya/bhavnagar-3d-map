@@ -181,9 +181,11 @@ export default function BhavnagarMap({
         }
       }
 
-      // Show 3D citizen houses & @handle labels only when zoomed in (or highlighted)
+      // Show 3D citizen houses & closest 25 @handle labels when zoomed in (or highlighted)
       const showCitizenLabels = camDist <= 125;
       citizenGroup.visible = showCitizenLabels || Boolean(highlightedCitizenRef.current);
+
+      const visibleCandidates = [];
       for (const ca of citizenAnchorsRef.current) {
         const el = citizenPinRefs.current[ca.handle];
         if (!el) continue;
@@ -193,18 +195,37 @@ export default function BhavnagarMap({
           continue;
         }
         projVec.copy(ca.pos).project(camera);
-        const visible =
+        const inView =
           projVec.z < 1 &&
           Math.abs(projVec.x) <= 1.05 &&
           Math.abs(projVec.y) <= 1.05;
-        if (!visible) {
+        if (!inView) {
           el.style.display = 'none';
-        } else {
-          el.style.display = 'inline-flex';
-          el.style.left = `${(projVec.x * 0.5 + 0.5) * w}px`;
-          el.style.top = `${(-projVec.y * 0.5 + 0.5) * h}px`;
+          continue;
         }
+        visibleCandidates.push({
+          el,
+          isHighlighted,
+          distSq: ca.pos.distanceToSquared(camera.position),
+          left: (projVec.x * 0.5 + 0.5) * w,
+          top: (-projVec.y * 0.5 + 0.5) * h,
+        });
       }
+
+      // Cap visible @handle DOM pills to closest 25 (+ highlighted) for 1000+ user performance
+      visibleCandidates.sort((a, b) => {
+        if (a.isHighlighted !== b.isHighlighted) return a.isHighlighted ? -1 : 1;
+        return a.distSq - b.distSq;
+      });
+      visibleCandidates.forEach((item, i) => {
+        if (i < 25 || item.isHighlighted) {
+          item.el.style.display = 'inline-flex';
+          item.el.style.left = `${item.left}px`;
+          item.el.style.top = `${item.top}px`;
+        } else {
+          item.el.style.display = 'none';
+        }
+      });
 
       rafId = requestAnimationFrame(animate);
     };
@@ -230,22 +251,31 @@ export default function BhavnagarMap({
     };
   }, []);
 
-  // Rebuild 3D citizen beacons whenever the citizens list changes
+  // Rebuild 3D citizen houses using InstancedMesh (3 draw calls for 1,000+ houses)
   useEffect(() => {
     const group = citizenGroupRef.current;
     if (!group) return;
 
     while (group.children.length > 0) {
       const child = group.children[0];
+      if (child.geometry) child.geometry.dispose();
       group.remove(child);
+    }
+
+    if (!citizens.length) {
+      citizenAnchorsRef.current = [];
+      return;
     }
 
     const perTalukaCount = {};
     const anchors = [];
     const houseBodyGeo = new THREE.BoxGeometry(1.15, 0.9, 1.15);
+    houseBodyGeo.translate(0, 0.45, 0);
     const houseRoofGeo = new THREE.ConeGeometry(0.96, 0.58, 4);
     houseRoofGeo.rotateY(Math.PI / 4);
+    houseRoofGeo.translate(0, 1.18, 0);
     const beaconGeo = new THREE.SphereGeometry(0.24, 8, 6);
+    beaconGeo.translate(0, 1.65, 0);
 
     const houseBodyMat = new THREE.MeshStandardMaterial({ color: '#fff7ed', roughness: 0.75 });
     const houseRoofMat = new THREE.MeshStandardMaterial({
@@ -260,6 +290,16 @@ export default function BhavnagarMap({
       emissiveIntensity: 0.85,
     });
 
+    const maxCount = citizens.length;
+    const bodyInst = new THREE.InstancedMesh(houseBodyGeo, houseBodyMat, maxCount);
+    const roofInst = new THREE.InstancedMesh(houseRoofGeo, houseRoofMat, maxCount);
+    const beaconInst = new THREE.InstancedMesh(beaconGeo, beaconMat, maxCount);
+    bodyInst.castShadow = true;
+    roofInst.castShadow = true;
+
+    const dummy = new THREE.Object3D();
+    let placed = 0;
+
     citizens.forEach((c) => {
       const taluka = PLACES.find((p) => p.id === c.taluka);
       if (!taluka) return;
@@ -272,25 +312,15 @@ export default function BhavnagarMap({
       const x = Math.min(taluka.x + dx, maxLandX);
       const y = Math.max(0.4, getTerrainHeight(x, z));
 
-      const house = new THREE.Group();
-      house.position.set(x, y, z);
-      house.rotation.y = (idx * 0.85) % (Math.PI * 2);
+      dummy.position.set(x, y, z);
+      dummy.rotation.set(0, (idx * 0.85) % (Math.PI * 2), 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
 
-      const body = new THREE.Mesh(houseBodyGeo, houseBodyMat);
-      body.position.y = 0.45;
-      body.castShadow = true;
-      house.add(body);
-
-      const roof = new THREE.Mesh(houseRoofGeo, houseRoofMat);
-      roof.position.y = 1.18;
-      roof.castShadow = true;
-      house.add(roof);
-
-      const beacon = new THREE.Mesh(beaconGeo, beaconMat);
-      beacon.position.y = 1.65;
-      house.add(beacon);
-
-      group.add(house);
+      bodyInst.setMatrixAt(placed, dummy.matrix);
+      roofInst.setMatrixAt(placed, dummy.matrix);
+      beaconInst.setMatrixAt(placed, dummy.matrix);
+      placed++;
 
       anchors.push({
         handle: c.handle,
@@ -299,6 +329,10 @@ export default function BhavnagarMap({
       });
     });
 
+    bodyInst.count = placed;
+    roofInst.count = placed;
+    beaconInst.count = placed;
+    group.add(bodyInst, roofInst, beaconInst);
     citizenAnchorsRef.current = anchors;
   }, [citizens]);
 

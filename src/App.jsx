@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import BhavnagarMap from './components/BhavnagarMap.jsx';
 import { DISTRICT_INFO, PLACES } from './data/bhavnagarData.js';
 import { INITIAL_CITIZENS } from './data/citizens.js';
+import { supabase } from './lib/supabaseClient.js';
 
 const STORAGE_KEY = 'bhavnagar_citizens_v1';
 
@@ -44,6 +45,51 @@ export default function App() {
       // ignore storage quota errors
     }
   }, [citizens]);
+
+  // Real-time Supabase sync (loads all citizens + listens for live inserts/updates)
+  useEffect(() => {
+    if (!supabase) return;
+
+    const upsertLocal = (rows) => {
+      setCitizens((prev) => {
+        const map = new Map();
+        prev.forEach((c) => map.set(c.handle.toLowerCase(), c));
+        rows.forEach((c) => {
+          if (c?.handle && c?.taluka) {
+            map.set(c.handle.toLowerCase(), { handle: c.handle, taluka: c.taluka });
+          }
+        });
+        return Array.from(map.values());
+      });
+    };
+
+    supabase
+      .from('citizens')
+      .select('handle, taluka')
+      .order('created_at', { ascending: true })
+      .then(({ data, error }) => {
+        if (!error && Array.isArray(data) && data.length) {
+          upsertLocal(data);
+        }
+      });
+
+    const channel = supabase
+      .channel('citizens-live')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'citizens' },
+        (payload) => {
+          if (payload.new?.handle && payload.new?.taluka) {
+            upsertLocal([payload.new]);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   // Show "Build a house in your name" prompt 10 seconds after opening (optional, skippable)
   useEffect(() => {
@@ -122,22 +168,28 @@ export default function App() {
     setFlyCounter((c) => c + 1);
   };
 
-  const handleAddCitizen = (e) => {
+  const handleAddCitizen = async (e) => {
     e.preventDefault();
     let clean = newHandle.trim().replace(/\s+/g, '');
     if (!clean) return;
     if (!clean.startsWith('@')) clean = '@' + clean;
 
+    const entry = { handle: clean, taluka: newTaluka };
     setCitizens((prev) => {
       const filtered = prev.filter((c) => c.handle.toLowerCase() !== clean.toLowerCase());
-      return [...filtered, { handle: clean, taluka: newTaluka }];
+      return [...filtered, entry];
     });
     setNewHandle('');
     setShowAddModal(false);
     setAutoTour(false);
     setHighlightedCitizen(clean);
+    setActiveCitizen(entry);
     setSelectedId(newTaluka);
     setFlyCounter((c) => c + 1);
+
+    if (supabase) {
+      await supabase.from('citizens').upsert(entry, { onConflict: 'handle' });
+    }
   };
 
   const handleCopyCitizensCode = async () => {
@@ -174,7 +226,8 @@ export default function App() {
         <div className="brand-card">
           <h1>{ui.title}</h1>
           <p>
-            {ui.subtitle} · 👥 {citizens.length} {lang === 'gu' ? 'નાગરિકો' : 'Citizens'}
+            {ui.subtitle} · 👥 {citizens.length} {lang === 'gu' ? 'નાગરિકો' : 'Citizens'} ·{' '}
+            {supabase ? '🟢 Live' : '💾 Local'}
           </p>
         </div>
 
