@@ -241,14 +241,22 @@ export default function BhavnagarMap({
 
     const perTalukaCount = {};
     const anchors = [];
-    const postGeo = new THREE.CylinderGeometry(0.12, 0.16, 2.2, 6);
-    const orbGeo = new THREE.SphereGeometry(0.42, 10, 8);
-    const postMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.5 });
-    const orbMat = new THREE.MeshStandardMaterial({
+    const houseBodyGeo = new THREE.BoxGeometry(1.15, 0.9, 1.15);
+    const houseRoofGeo = new THREE.ConeGeometry(0.96, 0.58, 4);
+    houseRoofGeo.rotateY(Math.PI / 4);
+    const beaconGeo = new THREE.SphereGeometry(0.24, 8, 6);
+
+    const houseBodyMat = new THREE.MeshStandardMaterial({ color: '#fff7ed', roughness: 0.75 });
+    const houseRoofMat = new THREE.MeshStandardMaterial({
       color: '#ec4899',
-      emissive: '#db2777',
-      emissiveIntensity: 0.65,
-      roughness: 0.25,
+      emissive: '#be185d',
+      emissiveIntensity: 0.35,
+      roughness: 0.45,
+    });
+    const beaconMat = new THREE.MeshStandardMaterial({
+      color: '#ffcf5a',
+      emissive: '#f59e0b',
+      emissiveIntensity: 0.85,
     });
 
     citizens.forEach((c) => {
@@ -262,18 +270,30 @@ export default function BhavnagarMap({
       const z = taluka.z + dz;
       const y = Math.max(0.4, getTerrainHeight(x, z));
 
-      const post = new THREE.Mesh(postGeo, postMat);
-      post.position.set(x, y + 1.1, z);
-      group.add(post);
+      const house = new THREE.Group();
+      house.position.set(x, y, z);
+      house.rotation.y = (idx * 0.85) % (Math.PI * 2);
 
-      const orb = new THREE.Mesh(orbGeo, orbMat);
-      orb.position.set(x, y + 2.4, z);
-      group.add(orb);
+      const body = new THREE.Mesh(houseBodyGeo, houseBodyMat);
+      body.position.y = 0.45;
+      body.castShadow = true;
+      house.add(body);
+
+      const roof = new THREE.Mesh(houseRoofGeo, houseRoofMat);
+      roof.position.y = 1.18;
+      roof.castShadow = true;
+      house.add(roof);
+
+      const beacon = new THREE.Mesh(beaconGeo, beaconMat);
+      beacon.position.y = 1.65;
+      house.add(beacon);
+
+      group.add(house);
 
       anchors.push({
         handle: c.handle,
         taluka: c.taluka,
-        pos: new THREE.Vector3(x, y + 3.2, z),
+        pos: new THREE.Vector3(x, y + 2.5, z),
       });
     });
 
@@ -344,7 +364,7 @@ export default function BhavnagarMap({
             className={`citizen-pin ${highlightedCitizen === c.handle ? 'active' : ''}`}
             onClick={() => onSelectCitizen?.(c)}
           >
-            <span>👤</span>
+            <span>🏠</span>
             <span>{c.handle}</span>
           </button>
         ))}

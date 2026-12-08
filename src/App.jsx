@@ -4,6 +4,7 @@ import { DISTRICT_INFO, PLACES } from './data/bhavnagarData.js';
 import { INITIAL_CITIZENS } from './data/citizens.js';
 
 const STORAGE_KEY = 'bhavnagar_citizens_v1';
+const PROMPT_SEEN_KEY = 'bhavnagar_house_prompt_seen_v1';
 
 function loadCitizens() {
   try {
@@ -43,6 +44,24 @@ export default function App() {
       // ignore storage quota errors
     }
   }, [citizens]);
+
+  // Show "Build a house in your name" prompt 10 seconds after opening (optional, skippable)
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem(PROMPT_SEEN_KEY)) return;
+    } catch {
+      // ignore
+    }
+    const timer = setTimeout(() => {
+      setShowAddModal(true);
+      try {
+        sessionStorage.setItem(PROMPT_SEEN_KEY, '1');
+      } catch {
+        // ignore
+      }
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, []);
 
   const ui = DISTRICT_INFO[lang];
   const landmarks = useMemo(() => PLACES.filter((p) => p.kind === 'landmark'), []);
@@ -187,7 +206,7 @@ export default function App() {
             className="pill-btn insta"
             onClick={() => setShowAddModal(true)}
           >
-            ➕ {lang === 'gu' ? 'ID ઉમેરો' : 'Add @ID'}
+            🏠 {lang === 'gu' ? 'તમારું ઘર બનાવો' : 'Build Your House'}
           </button>
           <button
             type="button"
@@ -333,7 +352,7 @@ export default function App() {
         </section>
       )}
 
-      {/* Add Citizen Modal (for Instagram Reels / Live Demo) */}
+      {/* Build Your House Modal (10s welcome prompt & manual trigger) */}
       {showAddModal && (
         <div className="modal-backdrop" onClick={() => setShowAddModal(false)}>
           <form
@@ -342,7 +361,9 @@ export default function App() {
             onSubmit={handleAddCitizen}
           >
             <div className="detail-header">
-              <h2>📸 {lang === 'gu' ? 'નવો નાગરિક ઉમેરો' : 'Add Citizen to Map'}</h2>
+              <h2>
+                🏠 {lang === 'gu' ? 'તમારા નામનું ઘર બનાવો!' : 'Build a House in Your Name!'}
+              </h2>
               <button
                 type="button"
                 className="close-btn"
@@ -351,8 +372,13 @@ export default function App() {
                 ×
               </button>
             </div>
+            <p className="modal-sub">
+              {lang === 'gu'
+                ? 'તમારો તાલુકો પસંદ કરો અને 3D નકશામાં તમારા નામનું ઘર & Instagram ID ઉમેરો (ના કરવું હોય તો Skip કરી શકો છો).'
+                : 'Pick your Taluka to build your own 3D house & @ID on the map (optional — you can skip anytime).'}
+            </p>
             <label className="field-label">
-              {lang === 'gu' ? 'Instagram ID' : 'Instagram Handle'}
+              {lang === 'gu' ? 'તમારું નામ / Instagram ID' : 'Your Name / Instagram Handle'}
               <input
                 type="text"
                 required
@@ -363,7 +389,7 @@ export default function App() {
               />
             </label>
             <label className="field-label">
-              {lang === 'gu' ? 'તાલુકો પસંદ કરો' : 'Select Taluka'}
+              {lang === 'gu' ? 'તમારો તાલુકો પસંદ કરો' : 'Select Your Taluka'}
               <select value={newTaluka} onChange={(e) => setNewTaluka(e.target.value)}>
                 {talukas.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -374,10 +400,17 @@ export default function App() {
             </label>
             <div className="modal-actions">
               <button type="submit" className="pill-btn insta">
-                ✨ {lang === 'gu' ? 'નકશામાં ઉમેરો' : 'Add to 3D Map'}
+                🏠 {lang === 'gu' ? 'મારું ઘર બનાવો' : 'Build My House'}
+              </button>
+              <button
+                type="button"
+                className="pill-btn"
+                onClick={() => setShowAddModal(false)}
+              >
+                {lang === 'gu' ? 'પછી કરીશ (Skip)' : 'Skip for now'}
               </button>
               <button type="button" className="pill-btn" onClick={handleCopyCitizensCode}>
-                {copiedMsg ? '✅ Copied!' : '📋 Copy citizens.js'}
+                {copiedMsg ? '✅ Copied!' : '📋 Copy'}
               </button>
             </div>
           </form>
