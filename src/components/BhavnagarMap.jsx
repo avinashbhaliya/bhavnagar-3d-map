@@ -181,8 +181,9 @@ export default function BhavnagarMap({
         }
       }
 
-      // Project citizen @handle labels when zoomed in or highlighted
+      // Show 3D citizen houses & @handle labels only when zoomed in (or highlighted)
       const showCitizenLabels = camDist <= 125;
+      citizenGroup.visible = showCitizenLabels || Boolean(highlightedCitizenRef.current);
       for (const ca of citizenAnchorsRef.current) {
         const el = citizenPinRefs.current[ca.handle];
         if (!el) continue;
