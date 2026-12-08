@@ -32,6 +32,7 @@ export default function App() {
   const [citizens, setCitizens] = useState(loadCitizens);
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightedCitizen, setHighlightedCitizen] = useState(null);
+  const [activeCitizen, setActiveCitizen] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [newHandle, setNewHandle] = useState('');
   const [newTaluka, setNewTaluka] = useState('taluka-talaja');
@@ -114,6 +115,7 @@ export default function App() {
   const handleSelectPlace = (id) => {
     setAutoTour(false);
     setHighlightedCitizen(null);
+    setActiveCitizen(null);
     setSelectedId(id);
     setFlyCounter((c) => c + 1);
   };
@@ -121,6 +123,7 @@ export default function App() {
   const handleReset = () => {
     setAutoTour(false);
     setHighlightedCitizen(null);
+    setActiveCitizen(null);
     setSelectedId(null);
     setFlyCounter((c) => c + 1);
   };
@@ -133,6 +136,7 @@ export default function App() {
     if (match) {
       setAutoTour(false);
       setHighlightedCitizen(match.handle);
+      setActiveCitizen(match);
       setSelectedId(match.taluka);
       setFlyCounter((c) => c + 1);
     }
@@ -177,7 +181,9 @@ export default function App() {
         highlightedCitizen={highlightedCitizen}
         onSelectPlace={handleSelectPlace}
         onSelectCitizen={(c) => {
+          setAutoTour(false);
           setHighlightedCitizen(c.handle);
+          setActiveCitizen(c);
           setSelectedId(c.taluka);
           setFlyCounter((n) => n + 1);
         }}
@@ -350,6 +356,38 @@ export default function App() {
             </div>
           )}
         </section>
+      )}
+
+      {/* Selected Citizen Instagram Visit Popup */}
+      {activeCitizen && (
+        <div className="citizen-visit-card">
+          <div className="citizen-visit-info">
+            <span className="citizen-visit-handle">🏠 {activeCitizen.handle}</span>
+            <span className="citizen-visit-taluka">
+              📍{' '}
+              {PLACES.find((p) => p.id === activeCitizen.taluka)?.[lang].name ||
+                activeCitizen.taluka}
+            </span>
+          </div>
+          <div className="citizen-visit-actions">
+            <a
+              href={`https://instagram.com/${activeCitizen.handle.replace(/^@/, '')}`}
+              target="_blank"
+              rel="noreferrer"
+              className="pill-btn insta visit-link"
+            >
+              📸 {lang === 'gu' ? 'Instagram ID જુઓ' : 'Visit Instagram'}
+            </a>
+            <button
+              type="button"
+              className="close-btn"
+              onClick={() => setActiveCitizen(null)}
+              aria-label="Close"
+            >
+              ×
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Build Your House Modal (10s welcome prompt & manual trigger) */}
