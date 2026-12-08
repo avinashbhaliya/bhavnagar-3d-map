@@ -1,6 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 import BhavnagarMap from './components/BhavnagarMap.jsx';
 import { DISTRICT_INFO, PLACES } from './data/bhavnagarData.js';
+import { INITIAL_CITIZENS } from './data/citizens.js';
+
+const STORAGE_KEY = 'bhavnagar_citizens_v1';
+
+function loadCitizens() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return INITIAL_CITIZENS;
+    const saved = JSON.parse(raw);
+    if (!Array.isArray(saved)) return INITIAL_CITIZENS;
+    // Merge INITIAL_CITIZENS + any locally added citizens without duplicates
+    const map = new Map();
+    INITIAL_CITIZENS.forEach((c) => map.set(c.handle.toLowerCase(), c));
+    saved.forEach((c) => map.set(c.handle.toLowerCase(), c));
+    return Array.from(map.values());
+  } catch {
+    return INITIAL_CITIZENS;
+  }
+}
 
 export default function App() {
   const [lang, setLang] = useState('gu');
@@ -9,8 +28,33 @@ export default function App() {
   const [flyCounter, setFlyCounter] = useState(0);
   const [autoTour, setAutoTour] = useState(false);
 
+  const [citizens, setCitizens] = useState(loadCitizens);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [highlightedCitizen, setHighlightedCitizen] = useState(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [newHandle, setNewHandle] = useState('');
+  const [newTaluka, setNewTaluka] = useState('taluka-talaja');
+  const [copiedMsg, setCopiedMsg] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(citizens));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [citizens]);
+
   const ui = DISTRICT_INFO[lang];
   const landmarks = useMemo(() => PLACES.filter((p) => p.kind === 'landmark'), []);
+  const talukas = useMemo(() => PLACES.filter((p) => p.kind === 'taluka'), []);
+
+  const citizenCountByTaluka = useMemo(() => {
+    const counts = {};
+    citizens.forEach((c) => {
+      counts[c.taluka] = (counts[c.taluka] || 0) + 1;
+    });
+    return counts;
+  }, [citizens]);
 
   const filteredPlaces = useMemo(() => {
     if (tab === 'all') return PLACES;
@@ -20,6 +64,11 @@ export default function App() {
   const selectedPlace = useMemo(
     () => PLACES.find((p) => p.id === selectedId) || null,
     [selectedId]
+  );
+
+  const selectedTalukaCitizens = useMemo(
+    () => (selectedPlace ? citizens.filter((c) => c.taluka === selectedPlace.id) : []),
+    [citizens, selectedPlace]
   );
 
   // Auto-Tour cycles through the 6 hero landmarks
@@ -45,14 +94,58 @@ export default function App() {
 
   const handleSelectPlace = (id) => {
     setAutoTour(false);
+    setHighlightedCitizen(null);
     setSelectedId(id);
     setFlyCounter((c) => c + 1);
   };
 
   const handleReset = () => {
     setAutoTour(false);
+    setHighlightedCitizen(null);
     setSelectedId(null);
     setFlyCounter((c) => c + 1);
+  };
+
+  const handleSearchCitizen = (e) => {
+    e.preventDefault();
+    const q = searchQuery.trim().toLowerCase().replace(/^@/, '');
+    if (!q) return;
+    const match = citizens.find((c) => c.handle.toLowerCase().replace(/^@/, '').includes(q));
+    if (match) {
+      setAutoTour(false);
+      setHighlightedCitizen(match.handle);
+      setSelectedId(match.taluka);
+      setFlyCounter((c) => c + 1);
+    }
+  };
+
+  const handleAddCitizen = (e) => {
+    e.preventDefault();
+    let clean = newHandle.trim().replace(/\s+/g, '');
+    if (!clean) return;
+    if (!clean.startsWith('@')) clean = '@' + clean;
+
+    setCitizens((prev) => {
+      const filtered = prev.filter((c) => c.handle.toLowerCase() !== clean.toLowerCase());
+      return [...filtered, { handle: clean, taluka: newTaluka }];
+    });
+    setNewHandle('');
+    setShowAddModal(false);
+    setAutoTour(false);
+    setHighlightedCitizen(clean);
+    setSelectedId(newTaluka);
+    setFlyCounter((c) => c + 1);
+  };
+
+  const handleCopyCitizensCode = async () => {
+    const code = `export const INITIAL_CITIZENS = ${JSON.stringify(citizens, null, 2)};`;
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedMsg(true);
+      setTimeout(() => setCopiedMsg(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
   };
 
   return (
@@ -61,17 +154,41 @@ export default function App() {
         lang={lang}
         selectedId={selectedId}
         flyCounter={flyCounter}
+        citizens={citizens}
+        highlightedCitizen={highlightedCitizen}
         onSelectPlace={handleSelectPlace}
+        onSelectCitizen={(c) => {
+          setHighlightedCitizen(c.handle);
+          setSelectedId(c.taluka);
+          setFlyCounter((n) => n + 1);
+        }}
       />
 
       {/* Top HUD */}
       <header className="hud-top">
         <div className="brand-card">
           <h1>{ui.title}</h1>
-          <p>{ui.subtitle}</p>
+          <p>
+            {ui.subtitle} · 👥 {citizens.length} {lang === 'gu' ? 'નાગરિકો' : 'Citizens'}
+          </p>
         </div>
 
         <div className="top-actions">
+          <form className="search-box" onSubmit={handleSearchCitizen}>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={lang === 'gu' ? '🔍 @Instagram ID શોધો...' : '🔍 Find @Instagram ID...'}
+            />
+          </form>
+          <button
+            type="button"
+            className="pill-btn insta"
+            onClick={() => setShowAddModal(true)}
+          >
+            ➕ {lang === 'gu' ? 'ID ઉમેરો' : 'Add @ID'}
+          </button>
           <button
             type="button"
             className="pill-btn"
@@ -128,7 +245,12 @@ export default function App() {
             >
               <span className="ico">{p.icon}</span>
               <span className="meta">
-                <span className="title">{p[lang].name}</span>
+                <span className="title">
+                  {p[lang].name}
+                  {citizenCountByTaluka[p.id] ? (
+                    <span className="pop-badge">👥 {citizenCountByTaluka[p.id]}</span>
+                  ) : null}
+                </span>
                 <span className="sub">{p[lang].tag}</span>
               </span>
             </button>
@@ -167,7 +289,99 @@ export default function App() {
               ))}
             </ul>
           </div>
+          {selectedPlace.kind === 'taluka' && (
+            <div className="detail-citizens">
+              <div className="citizens-head">
+                <strong>
+                  👥 {lang === 'gu' ? 'નાગરિકો (Instagram)' : 'Citizens (Instagram)'} (
+                  {selectedTalukaCitizens.length})
+                </strong>
+                <button
+                  type="button"
+                  className="mini-add-btn"
+                  onClick={() => {
+                    setNewTaluka(selectedPlace.id);
+                    setShowAddModal(true);
+                  }}
+                >
+                  + {lang === 'gu' ? 'ઉમેરો' : 'Add'}
+                </button>
+              </div>
+              {selectedTalukaCitizens.length === 0 ? (
+                <p className="no-citizens">
+                  {lang === 'gu'
+                    ? 'હજુ કોઈ ઉમેરાયું નથી — તમારું @ID ઉમેરો!'
+                    : 'No citizens yet — add the first @ID!'}
+                </p>
+              ) : (
+                <div className="citizen-chips">
+                  {selectedTalukaCitizens.map((c) => (
+                    <a
+                      key={c.handle}
+                      href={`https://instagram.com/${c.handle.replace(/^@/, '')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={`citizen-chip ${highlightedCitizen === c.handle ? 'active' : ''}`}
+                    >
+                      {c.handle}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </section>
+      )}
+
+      {/* Add Citizen Modal (for Instagram Reels / Live Demo) */}
+      {showAddModal && (
+        <div className="modal-backdrop" onClick={() => setShowAddModal(false)}>
+          <form
+            className="add-modal"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleAddCitizen}
+          >
+            <div className="detail-header">
+              <h2>📸 {lang === 'gu' ? 'નવો નાગરિક ઉમેરો' : 'Add Citizen to Map'}</h2>
+              <button
+                type="button"
+                className="close-btn"
+                onClick={() => setShowAddModal(false)}
+              >
+                ×
+              </button>
+            </div>
+            <label className="field-label">
+              {lang === 'gu' ? 'Instagram ID' : 'Instagram Handle'}
+              <input
+                type="text"
+                required
+                autoFocus
+                value={newHandle}
+                onChange={(e) => setNewHandle(e.target.value)}
+                placeholder="@avinash_bhaliya"
+              />
+            </label>
+            <label className="field-label">
+              {lang === 'gu' ? 'તાલુકો પસંદ કરો' : 'Select Taluka'}
+              <select value={newTaluka} onChange={(e) => setNewTaluka(e.target.value)}>
+                {talukas.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t[lang].name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="modal-actions">
+              <button type="submit" className="pill-btn insta">
+                ✨ {lang === 'gu' ? 'નકશામાં ઉમેરો' : 'Add to 3D Map'}
+              </button>
+              <button type="button" className="pill-btn" onClick={handleCopyCitizensCode}>
+                {copiedMsg ? '✅ Copied!' : '📋 Copy citizens.js'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       <div className="hint-bar">{ui.hint}</div>

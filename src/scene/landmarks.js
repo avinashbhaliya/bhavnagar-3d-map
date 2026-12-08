@@ -45,7 +45,7 @@ export function createLandmarks(scene) {
   // ==========================================
   {
     const cx = 73.5;
-    const cz = -31.5;
+    const cz = -33.1;
     const cy = getTerrainHeight(cx, cz);
 
     // Takhteshwar Mahadev Temple on hillock
@@ -74,8 +74,8 @@ export function createLandmarks(scene) {
     root.add(temple);
 
     // Nilambag Palace (heritage sandstone building west of Takhteshwar)
-    const nx = 64;
-    const nz = -27;
+    const nx = 65;
+    const nz = -30;
     const ny = getTerrainHeight(nx, nz);
     const palace = new THREE.Group();
     palace.position.set(nx, ny, nz);
@@ -107,7 +107,7 @@ export function createLandmarks(scene) {
       const rad = 5.5 + Math.sqrt(rnd()) * 17;
       const bx = cx + Math.cos(ang) * rad;
       const bz = cz + Math.sin(ang) * rad;
-      if (Math.hypot(bx - 57.75, bz + 42) < 8.5) continue; // avoid Bortalav lake
+      if (Math.hypot(bx - 60, bz + 39) < 8.5) continue; // avoid Bortalav lake
       if (Math.hypot(bx - nx, bz - nz) < 5) continue; // avoid Nilambag
       const by = getTerrainHeight(bx, bz);
       if (by < 0.8) continue;
@@ -128,8 +128,8 @@ export function createLandmarks(scene) {
   // 2. PALITANA · SHATRUNJAYA HILLS TEMPLES
   // ==========================================
   {
-    const px = -56;
-    const pz = 42;
+    const px = -25.8;
+    const pz = 40.8;
     const py = getTerrainHeight(px, pz);
     const palGroup = new THREE.Group();
     palGroup.position.set(px, py - 0.5, pz);
@@ -173,8 +173,8 @@ export function createLandmarks(scene) {
   // 3. NISHKALANK MAHADEV (KOLIYAK SEA TEMPLE)
   // ==========================================
   {
-    const nx = 136.5;
-    const nz = 28;
+    const nx = 116.1;
+    const nz = 18.4;
     const nishGroup = new THREE.Group();
     nishGroup.position.set(nx, 0, nz);
 
@@ -224,8 +224,8 @@ export function createLandmarks(scene) {
   // 4. GHOGHA PORT & RO-RO FERRY
   // ==========================================
   {
-    const gx = 119;
-    const gz = -10.5;
+    const gx = 113.4;
+    const gz = -9.1;
     const gGroup = new THREE.Group();
     gGroup.position.set(gx, 0, gz);
 
@@ -269,8 +269,8 @@ export function createLandmarks(scene) {
   // 5. ALANG SHIP BREAKING YARD
   // ==========================================
   {
-    const ax = 91;
-    const az = 115.5;
+    const ax = 86.6;
+    const az = 74.0;
     const aGroup = new THREE.Group();
     aGroup.position.set(ax, 0, az);
 
@@ -313,8 +313,8 @@ export function createLandmarks(scene) {
   // 6. VELAVADAR BLACKBUCK NATIONAL PARK
   // ==========================================
   {
-    const vx = 49;
-    const vz = -136.5;
+    const vx = 33.4;
+    const vz = -116.3;
     const vy = getTerrainHeight(vx, vz);
     const vGroup = new THREE.Group();
     vGroup.position.set(vx, vy, vz);
@@ -363,34 +363,116 @@ export function createLandmarks(scene) {
   }
 
   // ==========================================
-  // 7. TALUKA TOWN CLUSTERS
+  // 7. AUTHENTIC TALUKA TOWNS (HOUSES, ROOFS & LANDMARKS)
   // ==========================================
   {
-    const tGeo = new THREE.BoxGeometry(1, 1, 1);
-    tGeo.translate(0, 0.5, 0);
-    const tMat = new THREE.MeshStandardMaterial({ color: '#ede2ce', roughness: 0.9 });
-    const talukas = PLACES.filter((p) => p.kind === 'taluka' && p.id !== 'taluka-bhavnagar');
-    const townMesh = new THREE.InstancedMesh(tGeo, tMat, talukas.length * 14);
-    const dummy = new THREE.Object3D();
-    let idx = 0;
+    const talukas = PLACES.filter((p) => p.kind === 'taluka');
+    const housesPerTaluka = 38;
+    const totalHouses = talukas.length * housesPerTaluka;
 
-    talukas.forEach((t, ti) => {
-      for (let j = 0; j < 14; j++) {
-        const a = (j / 14) * Math.PI * 2 + ti;
-        const r = 1.6 + (j % 3) * 1.6;
+    const wallGeo = new THREE.BoxGeometry(1, 1, 1);
+    wallGeo.translate(0, 0.5, 0);
+    const roofGeo = new THREE.ConeGeometry(0.78, 0.48, 4);
+    roofGeo.rotateY(Math.PI / 4);
+    roofGeo.translate(0, 1.24, 0);
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.82 });
+
+    const wallMesh = new THREE.InstancedMesh(wallGeo, wallMat, totalHouses);
+    const roofMesh = new THREE.InstancedMesh(roofGeo, roofMat, totalHouses);
+    wallMesh.castShadow = true;
+    roofMesh.castShadow = true;
+
+    const wallPalette = ['#f3e7d3', '#e5d4b7', '#dfd7c8', '#edd4b8', '#dce4ec', '#f6f1e7'];
+    const roofPalette = ['#c95b3c', '#b84b32', '#d47448', '#8c533e', '#d9a45b'];
+
+    const dummy = new THREE.Object3D();
+    const wCol = new THREE.Color();
+    const rCol = new THREE.Color();
+    let idx = 0;
+    let seed = 707;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+
+    const waterTankMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.7 });
+    const tankAccentMat = new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.6 });
+
+    talukas.forEach((t) => {
+      // Town center: overhead water tank + small town temple/tower
+      const ty = getTerrainHeight(t.x, t.z);
+      if (ty >= 0.4) {
+        const centerGroup = new THREE.Group();
+        centerGroup.position.set(t.x, ty, t.z);
+
+        // Overhead village/town water tank
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 2.2, 6), waterTankMat);
+        leg.position.set(1.6, 1.1, -1.2);
+        centerGroup.add(leg);
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.7, 0.9, 8), tankAccentMat);
+        bowl.position.set(1.6, 2.5, -1.2);
+        centerGroup.add(bowl);
+
+        // Local town temple spire / clock tower
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, 1.6), creamStoneMat);
+        base.position.set(-1.4, 0.65, 1.2);
+        centerGroup.add(base);
+        addShikhara(centerGroup, -1.4, 1.3, 1.2, 0.72, 2.2, marbleMat, goldMat);
+
+        // Special regional touches
+        if (t.id === 'taluka-sihor') {
+          // Sihor Brahma Kund (stepped water tank) & fort wall
+          const kund = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.35, 3.2), sandstoneMat);
+          kund.position.set(0, 0.2, 3.6);
+          centerGroup.add(kund);
+          const water = new THREE.Mesh(
+            new THREE.BoxGeometry(2.2, 0.4, 2.2),
+            new THREE.MeshStandardMaterial({ color: '#1d7fa3', roughness: 0.2 })
+          );
+          water.position.set(0, 0.22, 3.6);
+          centerGroup.add(water);
+        } else if (t.id === 'taluka-vallabhipur') {
+          // Ancient Maitraka brick-red stupa / university ruin
+          const stupa = new THREE.Mesh(
+            new THREE.SphereGeometry(1.4, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+            new THREE.MeshStandardMaterial({ color: '#a84a32', roughness: 0.85 })
+          );
+          stupa.position.set(0, 0.2, -3.5);
+          centerGroup.add(stupa);
+        }
+
+        root.add(centerGroup);
+      }
+
+      // Houses & multi-story makan around the taluka
+      for (let j = 0; j < housesPerTaluka; j++) {
+        const a = rnd() * Math.PI * 2;
+        const r = 2.4 + Math.sqrt(rnd()) * 9.5;
         const x = t.x + Math.cos(a) * r;
         const z = t.z + Math.sin(a) * r;
+        if (Math.hypot(x - 60, z + 39) < 8.5) continue; // avoid Bortalav lake
         const y = getTerrainHeight(x, z);
         if (y < 0.5) continue;
+
+        const w = 0.85 + rnd() * 0.95;
+        const d = 0.85 + rnd() * 0.95;
+        const h = 0.75 + rnd() * 1.55;
+
         dummy.position.set(x, y - 0.1, z);
-        dummy.rotation.set(0, a, 0);
-        dummy.scale.set(1.1 + (j % 2) * 0.4, 0.8 + (j % 3) * 0.6, 1.1 + (j % 2) * 0.4);
+        dummy.rotation.set(0, (rnd() - 0.5) * 0.6, 0);
+        dummy.scale.set(w, h, d);
         dummy.updateMatrix();
-        townMesh.setMatrixAt(idx++, dummy.matrix);
+
+        wallMesh.setMatrixAt(idx, dummy.matrix);
+        roofMesh.setMatrixAt(idx, dummy.matrix);
+        wallMesh.setColorAt(idx, wCol.set(wallPalette[(rnd() * wallPalette.length) | 0]));
+        roofMesh.setColorAt(idx, rCol.set(roofPalette[(rnd() * roofPalette.length) | 0]));
+        idx++;
       }
     });
-    townMesh.count = idx;
-    root.add(townMesh);
+
+    wallMesh.count = idx;
+    roofMesh.count = idx;
+    root.add(wallMesh, roofMesh);
   }
 
   return root;

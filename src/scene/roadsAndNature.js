@@ -1,6 +1,58 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getCoastX, getTerrainHeight } from './terrain.js';
 import { REAL_ROUTES } from '../data/realRoutes.js';
+
+/**
+ * Builds a stylized low-poly 3D car geometry (body + cabin + 4 wheels) oriented along +Z,
+ * with vertex colors so instanceColor tints the car body while keeping dark windows & tires.
+ */
+function createCarGeometry() {
+  const parts = [];
+  const addPart = (geo, r, g, b) => {
+    const nonIdx = geo.index ? geo.toNonIndexed() : geo;
+    const count = nonIdx.attributes.position.count;
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      colors[i * 3] = r;
+      colors[i * 3 + 1] = g;
+      colors[i * 3 + 2] = b;
+    }
+    nonIdx.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    parts.push(nonIdx);
+  };
+
+  // Car lower body (white vertex color -> tinted by instanceColor)
+  const body = new THREE.BoxGeometry(0.66, 0.24, 1.42);
+  body.translate(0, 0.22, 0);
+  addPart(body, 1, 1, 1);
+
+  // Cabin / windshield (dark tinted glass)
+  const cabin = new THREE.BoxGeometry(0.52, 0.21, 0.72);
+  cabin.translate(0, 0.43, -0.06);
+  addPart(cabin, 0.18, 0.25, 0.34);
+
+  // Roof cap (body color)
+  const roof = new THREE.BoxGeometry(0.48, 0.04, 0.56);
+  roof.translate(0, 0.54, -0.08);
+  addPart(roof, 1, 1, 1);
+
+  // 4 Wheels (dark rubber)
+  const wheelCoords = [
+    [-0.33, 0.13, 0.44],
+    [0.33, 0.13, 0.44],
+    [-0.33, 0.13, -0.44],
+    [0.33, 0.13, -0.44],
+  ];
+  for (const [wx, wy, wz] of wheelCoords) {
+    const w = new THREE.CylinderGeometry(0.13, 0.13, 0.09, 10);
+    w.rotateZ(Math.PI / 2);
+    w.translate(wx, wy, wz);
+    addPart(w, 0.12, 0.12, 0.14);
+  }
+
+  return mergeGeometries(parts, false);
+}
 
 /**
  * Samples terrain height along a 2D [x, z] polyline and builds a flat terrain-hugging ribbon mesh.
@@ -97,12 +149,18 @@ export function createRoadsAndNature(scene) {
     }
   });
 
-  // Tiny moving traffic vehicles along main highways
+  // Moving 3D cars along main highways
   const carCount = 18;
-  const carGeo = new THREE.BoxGeometry(0.9, 0.45, 0.55);
-  const carMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 });
+  const carGeo = createCarGeometry();
+  const carMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    vertexColors: true,
+    roughness: 0.35,
+    metalness: 0.25,
+  });
   const cars = new THREE.InstancedMesh(carGeo, carMat, carCount);
-  const carColors = ['#ffcf5a', '#f8fafc', '#ef4444', '#38bdf8'];
+  cars.castShadow = true;
+  const carColors = ['#ffcf5a', '#f8fafc', '#ef4444', '#38bdf8', '#f97316', '#cbd5e1'];
   const cCol = new THREE.Color();
   for (let i = 0; i < carCount; i++) {
     cars.setColorAt(i, cCol.set(carColors[i % carColors.length]));
@@ -119,16 +177,15 @@ export function createRoadsAndNature(scene) {
     side: THREE.DoubleSide,
   });
 
-  // Shatrunji River (West -> Shetrunji Dam -> Talaja -> Gulf of Khambhat)
+  // Shatrunji River (West -> Shetrunji Dam near Palitana -> Talaja -> Gulf of Khambhat)
   const shatrunji = buildTerrainRibbon(
     [
-      [-136, 48],
-      [-92, 54],
-      [-48, 56],
-      [-16, 62],
-      [24, 74],
-      [64, 84],
-      [104, 92],
+      [-128, 48],
+      [-78, 52],
+      [-32, 54],
+      [8, 66],
+      [44, 82],
+      [90, 92],
     ],
     1.8,
     0.22,
@@ -137,29 +194,29 @@ export function createRoadsAndNature(scene) {
   );
   group.add(shatrunji.mesh);
 
-  // Shetrunji Dam Reservoir & Concrete Dam Wall near Palitana (-42, 56)
+  // Shetrunji Dam Reservoir & Concrete Dam Wall near Palitana (-34, 54)
   const damLakeGeo = new THREE.CircleGeometry(6.8, 24);
   damLakeGeo.rotateX(-Math.PI / 2);
   const damLake = new THREE.Mesh(damLakeGeo, riverMat);
-  damLake.position.set(-46, Math.max(0.3, getTerrainHeight(-46, 56)) + 0.16, 56);
+  damLake.position.set(-36, Math.max(0.3, getTerrainHeight(-36, 54)) + 0.16, 54);
   group.add(damLake);
 
   const damWall = new THREE.Mesh(
     new THREE.BoxGeometry(1.4, 1.8, 12),
     new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.8 })
   );
-  damWall.position.set(-39.5, Math.max(0.3, getTerrainHeight(-39.5, 56)) + 0.7, 56);
+  damWall.position.set(-29.5, Math.max(0.3, getTerrainHeight(-29.5, 54)) + 0.7, 54);
   damWall.castShadow = true;
   group.add(damWall);
 
   // Kalubhar River (Umrala -> Vallabhipur -> Gulf of Khambhat)
   const kalubhar = buildTerrainRibbon(
     [
-      [-98, -76],
-      [-63, -72],
-      [-31.5, -110],
-      [14, -112],
-      [68, -114],
+      [-78, -54],
+      [-30.4, -55.9],
+      [-9.1, -69.5],
+      [28, -74],
+      [78, -78],
     ],
     1.3,
     0.22,
@@ -168,13 +225,13 @@ export function createRoadsAndNature(scene) {
   );
   group.add(kalubhar.mesh);
 
-  // Ghelo River (Northern Bhal border near Velavadar -> Gulf)
+  // Ghelo River (Northern Bhal border near Vallabhipur/Velavadar -> Gulf)
   const ghelo = buildTerrainRibbon(
     [
-      [-88, -148],
-      [-32, -152],
-      [20, -148],
-      [64, -144],
+      [-65, -104],
+      [-15, -108],
+      [33.4, -106],
+      [74, -102],
     ],
     1.15,
     0.22,
@@ -191,10 +248,10 @@ export function createRoadsAndNature(scene) {
 
   // Dense canopy clusters: Victoria Park, Shatrunjaya slopes, Jesar hills, Mahuva
   const jungleZones = [
-    { x: 64, z: -39, r: 12, count: 140, color: '#2b6e34', scaleY: 1.15 }, // Victoria Park Forest
-    { x: -56, z: 42, r: 22, count: 160, color: '#397336', scaleY: 1.0 },  // Shatrunjaya Hill Forest
-    { x: -94, z: 105, r: 24, count: 150, color: '#2f6932', scaleY: 1.1 }, // Jesar Hill Jungle
-    { x: -45.5, z: 171.5, r: 26, count: 180, color: '#3e853c', scaleY: 1.45 }, // Mahuva Coconut Groves
+    { x: 64, z: -39, r: 11, count: 140, color: '#2b6e34', scaleY: 1.15 }, // Victoria Park Forest
+    { x: -25.8, z: 40.8, r: 22, count: 160, color: '#397336', scaleY: 1.0 },  // Shatrunjaya Hill Forest
+    { x: -82.1, z: 86.1, r: 24, count: 150, color: '#2f6932', scaleY: 1.1 }, // Jesar Hill Jungle
+    { x: -45.6, z: 170.6, r: 26, count: 180, color: '#3e853c', scaleY: 1.45 }, // Mahuva Coconut Groves
   ];
 
   const totalTrees = jungleZones.reduce((sum, z) => sum + z.count, 0);
@@ -225,7 +282,7 @@ export function createRoadsAndNature(scene) {
       const tx = zone.x + Math.cos(a) * dist;
       const tz = zone.z + Math.sin(a) * dist;
       if (tx > getCoastX(tz) - 3) continue;
-      if (Math.hypot(tx - 57.75, tz + 42) < 7.8) continue; // keep out of Bortalav Lake
+      if (Math.hypot(tx - 60, tz + 39) < 7.8) continue; // keep out of Bortalav Lake
       const ty = getTerrainHeight(tx, tz);
       if (ty < 0.8) continue;
 
@@ -258,8 +315,8 @@ export function createRoadsAndNature(scene) {
   for (let i = 0; i < grassCount; i++) {
     const a = rnd() * Math.PI * 2;
     const dist = Math.sqrt(rnd()) * 26;
-    const gx = 49 + Math.cos(a) * dist;
-    const gz = -136.5 + Math.sin(a) * dist;
+    const gx = 33.4 + Math.cos(a) * dist;
+    const gz = -116.3 + Math.sin(a) * dist;
     if (gx > getCoastX(gz) - 3) continue;
     const gy = getTerrainHeight(gx, gz);
     if (gy < 0.6) continue;
@@ -287,8 +344,8 @@ export function createRoadsAndNature(scene) {
         if (t < 0) t += 1;
         curve.getPointAt(t, tmpPos);
         curve.getTangentAt(t, tmpTan);
-        carDummy.position.set(tmpPos.x, tmpPos.y + 0.32, tmpPos.z);
-        carDummy.lookAt(tmpPos.x + tmpTan.x * dir, tmpPos.y + 0.32, tmpPos.z + tmpTan.z * dir);
+        carDummy.position.set(tmpPos.x, tmpPos.y + 0.06, tmpPos.z);
+        carDummy.lookAt(tmpPos.x + tmpTan.x * dir, tmpPos.y + 0.06, tmpPos.z + tmpTan.z * dir);
         carDummy.updateMatrix();
         cars.setMatrixAt(i, carDummy.matrix);
       }

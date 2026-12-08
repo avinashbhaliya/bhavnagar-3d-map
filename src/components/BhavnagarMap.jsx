@@ -5,15 +5,26 @@ import { createTerrain, getTerrainHeight } from '../scene/terrain.js';
 import { createLandmarks } from '../scene/landmarks.js';
 import { createRoadsAndNature } from '../scene/roadsAndNature.js';
 import { OVERVIEW_CAMERA, PLACES, NEIGHBOR_DISTRICTS } from '../data/bhavnagarData.js';
+import { getCitizenOffset } from '../data/citizens.js';
 
 export default function BhavnagarMap({
   lang,
   selectedId,
   flyCounter,
+  citizens = [],
+  highlightedCitizen = null,
   onSelectPlace,
+  onSelectCitizen,
 }) {
   const mountRef = useRef(null);
   const pinRefs = useRef({});
+  const citizenPinRefs = useRef({});
+  const citizenAnchorsRef = useRef([]);
+  const citizenGroupRef = useRef(null);
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
+  const highlightedCitizenRef = useRef(highlightedCitizen);
+  highlightedCitizenRef.current = highlightedCitizen;
   const flyStateRef = useRef({
     active: false,
     progress: 0,
@@ -84,6 +95,10 @@ export default function BhavnagarMap({
     createLandmarks(scene);
     const roadsAndNature = createRoadsAndNature(scene);
 
+    const citizenGroup = new THREE.Group();
+    scene.add(citizenGroup);
+    citizenGroupRef.current = citizenGroup;
+
     // Precompute world anchor points for each place's 3D pin + neighbor context labels
     const placeAnchors = [
       ...PLACES.map((p) => {
@@ -91,6 +106,7 @@ export default function BhavnagarMap({
         const pinHeight = p.kind === 'landmark' ? 9.5 : 5.5;
         return {
           id: p.id,
+          kind: p.kind,
           pos: new THREE.Vector3(p.x, groundY + pinHeight, p.z),
         };
       }),
@@ -98,6 +114,7 @@ export default function BhavnagarMap({
         const groundY = n.kind === 'sea' ? 0.5 : Math.max(1, getTerrainHeight(n.x, n.z));
         return {
           id: n.id,
+          kind: n.kind,
           pos: new THREE.Vector3(n.x, groundY + 4.5, n.z),
         };
       }),
@@ -135,13 +152,46 @@ export default function BhavnagarMap({
       roadsAndNature.update(elapsed);
       renderer.render(scene, camera);
 
-      // Project 3D pins to 2D screen coordinates
+      // Project 3D pins to 2D screen coordinates with zoom-level LOD (Google Maps style)
+      const camDist = camera.position.distanceTo(controls.target);
+      const isZoomedIn = camDist <= 165;
       const w = container.clientWidth;
       const h = container.clientHeight;
       for (const anchor of placeAnchors) {
         const el = pinRefs.current[anchor.id];
         if (!el) continue;
+
+        const isDetailOnly = anchor.kind === 'landmark' || anchor.kind === 'highway';
+        if (isDetailOnly && !isZoomedIn && selectedIdRef.current !== anchor.id) {
+          el.style.display = 'none';
+          continue;
+        }
+
         projVec.copy(anchor.pos).project(camera);
+        const visible =
+          projVec.z < 1 &&
+          Math.abs(projVec.x) <= 1.05 &&
+          Math.abs(projVec.y) <= 1.05;
+        if (!visible) {
+          el.style.display = 'none';
+        } else {
+          el.style.display = 'inline-flex';
+          el.style.left = `${(projVec.x * 0.5 + 0.5) * w}px`;
+          el.style.top = `${(-projVec.y * 0.5 + 0.5) * h}px`;
+        }
+      }
+
+      // Project citizen @handle labels when zoomed in or highlighted
+      const showCitizenLabels = camDist <= 125;
+      for (const ca of citizenAnchorsRef.current) {
+        const el = citizenPinRefs.current[ca.handle];
+        if (!el) continue;
+        const isHighlighted = highlightedCitizenRef.current === ca.handle;
+        if (!showCitizenLabels && !isHighlighted) {
+          el.style.display = 'none';
+          continue;
+        }
+        projVec.copy(ca.pos).project(camera);
         const visible =
           projVec.z < 1 &&
           Math.abs(projVec.x) <= 1.05 &&
@@ -178,6 +228,57 @@ export default function BhavnagarMap({
       }
     };
   }, []);
+
+  // Rebuild 3D citizen beacons whenever the citizens list changes
+  useEffect(() => {
+    const group = citizenGroupRef.current;
+    if (!group) return;
+
+    while (group.children.length > 0) {
+      const child = group.children[0];
+      group.remove(child);
+    }
+
+    const perTalukaCount = {};
+    const anchors = [];
+    const postGeo = new THREE.CylinderGeometry(0.12, 0.16, 2.2, 6);
+    const orbGeo = new THREE.SphereGeometry(0.42, 10, 8);
+    const postMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.5 });
+    const orbMat = new THREE.MeshStandardMaterial({
+      color: '#ec4899',
+      emissive: '#db2777',
+      emissiveIntensity: 0.65,
+      roughness: 0.25,
+    });
+
+    citizens.forEach((c) => {
+      const taluka = PLACES.find((p) => p.id === c.taluka);
+      if (!taluka) return;
+      const idx = perTalukaCount[c.taluka] || 0;
+      perTalukaCount[c.taluka] = idx + 1;
+
+      const { dx, dz } = getCitizenOffset(c.handle, idx);
+      const x = taluka.x + dx;
+      const z = taluka.z + dz;
+      const y = Math.max(0.4, getTerrainHeight(x, z));
+
+      const post = new THREE.Mesh(postGeo, postMat);
+      post.position.set(x, y + 1.1, z);
+      group.add(post);
+
+      const orb = new THREE.Mesh(orbGeo, orbMat);
+      orb.position.set(x, y + 2.4, z);
+      group.add(orb);
+
+      anchors.push({
+        handle: c.handle,
+        taluka: c.taluka,
+        pos: new THREE.Vector3(x, y + 3.2, z),
+      });
+    });
+
+    citizenAnchorsRef.current = anchors;
+  }, [citizens]);
 
   // Trigger camera fly-to whenever selectedId or flyCounter changes
   useEffect(() => {
@@ -231,6 +332,20 @@ export default function BhavnagarMap({
           >
             <span>{place.icon}</span>
             <span>{place[lang].name}</span>
+          </button>
+        ))}
+        {citizens.map((c) => (
+          <button
+            key={c.handle}
+            ref={(el) => {
+              if (el) citizenPinRefs.current[c.handle] = el;
+            }}
+            type="button"
+            className={`citizen-pin ${highlightedCitizen === c.handle ? 'active' : ''}`}
+            onClick={() => onSelectCitizen?.(c)}
+          >
+            <span>👤</span>
+            <span>{c.handle}</span>
           </button>
         ))}
       </div>

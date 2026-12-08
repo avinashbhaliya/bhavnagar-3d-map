@@ -114,6 +114,17 @@ body,
   color: #bae6fd;
 }
 
+.context-label.highway {
+  background: #f7c843;
+  border: 1.5px solid #1e293b;
+  color: #0f172a;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
 /* HUD */
 .hud-top {
   position: fixed;
@@ -381,6 +392,180 @@ body,
   white-space: nowrap;
   pointer-events: none;
   z-index: 15;
+}
+
+/* Instagram Citizen Pins & Controls */
+.citizen-pin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1.5px solid #f472b6;
+  background: rgba(30, 12, 28, 0.88);
+  color: #fbcfe8;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(236, 72, 153, 0.35);
+}
+
+.citizen-pin.active {
+  background: #ec4899;
+  color: #fff;
+  border-color: #fff;
+  transform: translate(-50%, -115%) scale(1.12);
+  z-index: 12;
+}
+
+.pill-btn.insta {
+  background: linear-gradient(135deg, #f97316, #ec4899);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.search-box input {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  backdrop-filter: blur(10px);
+  border-radius: 999px;
+  padding: 8px 13px;
+  font-family: inherit;
+  font-size: 12.5px;
+  width: 170px;
+  outline: none;
+}
+
+.search-box input:focus {
+  border-color: #f472b6;
+}
+
+.pop-badge {
+  margin-left: 6px;
+  font-size: 10.5px;
+  color: #f9a8d4;
+  background: rgba(236, 72, 153, 0.18);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.detail-citizens {
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: rgba(236, 72, 153, 0.1);
+  border: 1px solid rgba(244, 114, 182, 0.35);
+  border-radius: 10px;
+}
+
+.citizens-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.citizens-head strong {
+  font-size: 11.5px;
+  color: #f9a8d4;
+}
+
+.mini-add-btn {
+  border: 1px solid rgba(244, 114, 182, 0.5);
+  background: rgba(236, 72, 153, 0.25);
+  color: #fff;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.no-citizens {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.citizen-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 92px;
+  overflow-y: auto;
+}
+
+.citizen-chip {
+  text-decoration: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fbcfe8;
+  background: rgba(236, 72, 153, 0.22);
+  border: 1px solid rgba(244, 114, 182, 0.45);
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.citizen-chip.active {
+  background: #ec4899;
+  color: #fff;
+  border-color: #fff;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(3, 12, 18, 0.72);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 16px;
+}
+
+.add-modal {
+  width: min(380px, 100%);
+  background: #0b2230;
+  border: 1.5px solid #f472b6;
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+}
+
+.field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.field-label input,
+.field-label select {
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 @media (max-width: 768px) {
