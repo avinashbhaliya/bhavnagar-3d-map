@@ -1,0 +1,415 @@
+/**
+ * Bhavnagar District (Gujarat) — Talukas & Hero Landmarks
+ * Coordinate system: X = West (-) to East (+), Z = North (-) to South (+)
+ * Gulf of Khambhat lies along the East / South-East coastline.
+ */
+
+export const DISTRICT_INFO = {
+  en: {
+    title: 'Bhavnagar District 3D',
+    subtitle: 'Interactive 3D Map · Saurashtra Coast, Gujarat',
+    tourBtn: 'Auto Tour',
+    stopTourBtn: 'Stop Tour',
+    resetBtn: 'Overview',
+    allTab: 'All Places',
+    landmarksTab: 'Landmarks (6)',
+    talukasTab: 'Talukas (10)',
+    hint: 'Drag to orbit · Scroll to zoom · Click any pin to fly there',
+    factsLabel: 'Key Highlights',
+    flyTo: 'Fly Here',
+  },
+  gu: {
+    title: 'ભાવનગર જિલ્લો 3D',
+    subtitle: 'ઇન્ટરેક્ટિવ 3D નકશો · સૌરાષ્ટ્ર કિનારો, ગુજરાત',
+    tourBtn: 'ઓટો ટૂર',
+    stopTourBtn: 'ટૂર બંધ કરો',
+    resetBtn: 'સમગ્ર જિલ્લો',
+    allTab: 'બધાં સ્થળો',
+    landmarksTab: 'મુખ્ય સ્થળો (૬)',
+    talukasTab: 'તાલુકા (૧૦)',
+    hint: 'ફેરવવા માટે ખેંચો · ઝૂમ માટે સ્ક્રોલ · ઉડવા માટે પિન પર ક્લિક કરો',
+    factsLabel: 'મુખ્ય વિશેષતાઓ',
+    flyTo: 'અહીં જાઓ',
+  },
+};
+
+export const OVERVIEW_CAMERA = {
+  pos: [18, 235, 325],
+  target: [8, 2, 16],
+};
+
+/**
+ * Surrounding districts & Gulf of Khambhat sea-level label (context-only, no detail cards)
+ */
+export const NEIGHBOR_DISTRICTS = [
+  {
+    id: 'dist-amreli',
+    kind: 'neighbor',
+    x: -178,
+    z: 42,
+    en: 'Amreli District',
+    gu: 'અમરેલી જિલ્લો',
+  },
+  {
+    id: 'dist-botad',
+    kind: 'neighbor',
+    x: -98,
+    z: -130,
+    en: 'Botad District',
+    gu: 'બોટાદ જિલ્લો',
+  },
+  {
+    id: 'dist-ahmedabad',
+    kind: 'neighbor',
+    x: 32,
+    z: -203,
+    en: 'Ahmedabad District',
+    gu: 'અમદાવાદ જિલ્લો',
+  },
+  {
+    id: 'dist-bharuch',
+    kind: 'neighbor',
+    x: 248,
+    z: 18,
+    en: 'Bharuch District',
+    gu: 'ભરૂચ જિલ્લો',
+  },
+  {
+    id: 'sea-khambhat',
+    kind: 'sea',
+    x: 175,
+    z: 74,
+    en: 'Gulf of Khambhat · Sea Level (0 m)',
+    gu: 'ખંભાતનો અખાત · સમુદ્ર સપાટી (0 m)',
+  },
+];
+
+export const PLACES = [
+  // ========================
+  // 6 HERO LANDMARKS
+  // ========================
+  {
+    id: 'bhavnagar-city',
+    kind: 'landmark',
+    icon: '🏛️',
+    x: 73.5,
+    z: -31.5,
+    camOffset: [32, 26, 34],
+    en: {
+      name: 'Bhavnagar City',
+      tag: 'District HQ · Takhteshwar & Bortalav',
+      desc: 'Founded in 1723 by Maharaja Bhavsinhji Gohil near the Gulf of Khambhat. Famous for Takhteshwar Mahadev Temple on a central hillock, Nilambag Palace, Victoria Park, and Gaurishankar Lake (Bortalav).',
+      facts: ['Takhteshwar Temple (1893)', 'Gaurishankar Lake (Bortalav)', 'Cultural capital of Saurashtra'],
+    },
+    gu: {
+      name: 'ભાવનગર શહેર',
+      tag: 'જિલ્લા મથક · તખ્તેશ્વર અને બોરતળાવ',
+      desc: '૧૭૨૩ માં મહારાજા ભાવસિંહજી ગોહિલ દ્વારા ખંભાતના અખાત પાસે સ્થાપિત. ટેકરી પર આવેલું તખ્તેશ્વર મહાદેવ મંદિર, નીલમબાગ પેલેસ, વિક્ટોરિયા પાર્ક અને ગૌરીશંકર તળાવ (બોરતળાવ) માટે જાણીતું છે.',
+      facts: ['તખ્તેશ્વર મહાદેવ મંદિર (૧૮૯૩)', 'ગૌરીશંકર તળાવ (બોરતળાવ)', 'સૌરાષ્ટ્રની સાંસ્કૃતિક નગરી'],
+    },
+  },
+  {
+    id: 'palitana',
+    kind: 'landmark',
+    icon: '🛕',
+    x: -56,
+    z: 42,
+    camOffset: [34, 32, 36],
+    en: {
+      name: 'Palitana · Shatrunjaya Hills',
+      tag: 'Sacred Temple Hill · 863+ Temples',
+      desc: 'One of the holiest pilgrimage sites for Jains worldwide, perched atop Shatrunjaya Hill (~600 m) with hundreds of intricately carved marble temples and 3,500+ stone steps.',
+      facts: ['863+ marble Jain temples', 'Shatrunjaya River valley', 'Panoramic hilltop complex'],
+    },
+    gu: {
+      name: 'પાલિતાણા · શત્રુંજય પર્વત',
+      tag: 'પવિત્ર તીર્થધામ · ૮૬૩+ મંદિરો',
+      desc: 'વિશ્વભરના જૈનોનું અત્યંત પવિત્ર તીર્થધામ. શત્રુંજય પર્વતની ટોચ પર આરસપહાણના સેંકડો કલાત્મક મંદિરો અને ૩,૫૦૦ થી વધુ પગથિયાં આવેલાં છે.',
+      facts: ['૮૬૩+ આરસનાં જૈન મંદિરો', 'શત્રુંજય નદીની ખીણ', 'પર્વત શિખર પર ભવ્ય સંકુલ'],
+    },
+  },
+  {
+    id: 'nishkalank-mahadev',
+    kind: 'landmark',
+    icon: '🌊',
+    x: 136.5,
+    z: 28,
+    camOffset: [26, 18, 28],
+    en: {
+      name: 'Nishkalank Mahadev (Koliyak)',
+      tag: 'Sea Temple · Gulf of Khambhat',
+      desc: 'Unique sea-shrine located ~1.5 km into the Gulf of Khambhat off Koliyak beach. Submerged during high tide and revealed during low tide so devotees can walk across the seabed.',
+      facts: ['5 Swayambhu Shivlings', 'Accessible only at low tide', 'Associated with the Pandavas'],
+    },
+    gu: {
+      name: 'નિષ્કલંક મહાદેવ (કોળિયાક)',
+      tag: 'દરિયામાં મંદિર · ખંભાતનો અખાત',
+      desc: 'કોળિયાકના દરિયામાં આશરે ૧.૫ કિમી અંદર આવેલું અનોખું મંદિર. ભરતી વખતે સમુદ્રમાં ડૂબેલું રહે છે અને ઓટ વખતે ભક્તો ચાલીને દર્શન કરી શકે છે.',
+      facts: ['૫ સ્વયંભૂ શિવલિંગ', 'માત્ર ઓટ સમયે જ દર્શન', 'પાંડવો સાથે જોડાયેલી કથા'],
+    },
+  },
+  {
+    id: 'ghogha-roro',
+    kind: 'landmark',
+    icon: '⛴️',
+    x: 119,
+    z: -10.5,
+    camOffset: [28, 22, 26],
+    en: {
+      name: 'Ghogha Port & Ro-Ro Ferry',
+      tag: 'Historic Port · Gulf Crossing',
+      desc: 'An ancient maritime port on the Gulf of Khambhat, now home to the Ghogha–Dahej / Hazira Ro-Ro Ferry terminal connecting Saurashtra and South Gujarat across the sea.',
+      facts: ['Ro-Ro Ferry terminal', 'Ancient shipbuilding heritage', 'Shortcut across Gulf of Khambhat'],
+    },
+    gu: {
+      name: 'ઘોઘા બંદર અને રો-રો ફેરી',
+      tag: 'ઐતિહાસિક બંદર · ખંભાતનો અખાત',
+      desc: 'ખંભાતના અખાત પરનું પ્રાચીન બંદર, જે આજે ઘોઘા–દહેજ / હજીરા રો-રો ફેરી ટર્મિનલ દ્વારા સૌરાષ્ટ્ર અને દક્ષિણ ગુજરાતને દરિયાઈ માર્ગે જોડે છે.',
+      facts: ['રો-રો ફેરી ટર્મિનલ', 'પ્રાચીન વહાણવટાનો વારસો', 'સૌરાષ્ટ્ર–દક્ષિણ ગુજરાતનો ટૂંકો માર્ગ'],
+    },
+  },
+  {
+    id: 'alang',
+    kind: 'landmark',
+    icon: '🚢',
+    x: 91,
+    z: 115.5,
+    camOffset: [34, 24, 32],
+    en: {
+      name: 'Alang Ship Breaking Yard',
+      tag: 'World’s Largest Ship Recycling Coast',
+      desc: 'Situated along the high-tide beaches of Alang–Sosiya, it is the world’s largest ship recycling yard where massive ocean vessels are beached and dismantled for steel recovery.',
+      facts: ['150+ recycling plots', 'Extreme tidal range', 'Major steel & maritime hub'],
+    },
+    gu: {
+      name: 'અલંગ શિપ બ્રેકિંગ યાર્ડ',
+      tag: 'વિશ્વનું સૌથી મોટું જહાજ ભાંગવાનું કેન્દ્ર',
+      desc: 'અલંગ–સોસિયાના ઊંચી ભરતીવાળા દરિયાકિનારે આવેલું વિશ્વનું સૌથી મોટું શિપ રિસાયક્લિંગ યાર્ડ, જ્યાં વિશાળ જહાજો કિનારે લાવીને સ્ટીલનું રિસાયક્લિંગ થાય છે.',
+      facts: ['૧૫૦+ રિસાયક્લિંગ પ્લોટ્સ', 'ઊંચી ભરતી–ઓટનો કિનારો', 'મોટું સ્ટીલ અને દરિયાઈ કેન્દ્ર'],
+    },
+  },
+  {
+    id: 'velavadar',
+    kind: 'landmark',
+    icon: '🦌',
+    x: 49,
+    z: -136.5,
+    camOffset: [32, 22, 34],
+    en: {
+      name: 'Velavadar Blackbuck National Park',
+      tag: 'Bhal Grasslands · Wildlife Sanctuary',
+      desc: 'Unique flat savannah grasslands of the Bhal region between two seasonal rivers, famous for large herds of Indian Blackbuck, Nilgai, and migratory harriers.',
+      facts: ['Savannah grasslands (34 km²)', 'Home to Indian Blackbuck', 'Winter harrier roosting site'],
+    },
+    gu: {
+      name: 'વેળાવદર કાળિયાર રાષ્ટ્રીય ઉદ્યાન',
+      tag: 'ભાલનાં ઘાસિયાં મેદાનો · વન્યજીવ અભયારણ્ય',
+      desc: 'ભાલ પ્રદેશનાં સપાટ ઘાસિયાં મેદાનોમાં આવેલું રાષ્ટ્રીય ઉદ્યાન, જે ભારતીય કાળિયાર (બ્લેકબક), નીલગાય અને શિયાળુ યાયાવર પક્ષીઓ માટે વિશ્વપ્રસિદ્ધ છે.',
+      facts: ['૩૪ ચો.કિમી ઘાસિયાં મેદાનો', 'કાળિયાર હરણનું મુખ્ય નિવાસસ્થાન', 'શિયાળુ પક્ષીઓનું આશ્રયસ્થાન'],
+    },
+  },
+
+  // ========================
+  // 10 TALUKAS OF BHAVNAGAR
+  // ========================
+  {
+    id: 'taluka-bhavnagar',
+    kind: 'taluka',
+    icon: '📍',
+    x: 56,
+    z: -56,
+    camOffset: [28, 24, 28],
+    en: {
+      name: 'Bhavnagar Taluka',
+      tag: 'Taluka · Urban & Coastal Core',
+      desc: 'Central administrative taluka encompassing Bhavnagar city, industrial estates, Victoria Park, and the coastal salt-pan plains.',
+      facts: ['District headquarters', 'Salt & diamond cutting hub'],
+    },
+    gu: {
+      name: 'ભાવનગર તાલુકો',
+      tag: 'તાલુકો · મુખ્ય શહેરી અને દરિયાઈ વિસ્તાર',
+      desc: 'ભાવનગર શહેર, ઔદ્યોગિક વિસ્તારો, વિક્ટોરિયા પાર્ક અને દરિયાકાંઠાનાં મીઠાનાં અગરો ધરાવતો મુખ્ય તાલુકો.',
+      facts: ['જિલ્લાનું વહીવટી મથક', 'મીઠું અને હીરા ઉદ્યોગનું કેન્દ્ર'],
+    },
+  },
+  {
+    id: 'taluka-sihor',
+    kind: 'taluka',
+    icon: '📍',
+    x: -14,
+    z: -24.5,
+    camOffset: [26, 22, 26],
+    en: {
+      name: 'Sihor Taluka',
+      tag: 'Taluka · Old Gohil Capital & Brassware',
+      desc: 'Historic former capital of Gohilwad nestled among hills, famous for Brahma Kund, Sihor Fort, Gautameshwar Mahadev, and traditional copper-brass crafts.',
+      facts: ['Ancient Brahma Kund', 'Famous for brass & copperware'],
+    },
+    gu: {
+      name: 'સિહોર તાલુકો',
+      tag: 'તાલુકો · જૂની રાજધાની અને પિત્તળ ઉદ્યોગ',
+      desc: 'ટેકરીઓ વચ્ચે વસેલી ગોહિલવાડની પ્રાચીન રાજધાની, જે બ્રહ્મકુંડ, સિહોર કિલ્લો, ગૌતમેશ્વર મહાદેવ અને તાંબા–પિત્તળનાં વાસણો માટે પ્રસિદ્ધ છે.',
+      facts: ['પ્રાચીન બ્રહ્મકુંડ', 'તાંબા–પિત્તળ ઉદ્યોગ માટે જાણીતું'],
+    },
+  },
+  {
+    id: 'taluka-palitana',
+    kind: 'taluka',
+    icon: '📍',
+    x: -36,
+    z: 20,
+    camOffset: [28, 24, 28],
+    en: {
+      name: 'Palitana Taluka',
+      tag: 'Taluka · Shatrunjaya Dam & Hills',
+      desc: 'Home to the sacred Shatrunjaya Hills, Shetrunji Dam (major irrigation reservoir), and agricultural plains.',
+      facts: ['Shetrunji Dam', 'Global Jain pilgrimage hub'],
+    },
+    gu: {
+      name: 'પાલિતાણા તાલુકો',
+      tag: 'તાલુકો · શેત્રુંજી ડેમ અને પર્વતમાળા',
+      desc: 'પવિત્ર શત્રુંજય પર્વત, શેત્રુંજી ડેમ (મોટો સિંચાઈ બંધ) અને ફળદ્રુપ ખેતીલાયક મેદાનો ધરાવતો તાલુકો.',
+      facts: ['શેત્રુંજી ડેમ', 'વિશ્વપ્રસિદ્ધ જૈન તીર્થ'],
+    },
+  },
+  {
+    id: 'taluka-ghogha',
+    kind: 'taluka',
+    icon: '📍',
+    x: 96,
+    z: -2,
+    camOffset: [26, 20, 26],
+    en: {
+      name: 'Ghogha Taluka',
+      tag: 'Taluka · Maritime Gateway',
+      desc: 'Coastal taluka stretching from Ghogha port past Koliyak’s Nishkalank Mahadev temple along the Gulf of Khambhat.',
+      facts: ['Ghogha Ro-Ro Ferry', 'Koliyak beach & sea temple'],
+    },
+    gu: {
+      name: 'ઘોઘા તાલુકો',
+      tag: 'તાલુકો · દરિયાઈ પ્રવેશદ્વાર',
+      desc: 'ઘોઘા બંદરથી લઈને કોળિયાકના નિષ્કલંક મહાદેવ સુધી ખંભાતના અખાતના કિનારે ફેલાયેલો તાલુકો.',
+      facts: ['ઘોઘા રો-રો ફેરી', 'કોળિયાક બીચ અને દરિયાઈ મંદિર'],
+    },
+  },
+  {
+    id: 'taluka-talaja',
+    kind: 'taluka',
+    icon: '📍',
+    x: 45.5,
+    z: 108.5,
+    camOffset: [28, 22, 28],
+    en: {
+      name: 'Talaja Taluka',
+      tag: 'Taluka · Buddhist Caves & Alang Coast',
+      desc: 'Famous for the 2nd-century BCE Talaja Hill Buddhist caves, Narsinh Mehta’s birthplace tradition, and the Alang–Sosiya coastline.',
+      facts: ['Ancient Talaja Buddhist Caves', 'Covers Alang–Sosiya coast'],
+    },
+    gu: {
+      name: 'તળાજા તાલુકો',
+      tag: 'તાલુકો · બૌદ્ધ ગુફાઓ અને અલંગ કિનારો',
+      desc: 'પ્રાચીન તળાજા ટેકરીની બૌદ્ધ ગુફાઓ, ભક્ત કવિ નરસિંહ મહેતાની જન્મભૂમિની પરંપરા અને અલંગ–સોસિયાના દરિયાકિનારા માટે જાણીતો તાલુકો.',
+      facts: ['પ્રાચીન તળાજા બૌદ્ધ ગુફાઓ', 'અલંગ–સોસિયા દરિયાકિનારો'],
+    },
+  },
+  {
+    id: 'taluka-mahuva',
+    kind: 'taluka',
+    icon: '📍',
+    x: -45.5,
+    z: 171.5,
+    camOffset: [32, 26, 32],
+    en: {
+      name: 'Mahuva Taluka',
+      tag: 'Taluka · “Kashmir of Saurashtra”',
+      desc: 'Southernmost coastal taluka of Bhavnagar district, known for lush coconut groves, Bhavani Beach, onion dehydration industry, and Malan Dam.',
+      facts: ['Coconut orchards & Bhavani Beach', 'Major onion processing hub'],
+    },
+    gu: {
+      name: 'મહુવા તાલુકો',
+      tag: 'તાલુકો · “સૌરાષ્ટ્રનું કાશ્મીર”',
+      desc: 'ભાવનગર જિલ્લાનો દક્ષિણતમ દરિયાઈ તાલુકો, જે નાળિયેરીનાં વનો, ભવાની બીચ, ડુંગળી ડિહાઇડ્રેશન ઉદ્યોગ અને માલણ ડેમ માટે પ્રખ્યાત છે.',
+      facts: ['નાળિયેરીનાં વનો અને ભવાની બીચ', 'ડુંગળી પ્રોસેસિંગનું મોટું કેન્દ્ર'],
+    },
+  },
+  {
+    id: 'taluka-vallabhipur',
+    kind: 'taluka',
+    icon: '📍',
+    x: -31.5,
+    z: -122.5,
+    camOffset: [28, 22, 28],
+    en: {
+      name: 'Vallabhipur Taluka',
+      tag: 'Taluka · Ancient Maitraka University',
+      desc: 'Site of the ancient Vallabhi University (5th–8th century CE) and capital of the Maitraka dynasty, located in the northern Bhal plains.',
+      facts: ['Ancient Vallabhi University', 'Maitraka dynasty capital'],
+    },
+    gu: {
+      name: 'વલ્લભીપુર તાલુકો',
+      tag: 'તાલુકો · પ્રાચીન વલ્લભી વિદ્યાપીઠ',
+      desc: 'મૈત્રક વંશની રાજધાની અને પ્રાચીન વલ્લભી વિદ્યાપીઠ (ઈ.સ. ૫મી–૮મી સદી)નું ઐતિહાસિક સ્થળ, ઉત્તર ભાલ પ્રદેશમાં આવેલું છે.',
+      facts: ['પ્રાચીન વલ્લભી વિદ્યાપીઠ', 'મૈત્રક વંશની રાજધાની'],
+    },
+  },
+  {
+    id: 'taluka-umrala',
+    kind: 'taluka',
+    icon: '📍',
+    x: -63,
+    z: -70,
+    camOffset: [26, 20, 26],
+    en: {
+      name: 'Umrala Taluka',
+      tag: 'Taluka · Agricultural Heartland',
+      desc: 'Fertile agricultural taluka in north-western Bhavnagar known for cotton, groundnut, and Kalubhar river basin.',
+      facts: ['Kalubhar river basin', 'Cotton & groundnut farming'],
+    },
+    gu: {
+      name: 'ઉમરાળા તાલુકો',
+      tag: 'તાલુકો · ફળદ્રુપ ખેતીપ્રધાન વિસ્તાર',
+      desc: 'ઉત્તર-પશ્ચિમ ભાવનગરમાં કાળુભાર નદીના કિનારે આવેલો કપાસ અને મગફળીની ખેતી માટે જાણીતો તાલુકો.',
+      facts: ['કાળુભાર નદીનો બેસિન', 'કપાસ અને મગફળીની ખેતી'],
+    },
+  },
+  {
+    id: 'taluka-gariadhar',
+    kind: 'taluka',
+    icon: '📍',
+    x: -115.5,
+    z: 28,
+    camOffset: [28, 22, 28],
+    en: {
+      name: 'Gariadhar Taluka',
+      tag: 'Taluka · Western Saurashtra Border',
+      desc: 'Westernmost taluka of Bhavnagar district bordering Amreli, known for diamond polishing workshops and groundnut/cotton farming.',
+      facts: ['Bordering Amreli district', 'Diamond & agri economy'],
+    },
+    gu: {
+      name: 'ગારિયાધાર તાલુકો',
+      tag: 'તાલુકો · પશ્ચિમ સરહદી વિસ્તાર',
+      desc: 'અમરેલી જિલ્લાની સરહદે આવેલો ભાવનગરનો પશ્ચિમી તાલુકો, જે હીરા ઉદ્યોગ અને ખેતી માટે જાણીતો છે.',
+      facts: ['અમરેલી જિલ્લાની સરહદ', 'હીરા અને કૃષિ અર્થતંત્ર'],
+    },
+  },
+  {
+    id: 'taluka-jesar',
+    kind: 'taluka',
+    icon: '📍',
+    x: -94.5,
+    z: 101.5,
+    camOffset: [28, 22, 28],
+    en: {
+      name: 'Jesar Taluka',
+      tag: 'Taluka · Southern Hills & Orchards',
+      desc: 'Formed in 2013 in the south-western hills of Bhavnagar, bordered by scenic ridges and agricultural valleys.',
+      facts: ['Newest taluka (formed 2013)', 'Hills & rural valleys'],
+    },
+    gu: {
+      name: 'જેસર તાલુકો',
+      tag: 'તાલુકો · દક્ષિણ-પશ્ચિમ ટેકરીઓ',
+      desc: '૨૦૧૩ માં બનેલો ભાવનગરનો દક્ષિણ-પશ્ચિમ તાલુકો, જે સુંદર ટેકરીઓ અને હરિયાળી ખીણોથી ઘેરાયેલો છે.',
+      facts: ['સૌથી નવો તાલુકો (૨૦૧૩)', 'ટેકરીઓ અને ગ્રામ્ય ખીણો'],
+    },
+  },
+];

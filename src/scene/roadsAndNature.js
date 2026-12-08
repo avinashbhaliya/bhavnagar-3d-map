@@ -1,0 +1,298 @@
+import * as THREE from 'three';
+import { getCoastX, getTerrainHeight } from './terrain.js';
+import { REAL_ROUTES } from '../data/realRoutes.js';
+
+/**
+ * Samples terrain height along a 2D [x, z] polyline and builds a flat terrain-hugging ribbon mesh.
+ */
+function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100) {
+  const rawPts = [];
+  for (let i = 0; i < pointsXZ.length - 1; i++) {
+    const [x0, z0] = pointsXZ[i];
+    const [x1, z1] = pointsXZ[i + 1];
+    const steps = Math.max(4, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 8));
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      const x = x0 + (x1 - x0) * t;
+      const z = z0 + (z1 - z0) * t;
+      const y = Math.max(0.18, getTerrainHeight(x, z)) + yOffset;
+      rawPts.push(new THREE.Vector3(x, y, z));
+    }
+  }
+  const [lx, lz] = pointsXZ[pointsXZ.length - 1];
+  rawPts.push(new THREE.Vector3(lx, Math.max(0.18, getTerrainHeight(lx, lz)) + yOffset, lz));
+
+  const curve = new THREE.CatmullRomCurve3(rawPts);
+  const positions = [];
+  const indices = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  const right = new THREE.Vector3();
+
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const pt = curve.getPointAt(t);
+    const tan = curve.getTangentAt(t);
+    right.crossVectors(tan, up).normalize().multiplyScalar(width);
+
+    const lxPos = pt.x - right.x;
+    const lzPos = pt.z - right.z;
+    const rxPos = pt.x + right.x;
+    const rzPos = pt.z + right.z;
+
+    const ly = Math.max(0.16, getTerrainHeight(lxPos, lzPos)) + yOffset;
+    const ry = Math.max(0.16, getTerrainHeight(rxPos, rzPos)) + yOffset;
+
+    positions.push(lxPos, ly, lzPos, rxPos, ry, rzPos);
+    if (i < segments) {
+      const a = i * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return { mesh: new THREE.Mesh(geo, material), curve };
+}
+
+/**
+ * Adds Bhavnagar District highways (NH-51 & state/district roads),
+ * 3 major rivers (Shatrunji + Dam, Kalubhar, Ghelo), and forest/jungle zones.
+ */
+export function createRoadsAndNature(scene) {
+  const group = new THREE.Group();
+  scene.add(group);
+
+  // ==========================================
+  // 1. REAL ROAD NETWORK (OSM / OSRM Routes)
+  // ==========================================
+  const nhMat = new THREE.MeshStandardMaterial({ color: '#2b313d', roughness: 0.85, side: THREE.DoubleSide });
+  const shMat = new THREE.MeshStandardMaterial({ color: '#454d5c', roughness: 0.88, side: THREE.DoubleSide });
+  const centerLineMat = new THREE.MeshBasicMaterial({ color: '#f7c843', side: THREE.DoubleSide });
+
+  const roadCurves = [];
+  const nhCurves = [];
+
+  REAL_ROUTES.forEach((route) => {
+    const isNH = route.kind === 'nh';
+    const segs = Math.max(70, route.points.length * 4);
+    const { mesh, curve } = buildTerrainRibbon(
+      route.points,
+      isNH ? 1.15 : 0.72,
+      isNH ? 0.28 : 0.24,
+      isNH ? nhMat : shMat,
+      segs
+    );
+    group.add(mesh);
+    roadCurves.push(curve);
+
+    if (isNH) {
+      nhCurves.push(curve);
+      const { mesh: stripe } = buildTerrainRibbon(route.points, 0.22, 0.34, centerLineMat, segs);
+      group.add(stripe);
+    }
+  });
+
+  // Tiny moving traffic vehicles along main highways
+  const carCount = 18;
+  const carGeo = new THREE.BoxGeometry(0.9, 0.45, 0.55);
+  const carMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 });
+  const cars = new THREE.InstancedMesh(carGeo, carMat, carCount);
+  const carColors = ['#ffcf5a', '#f8fafc', '#ef4444', '#38bdf8'];
+  const cCol = new THREE.Color();
+  for (let i = 0; i < carCount; i++) {
+    cars.setColorAt(i, cCol.set(carColors[i % carColors.length]));
+  }
+  group.add(cars);
+
+  // ==========================================
+  // 2. MAJOR RIVERS & SHETRUNJI DAM
+  // ==========================================
+  const riverMat = new THREE.MeshStandardMaterial({
+    color: '#2584ad',
+    roughness: 0.22,
+    metalness: 0.18,
+    side: THREE.DoubleSide,
+  });
+
+  // Shatrunji River (West -> Shetrunji Dam -> Talaja -> Gulf of Khambhat)
+  const shatrunji = buildTerrainRibbon(
+    [
+      [-136, 48],
+      [-92, 54],
+      [-48, 56],
+      [-16, 62],
+      [24, 74],
+      [64, 84],
+      [104, 92],
+    ],
+    1.8,
+    0.22,
+    riverMat,
+    100
+  );
+  group.add(shatrunji.mesh);
+
+  // Shetrunji Dam Reservoir & Concrete Dam Wall near Palitana (-42, 56)
+  const damLakeGeo = new THREE.CircleGeometry(6.8, 24);
+  damLakeGeo.rotateX(-Math.PI / 2);
+  const damLake = new THREE.Mesh(damLakeGeo, riverMat);
+  damLake.position.set(-46, Math.max(0.3, getTerrainHeight(-46, 56)) + 0.16, 56);
+  group.add(damLake);
+
+  const damWall = new THREE.Mesh(
+    new THREE.BoxGeometry(1.4, 1.8, 12),
+    new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.8 })
+  );
+  damWall.position.set(-39.5, Math.max(0.3, getTerrainHeight(-39.5, 56)) + 0.7, 56);
+  damWall.castShadow = true;
+  group.add(damWall);
+
+  // Kalubhar River (Umrala -> Vallabhipur -> Gulf of Khambhat)
+  const kalubhar = buildTerrainRibbon(
+    [
+      [-98, -76],
+      [-63, -72],
+      [-31.5, -110],
+      [14, -112],
+      [68, -114],
+    ],
+    1.3,
+    0.22,
+    riverMat,
+    80
+  );
+  group.add(kalubhar.mesh);
+
+  // Ghelo River (Northern Bhal border near Velavadar -> Gulf)
+  const ghelo = buildTerrainRibbon(
+    [
+      [-88, -148],
+      [-32, -152],
+      [20, -148],
+      [64, -144],
+    ],
+    1.15,
+    0.22,
+    riverMat,
+    70
+  );
+  group.add(ghelo.mesh);
+
+  // ==========================================
+  // 3. JUNGLES, VICTORIA PARK & SAVANNAH GRASS
+  // ==========================================
+  let seed = 9001;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+
+  // Dense canopy clusters: Victoria Park, Shatrunjaya slopes, Jesar hills, Mahuva
+  const jungleZones = [
+    { x: 64, z: -39, r: 12, count: 140, color: '#2b6e34', scaleY: 1.15 }, // Victoria Park Forest
+    { x: -56, z: 42, r: 22, count: 160, color: '#397336', scaleY: 1.0 },  // Shatrunjaya Hill Forest
+    { x: -94, z: 105, r: 24, count: 150, color: '#2f6932', scaleY: 1.1 }, // Jesar Hill Jungle
+    { x: -45.5, z: 171.5, r: 26, count: 180, color: '#3e853c', scaleY: 1.45 }, // Mahuva Coconut Groves
+  ];
+
+  const totalTrees = jungleZones.reduce((sum, z) => sum + z.count, 0);
+  const trunkGeo = new THREE.CylinderGeometry(0.15, 0.24, 1.3, 5);
+  trunkGeo.translate(0, 0.65, 0);
+  const crownGeo = new THREE.DodecahedronGeometry(0.95, 0);
+  crownGeo.translate(0, 2.0, 0);
+
+  const trunks = new THREE.InstancedMesh(
+    trunkGeo,
+    new THREE.MeshStandardMaterial({ color: '#5c402c', roughness: 0.92 }),
+    totalTrees
+  );
+  const crowns = new THREE.InstancedMesh(
+    crownGeo,
+    new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 }),
+    totalTrees
+  );
+
+  const dummy = new THREE.Object3D();
+  const tCol = new THREE.Color();
+  let tIdx = 0;
+
+  jungleZones.forEach((zone) => {
+    for (let i = 0; i < zone.count; i++) {
+      const a = rnd() * Math.PI * 2;
+      const dist = Math.sqrt(rnd()) * zone.r;
+      const tx = zone.x + Math.cos(a) * dist;
+      const tz = zone.z + Math.sin(a) * dist;
+      if (tx > getCoastX(tz) - 3) continue;
+      if (Math.hypot(tx - 57.75, tz + 42) < 7.8) continue; // keep out of Bortalav Lake
+      const ty = getTerrainHeight(tx, tz);
+      if (ty < 0.8) continue;
+
+      const sc = 0.75 + rnd() * 0.85;
+      dummy.position.set(tx, ty - 0.1, tz);
+      dummy.rotation.set(0, rnd() * Math.PI * 2, 0);
+      dummy.scale.set(sc, sc * zone.scaleY, sc);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(tIdx, dummy.matrix);
+      crowns.setMatrixAt(tIdx, dummy.matrix);
+      tCol.set(zone.color).offsetHSL((rnd() - 0.5) * 0.04, 0, (rnd() - 0.5) * 0.08);
+      crowns.setColorAt(tIdx, tCol);
+      tIdx++;
+    }
+  });
+  trunks.count = tIdx;
+  crowns.count = tIdx;
+  group.add(trunks, crowns);
+
+  // Velavadar Golden Savannah Grass Tufts
+  const grassCount = 450;
+  const grassGeo = new THREE.ConeGeometry(0.28, 1.1, 4);
+  grassGeo.translate(0, 0.55, 0);
+  const grassMesh = new THREE.InstancedMesh(
+    grassGeo,
+    new THREE.MeshStandardMaterial({ color: '#d4b859', roughness: 0.9 }),
+    grassCount
+  );
+  let gIdx = 0;
+  for (let i = 0; i < grassCount; i++) {
+    const a = rnd() * Math.PI * 2;
+    const dist = Math.sqrt(rnd()) * 26;
+    const gx = 49 + Math.cos(a) * dist;
+    const gz = -136.5 + Math.sin(a) * dist;
+    if (gx > getCoastX(gz) - 3) continue;
+    const gy = getTerrainHeight(gx, gz);
+    if (gy < 0.6) continue;
+    dummy.position.set(gx, gy - 0.05, gz);
+    dummy.rotation.set((rnd() - 0.5) * 0.2, rnd() * Math.PI, (rnd() - 0.5) * 0.2);
+    dummy.scale.set(1, 0.6 + rnd() * 0.9, 1);
+    dummy.updateMatrix();
+    grassMesh.setMatrixAt(gIdx++, dummy.matrix);
+  }
+  grassMesh.count = gIdx;
+  group.add(grassMesh);
+
+  // Animation helper for moving highway vehicles
+  const tmpPos = new THREE.Vector3();
+  const tmpTan = new THREE.Vector3();
+  const carDummy = new THREE.Object3D();
+
+  return {
+    update(time) {
+      for (let i = 0; i < carCount; i++) {
+        const curve = nhCurves[i % nhCurves.length]; // Animate along real NH corridors
+        const speed = 0.025 + (i % 3) * 0.008;
+        const dir = i % 2 === 0 ? 1 : -1;
+        let t = (time * speed * dir + i / carCount) % 1;
+        if (t < 0) t += 1;
+        curve.getPointAt(t, tmpPos);
+        curve.getTangentAt(t, tmpTan);
+        carDummy.position.set(tmpPos.x, tmpPos.y + 0.32, tmpPos.z);
+        carDummy.lookAt(tmpPos.x + tmpTan.x * dir, tmpPos.y + 0.32, tmpPos.z + tmpTan.z * dir);
+        carDummy.updateMatrix();
+        cars.setMatrixAt(i, carDummy.matrix);
+      }
+      cars.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
