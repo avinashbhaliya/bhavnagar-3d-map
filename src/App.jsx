@@ -6,13 +6,12 @@ import { supabase } from './lib/supabaseClient.js';
 
 const STORAGE_KEY = 'bhavnagar_citizens_v1';
 
-function loadCitizens() {
+function loadLocalCitizens() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_CITIZENS;
     const saved = JSON.parse(raw);
     if (!Array.isArray(saved)) return INITIAL_CITIZENS;
-    // Merge INITIAL_CITIZENS + any locally added citizens without duplicates
     const map = new Map();
     INITIAL_CITIZENS.forEach((c) => map.set(c.handle.toLowerCase(), c));
     saved.forEach((c) => map.set(c.handle.toLowerCase(), c));
@@ -29,7 +28,7 @@ export default function App() {
   const [flyCounter, setFlyCounter] = useState(0);
   const [autoTour, setAutoTour] = useState(false);
 
-  const [citizens, setCitizens] = useState(loadCitizens);
+  const [citizens, setCitizens] = useState(() => (supabase ? [] : loadLocalCitizens()));
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightedCitizen, setHighlightedCitizen] = useState(null);
   const [activeCitizen, setActiveCitizen] = useState(null);
@@ -41,6 +40,7 @@ export default function App() {
   const [copiedMsg, setCopiedMsg] = useState(false);
 
   useEffect(() => {
+    if (supabase) return; // Use strict DB state when Supabase is connected
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(citizens));
     } catch {
@@ -48,22 +48,9 @@ export default function App() {
     }
   }, [citizens]);
 
-  // Real-time Supabase sync (loads all citizens + listens for live inserts/updates)
+  // Real-time Supabase sync (shows strictly DB-fetched values)
   useEffect(() => {
     if (!supabase) return;
-
-    const upsertLocal = (rows) => {
-      setCitizens((prev) => {
-        const map = new Map();
-        prev.forEach((c) => map.set(c.handle.toLowerCase(), c));
-        rows.forEach((c) => {
-          if (c?.handle && c?.taluka) {
-            map.set(c.handle.toLowerCase(), { handle: c.handle, taluka: c.taluka });
-          }
-        });
-        return Array.from(map.values());
-      });
-    };
 
     const fetchAll = () => {
       supabase
@@ -75,8 +62,8 @@ export default function App() {
             console.error('Supabase fetch error:', error.message);
             return;
           }
-          if (Array.isArray(data) && data.length) {
-            upsertLocal(data);
+          if (Array.isArray(data)) {
+            setCitizens(data.filter((c) => c?.handle && c?.taluka));
           }
         });
     };
@@ -89,10 +76,8 @@ export default function App() {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'citizens' },
-        (payload) => {
-          if (payload.new?.handle && payload.new?.taluka) {
-            upsertLocal([payload.new]);
-          }
+        () => {
+          fetchAll();
         }
       )
       .subscribe();
