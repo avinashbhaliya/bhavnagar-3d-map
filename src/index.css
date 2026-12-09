@@ -643,18 +643,134 @@ body,
   padding: 7px 12px;
 }
 
+.mobile-places-toggle {
+  display: none;
+}
+
+.compact-place-bar {
+  position: fixed;
+  bottom: 42px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--panel);
+  border: 1.5px solid var(--gold);
+  backdrop-filter: blur(12px);
+  border-radius: 999px;
+  padding: 7px 10px 7px 14px;
+  z-index: 25;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  max-width: calc(100vw - 24px);
+}
+
+.compact-place-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compact-place-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mini-info-btn {
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 @media (max-width: 768px) {
+  .hud-top {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+  }
+  .brand-card {
+    padding: 6px 10px;
+    width: 100%;
+  }
+  .brand-card h1 {
+    font-size: 14.5px;
+  }
+  .brand-card p {
+    font-size: 10.5px;
+  }
+  .top-actions {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+  }
+  .pill-btn {
+    padding: 6px 10px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .mobile-places-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    position: fixed;
+    left: 10px;
+    bottom: 12px;
+    z-index: 26;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    backdrop-filter: blur(10px);
+    border-radius: 999px;
+    padding: 8px 13px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
   .places-panel {
+    display: none;
     top: auto;
-    bottom: 44px;
+    bottom: 54px;
     left: 10px;
     width: calc(100vw - 20px);
-    max-height: 165px;
+    max-height: 220px;
+  }
+  .places-panel.mobile-open {
+    display: flex;
+  }
+  .compact-place-bar {
+    bottom: 12px;
+    left: auto;
+    right: 10px;
+    transform: none;
+    max-width: calc(100vw - 135px);
   }
   .detail-card {
-    bottom: 44px;
+    bottom: 54px;
     right: 10px;
     width: calc(100vw - 20px);
+    max-height: 55vh;
+    overflow-y: auto;
+  }
+  .citizen-visit-card {
+    top: 108px;
+    right: 10px;
+    left: 10px;
   }
   .hint-bar {
     display: none;

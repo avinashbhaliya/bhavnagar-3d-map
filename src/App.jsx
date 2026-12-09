@@ -34,6 +34,8 @@ export default function App() {
   const [highlightedCitizen, setHighlightedCitizen] = useState(null);
   const [activeCitizen, setActiveCitizen] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [detailExpanded, setDetailExpanded] = useState(false);
+  const [mobileListOpen, setMobileListOpen] = useState(false);
   const [newHandle, setNewHandle] = useState('');
   const [newTaluka, setNewTaluka] = useState('taluka-talaja');
   const [copiedMsg, setCopiedMsg] = useState(false);
@@ -155,6 +157,8 @@ export default function App() {
     setHighlightedCitizen(null);
     setActiveCitizen(null);
     setSearchQuery('');
+    setDetailExpanded(false);
+    setMobileListOpen(false);
     setSelectedId(id);
     setFlyCounter((c) => c + 1);
   };
@@ -164,6 +168,8 @@ export default function App() {
     setHighlightedCitizen(null);
     setActiveCitizen(null);
     setSearchQuery('');
+    setDetailExpanded(false);
+    setMobileListOpen(false);
     setSelectedId(null);
     setFlyCounter((c) => c + 1);
   };
@@ -259,8 +265,17 @@ export default function App() {
         </div>
       </header>
 
+      {/* Mobile Places Toggle Button */}
+      <button
+        type="button"
+        className="mobile-places-toggle"
+        onClick={() => setMobileListOpen((o) => !o)}
+      >
+        📍 {lang === 'gu' ? `સ્થળો (${PLACES.length})` : `Places (${PLACES.length})`}
+      </button>
+
       {/* Left Places Drawer */}
-      <aside className="places-panel">
+      <aside className={`places-panel ${mobileListOpen ? 'mobile-open' : ''}`}>
         <div className="tabs">
           <button
             type="button"
@@ -308,8 +323,53 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Selected Place Detail Card */}
-      {selectedPlace && (
+      {/* Selected Place: Compact Bar by default (doesn't block 3D map), expandable via Info */}
+      {selectedPlace && !detailExpanded && (
+        <div className="compact-place-bar">
+          <div className="compact-place-title">
+            <span>{selectedPlace.icon}</span>
+            <strong>{selectedPlace[lang].name}</strong>
+            {selectedPlace.kind === 'taluka' && (
+              <span className="pop-badge">👥 {selectedTalukaCitizens.length}</span>
+            )}
+          </div>
+          <div className="compact-place-actions">
+            {selectedPlace.kind === 'taluka' && (
+              <button
+                type="button"
+                className="mini-add-btn"
+                onClick={() => {
+                  setNewTaluka(selectedPlace.id);
+                  setShowAddModal(true);
+                }}
+              >
+                + 🏠
+              </button>
+            )}
+            <button
+              type="button"
+              className="mini-info-btn"
+              onClick={() => setDetailExpanded(true)}
+            >
+              ℹ️ {lang === 'gu' ? 'માહિતી' : 'Info'}
+            </button>
+            <button
+              type="button"
+              className="close-btn"
+              onClick={() => {
+                setAutoTour(false);
+                setSelectedId(null);
+              }}
+              aria-label="Close"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Expanded Detail Card (only when user taps Info) */}
+      {selectedPlace && detailExpanded && (
         <section className="detail-card">
           <div className="detail-header">
             <div>
@@ -321,10 +381,7 @@ export default function App() {
             <button
               type="button"
               className="close-btn"
-              onClick={() => {
-                setAutoTour(false);
-                setSelectedId(null);
-              }}
+              onClick={() => setDetailExpanded(false)}
               aria-label="Close"
             >
               ×

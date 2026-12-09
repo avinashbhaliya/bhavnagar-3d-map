@@ -181,9 +181,9 @@ export default function BhavnagarMap({
         }
       }
 
-      // Show 3D citizen houses & closest 25 @handle labels when zoomed in (or highlighted)
-      const showCitizenLabels = camDist <= 125;
-      citizenGroup.visible = showCitizenLabels || Boolean(highlightedCitizenRef.current);
+      // Show 3D citizen houses & closest 25 @handle labels up to medium zoom
+      const showCitizenLabels = camDist <= 215;
+      citizenGroup.visible = camDist <= 240 || Boolean(highlightedCitizenRef.current);
 
       const visibleCandidates = [];
       for (const ca of citizenAnchorsRef.current) {
