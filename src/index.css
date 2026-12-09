@@ -594,6 +594,33 @@ body,
   color: var(--muted);
 }
 
+.existing-notice {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 207, 90, 0.14);
+  border: 1px solid rgba(255, 207, 90, 0.45);
+  color: #fde68a;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.toast-banner {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(16, 185, 129, 0.94);
+  color: #052e1e;
+  font-weight: 800;
+  font-size: 13px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  z-index: 60;
+  white-space: nowrap;
+}
+
 .citizen-visit-card {
   position: fixed;
   top: 76px;

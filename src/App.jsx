@@ -38,6 +38,21 @@ export default function App() {
   const [newHandle, setNewHandle] = useState('');
   const [newTaluka, setNewTaluka] = useState('taluka-talaja');
   const [copiedMsg, setCopiedMsg] = useState(false);
+  const [toastMsg, setToastMsg] = useState('');
+
+  const normalizedInputHandle = useMemo(() => {
+    let clean = newHandle.trim().replace(/\s+/g, '').toLowerCase();
+    if (!clean) return '';
+    return clean.startsWith('@') ? clean : `@${clean}`;
+  }, [newHandle]);
+
+  const existingCitizen = useMemo(
+    () =>
+      normalizedInputHandle
+        ? citizens.find((c) => c.handle.toLowerCase() === normalizedInputHandle) || null
+        : null,
+    [citizens, normalizedInputHandle]
+  );
 
   useEffect(() => {
     if (supabase) return; // Use strict DB state when Supabase is connected
@@ -171,13 +186,13 @@ export default function App() {
 
   const handleAddCitizen = async (e) => {
     e.preventDefault();
-    let clean = newHandle.trim().replace(/\s+/g, '');
-    if (!clean) return;
-    if (!clean.startsWith('@')) clean = '@' + clean;
+    if (!normalizedInputHandle) return;
+    const clean = normalizedInputHandle;
+    const isUpdate = Boolean(existingCitizen);
 
     const entry = { handle: clean, taluka: newTaluka };
     setCitizens((prev) => {
-      const filtered = prev.filter((c) => c.handle.toLowerCase() !== clean.toLowerCase());
+      const filtered = prev.filter((c) => c.handle.toLowerCase() !== clean);
       return [...filtered, entry];
     });
     setNewHandle('');
@@ -187,6 +202,18 @@ export default function App() {
     setActiveCitizen(entry);
     setSelectedId(newTaluka);
     setFlyCounter((c) => c + 1);
+
+    const talukaName = PLACES.find((p) => p.id === newTaluka)?.[lang].name || newTaluka;
+    setToastMsg(
+      isUpdate
+        ? lang === 'gu'
+          ? `🔄 ${clean} નું ઘર ${talukaName} માં અપડેટ થયું!`
+          : `🔄 Updated ${clean}'s house to ${talukaName}!`
+        : lang === 'gu'
+          ? `🏠 ${clean} નું ઘર ${talukaName} માં બની ગયું!`
+          : `🏠 Built ${clean}'s house in ${talukaName}!`
+    );
+    setTimeout(() => setToastMsg(''), 4000);
 
     if (supabase) {
       const { error } = await supabase.from('citizens').upsert(entry, { onConflict: 'handle' });
@@ -529,7 +556,9 @@ export default function App() {
             </label>
             <div className="modal-actions">
               <button type="submit" className="pill-btn insta">
-                🏠 {lang === 'gu' ? 'મારું ઘર બનાવો' : 'Build My House'}
+                {existingCitizen
+                  ? `🔄 ${lang === 'gu' ? 'ઘર અપડેટ કરો' : 'Update My House'}`
+                  : `🏠 ${lang === 'gu' ? 'મારું ઘર બનાવો' : 'Build My House'}`}
               </button>
               <button
                 type="button"
@@ -542,9 +571,18 @@ export default function App() {
                 {copiedMsg ? '✅ Copied!' : '📋 Copy'}
               </button>
             </div>
+            {existingCitizen && (
+              <p className="existing-notice">
+                {lang === 'gu'
+                  ? `✨ ${existingCitizen.handle} પહેલેથી નકશામાં છે — સબમિટ કરશો તો સ્થાન નવા તાલુકામાં અપડેટ થશે.`
+                  : `✨ ${existingCitizen.handle} already exists — submitting will update your house location.`}
+              </p>
+            )}
           </form>
         </div>
       )}
+
+      {toastMsg && <div className="toast-banner">{toastMsg}</div>}
 
       <div className="hint-bar">{ui.hint}</div>
     </div>
