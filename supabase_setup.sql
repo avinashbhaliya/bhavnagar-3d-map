@@ -6,6 +6,9 @@ create table if not exists public.citizens (
 );
 
 -- Allow anyone to view and add their house on the 3D map
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on table public.citizens to anon, authenticated;
+
 alter table public.citizens enable row level security;
 
 create policy "Public read citizens"
