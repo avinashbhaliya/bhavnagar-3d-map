@@ -65,15 +65,24 @@ export default function App() {
       });
     };
 
-    supabase
-      .from('citizens')
-      .select('handle, taluka')
-      .order('created_at', { ascending: true })
-      .then(({ data, error }) => {
-        if (!error && Array.isArray(data) && data.length) {
-          upsertLocal(data);
-        }
-      });
+    const fetchAll = () => {
+      supabase
+        .from('citizens')
+        .select('handle, taluka')
+        .order('created_at', { ascending: true })
+        .then(({ data, error }) => {
+          if (error) {
+            console.error('Supabase fetch error:', error.message);
+            return;
+          }
+          if (Array.isArray(data) && data.length) {
+            upsertLocal(data);
+          }
+        });
+    };
+
+    fetchAll();
+    const pollTimer = setInterval(fetchAll, 10000);
 
     const channel = supabase
       .channel('citizens-live')
@@ -89,6 +98,7 @@ export default function App() {
       .subscribe();
 
     return () => {
+      clearInterval(pollTimer);
       supabase.removeChannel(channel);
     };
   }, []);
@@ -194,7 +204,10 @@ export default function App() {
     setFlyCounter((c) => c + 1);
 
     if (supabase) {
-      await supabase.from('citizens').upsert(entry, { onConflict: 'handle' });
+      const { error } = await supabase.from('citizens').upsert(entry, { onConflict: 'handle' });
+      if (error) {
+        console.error('Supabase save error:', error.message);
+      }
     }
   };
 
