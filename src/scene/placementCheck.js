@@ -17,10 +17,12 @@ export function deflectAroundTowns(x, z) {
     const dx = px - zone.x;
     const dz = pz - zone.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < zone.r) {
+    const softR = zone.r + 3.5;
+    if (dist < softR) {
       const ang = dist > 0.01 ? Math.atan2(dz, dx) : Math.PI * 0.75;
-      px = zone.x + Math.cos(ang) * zone.r;
-      pz = zone.z + Math.sin(ang) * zone.r;
+      const push = dist < zone.r ? zone.r : dist + (softR - dist) * 0.45;
+      px = zone.x + Math.cos(ang) * push;
+      pz = zone.z + Math.sin(ang) * push;
     }
   }
   px = Math.min(px, getCoastX(pz) - 2.6);
@@ -33,7 +35,7 @@ const pt = (id) => {
 };
 
 export const INTER_TALUKA_LINKS = [
-  [pt('taluka-ghogha'), pt('alang'), pt('taluka-talaja')],
+  [pt('taluka-ghogha'), pt('alang')],
   [pt('taluka-palitana'), pt('taluka-talaja')],
   [pt('taluka-gariadhar'), pt('taluka-umrala')],
   [pt('taluka-gariadhar'), pt('taluka-jesar')],
@@ -41,7 +43,6 @@ export const INTER_TALUKA_LINKS = [
   [pt('taluka-bhavnagar'), pt('taluka-sihor')],
   [pt('taluka-bhavnagar'), pt('taluka-vallabhipur')],
   [pt('taluka-umrala'), pt('taluka-vallabhipur')],
-  [pt('taluka-sihor'), pt('taluka-umrala')],
 ];
 
 export const RIVER_POLYLINES = [

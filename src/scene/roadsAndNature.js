@@ -146,7 +146,7 @@ export function createRoadsAndNature(scene) {
     const segs = Math.max(70, route.points.length * 4);
     const { mesh, curve } = buildTerrainRibbon(
       route.points,
-      isNH ? 1.15 : 0.72,
+      isNH ? 0.78 : 0.48,
       isNH ? 0.28 : 0.24,
       isNH ? nhMat : shMat,
       segs,
@@ -157,14 +157,14 @@ export function createRoadsAndNature(scene) {
 
     if (isNH) {
       nhCurves.push(curve);
-      const { mesh: stripe } = buildTerrainRibbon(route.points, 0.22, 0.34, centerLineMat, segs, true);
+      const { mesh: stripe } = buildTerrainRibbon(route.points, 0.13, 0.34, centerLineMat, segs, true);
       group.add(stripe);
     }
   });
 
   // Inter-taluka connectors so every neighboring taluka links to each other cleanly
   INTER_TALUKA_LINKS.forEach((pts) => {
-    const { mesh } = buildTerrainRibbon(pts, 0.68, 0.23, shMat, 45, true);
+    const { mesh } = buildTerrainRibbon(pts, 0.46, 0.23, shMat, 45, true);
     group.add(mesh);
   });
 
