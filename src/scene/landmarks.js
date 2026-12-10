@@ -290,72 +290,141 @@ export function createLandmarks(scene) {
     haziraJetty.add(hTerm);
     root.add(haziraJetty);
 
-    // Ro-Ro Ferry Vessel (oriented along +Z for easy lookAt sailing)
+    // Grand Steamer-Style Ro-Ro Ferry Vessel (oriented along +Z for sailing)
     const ferry = new THREE.Group();
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.6, 10.2), new THREE.MeshStandardMaterial({ color: '#1e3f73' }));
-    hull.position.y = 0.65;
-    hull.castShadow = true;
-    ferry.add(hull);
 
-    // Pointed bow (+Z)
-    const bow = new THREE.Mesh(new THREE.ConeGeometry(1.85, 2.8, 4), new THREE.MeshStandardMaterial({ color: '#1e3f73' }));
-    bow.rotation.x = Math.PI / 2;
-    bow.rotation.y = Math.PI / 4;
-    bow.scale.set(1.25, 1, 0.6);
-    bow.position.set(0, 0.65, 6.3);
-    ferry.add(bow);
+    const ferryShape = new THREE.Shape();
+    ferryShape.moveTo(-2.5, -7.8);
+    ferryShape.lineTo(2.5, -7.8);
+    ferryShape.lineTo(2.5, 4.2);
+    ferryShape.quadraticCurveTo(2.1, 7.6, 0, 9.4);
+    ferryShape.quadraticCurveTo(-2.1, 7.6, -2.5, 4.2);
+    ferryShape.closePath();
 
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.35, 10.3), new THREE.MeshStandardMaterial({ color: '#e85d2a' }));
-    stripe.position.y = 1.25;
-    ferry.add(stripe);
+    const ferryLowerGeo = new THREE.ExtrudeGeometry(ferryShape, { depth: 0.9, bevelEnabled: false });
+    ferryLowerGeo.rotateX(-Math.PI / 2);
+    const ferryUpperGeo = new THREE.ExtrudeGeometry(ferryShape, { depth: 1.3, bevelEnabled: false });
+    ferryUpperGeo.rotateX(-Math.PI / 2);
 
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.4, 6.4), marbleMat);
-    deck.position.set(0, 2.05, -0.8);
-    ferry.add(deck);
-
-    // Bridge windows + proper ship chimney/funnel with black cap
-    const bridgeWin = new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.35, 1.4), new THREE.MeshStandardMaterial({ color: '#0f172a' }));
-    bridgeWin.position.set(0, 2.35, 1.6);
-    ferry.add(bridgeWin);
-
-    const chimneyBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.38, 0.52, 1.35, 12),
-      new THREE.MeshStandardMaterial({ color: '#e85d2a', roughness: 0.55 })
+    const ferryLower = new THREE.Mesh(
+      ferryLowerGeo,
+      new THREE.MeshStandardMaterial({ color: '#9e2a2b', roughness: 0.75 })
     );
-    chimneyBase.position.set(0, 3.35, -2.4);
-    chimneyBase.castShadow = true;
-    ferry.add(chimneyBase);
+    ferryLower.position.y = -0.1;
+    ferryLower.castShadow = true;
+    ferry.add(ferryLower);
 
-    const chimneyCap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.41, 0.39, 0.3, 12),
-      new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6 })
+    const ferryUpper = new THREE.Mesh(
+      ferryUpperGeo,
+      new THREE.MeshStandardMaterial({ color: '#1b355c', roughness: 0.65 })
     );
-    chimneyCap.position.set(0, 4.1, -2.4);
-    ferry.add(chimneyCap);
+    ferryUpper.position.y = 0.8;
+    ferryUpper.castShadow = true;
+    ferry.add(ferryUpper);
 
-    // Animated smoke puffs rising from the chimney
-    const smokeGeo = new THREE.SphereGeometry(0.32, 8, 6);
-    const smokePuffs = [];
-    for (let s = 0; s < 10; s++) {
-      const smMat = new THREE.MeshBasicMaterial({
-        color: '#e2e8f0',
-        transparent: true,
-        opacity: 0.45,
-        depthWrite: false,
-      });
-      const puff = new THREE.Mesh(smokeGeo, smMat);
-      puff.position.set(0, 4.3, -2.4);
-      ferry.add(puff);
-      smokePuffs.push({ mesh: puff, mat: smMat, offset: s / 10 });
+    // Orange waterline accent & main vehicle deck floor
+    const carDeck = new THREE.Mesh(
+      new THREE.BoxGeometry(4.4, 0.2, 11.4),
+      new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.85 })
+    );
+    carDeck.position.set(0, 2.1, -1.2);
+    ferry.add(carDeck);
+
+    // Parked vehicles (cars & trucks) riding on the open Ro-Ro deck!
+    const vehColors = ['#facc15', '#ef4444', '#38bdf8', '#f8fafc', '#22c55e', '#f97316'];
+    for (let v = 0; v < 6; v++) {
+      const vx = v % 2 === 0 ? -1.1 : 1.1;
+      const vz = 2.6 - Math.floor(v / 2) * 2.3;
+      const veh = new THREE.Group();
+      veh.position.set(vx, 2.2, vz);
+      const vBody = new THREE.Mesh(
+        new THREE.BoxGeometry(1.0, 0.45, 1.75),
+        new THREE.MeshStandardMaterial({ color: vehColors[v], roughness: 0.4 })
+      );
+      vBody.position.y = 0.25;
+      veh.add(vBody);
+      const vTop = new THREE.Mesh(
+        new THREE.BoxGeometry(0.84, 0.32, 0.95),
+        new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.25 })
+      );
+      vTop.position.set(0, 0.6, -0.1);
+      veh.add(vTop);
+      ferry.add(veh);
     }
 
-    // White sea wake behind stern (-Z)
+    // Multi-tier Passenger Superstructure (Titanic / Grand Steamer style)
+    const upperDeck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.35, 7.6), marbleMat);
+    upperDeck.position.set(0, 3.55, -2.6);
+    upperDeck.castShadow = true;
+    ferry.add(upperDeck);
+
+    // Cabin window row along superstructure
+    const cabinWin = new THREE.Mesh(
+      new THREE.BoxGeometry(4.28, 0.36, 6.8),
+      new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.2 })
+    );
+    cabinWin.position.set(0, 3.7, -2.6);
+    ferry.add(cabinWin);
+
+    // Captain's Bridge & Mast
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.05, 2.4), marbleMat);
+    bridge.position.set(0, 4.75, 0.2);
+    bridge.castShadow = true;
+    ferry.add(bridge);
+
+    const bridgeWin = new THREE.Mesh(
+      new THREE.BoxGeometry(4.56, 0.38, 1.8),
+      new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.2 })
+    );
+    bridgeWin.position.set(0, 4.85, 0.35);
+    ferry.add(bridgeWin);
+
+    const mast = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.12, 2.4, 6),
+      new THREE.MeshStandardMaterial({ color: '#cbd5e1' })
+    );
+    mast.position.set(0, 6.2, 0.2);
+    ferry.add(mast);
+
+    // Twin Classic Steamer Chimneys / Funnels (gold-ochre + black top bands)
+    const funnelGoldMat = new THREE.MeshStandardMaterial({ color: '#d99126', roughness: 0.5 });
+    const funnelCapMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6 });
+    const smokeGeo = new THREE.SphereGeometry(0.42, 8, 6);
+    const smokePuffs = [];
+
+    for (const fz of [-1.8, -4.4]) {
+      const fBase = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.62, 1.9, 12), funnelGoldMat);
+      fBase.position.set(0, 5.1, fz);
+      fBase.rotation.x = -0.1;
+      fBase.castShadow = true;
+      ferry.add(fBase);
+
+      const fCap = new THREE.Mesh(new THREE.CylinderGeometry(0.49, 0.47, 0.45, 12), funnelCapMat);
+      fCap.position.set(0, 6.18, fz - 0.11);
+      fCap.rotation.x = -0.1;
+      ferry.add(fCap);
+
+      for (let s = 0; s < 8; s++) {
+        const smMat = new THREE.MeshBasicMaterial({
+          color: '#e2e8f0',
+          transparent: true,
+          opacity: 0.45,
+          depthWrite: false,
+        });
+        const puff = new THREE.Mesh(smokeGeo, smMat);
+        puff.position.set(0, 6.45, fz - 0.15);
+        ferry.add(puff);
+        smokePuffs.push({ mesh: puff, mat: smMat, offset: s / 8, baseZ: fz - 0.15 });
+      }
+    }
+
+    // Wide V-shaped sea wake behind stern (-Z)
     const wake = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.6, 5.5),
-      new THREE.MeshBasicMaterial({ color: '#e0f7ff', transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(4.4, 9.5),
+      new THREE.MeshBasicMaterial({ color: '#e0f7ff', transparent: true, opacity: 0.45, side: THREE.DoubleSide })
     );
     wake.rotation.x = -Math.PI / 2;
-    wake.position.set(0, 0.14, -7.8);
+    wake.position.set(0, 0.16, -12.4);
     ferry.add(wake);
 
     ferry.position.set(123, 0.25, -4);
@@ -745,14 +814,14 @@ export function createLandmarks(scene) {
         roroFerry.mesh.rotation.y = dir > 0 ? ang : ang + Math.PI;
         roroFerry.wake.visible = clamped > 0.02 && clamped < 0.98;
 
-        // Animate rising & drifting smoke puffs from the Ro-Ro ferry chimney
+        // Animate rising & drifting smoke puffs from both steamer chimneys
         for (const p of roroFerry.smokePuffs) {
           const t = (time * 0.42 + p.offset) % 1;
           const sc = 0.65 + t * 2.4;
           p.mesh.position.set(
-            Math.sin(time * 1.5 + p.offset * 6) * 0.25,
-            4.3 + t * 4.2,
-            -2.4 - t * 4.8
+            Math.sin(time * 1.5 + p.offset * 6) * 0.3,
+            6.45 + t * 4.8,
+            p.baseZ - t * 5.6
           );
           p.mesh.scale.setScalar(sc);
           p.mat.opacity = (1 - t) * 0.55;
