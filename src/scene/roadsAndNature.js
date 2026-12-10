@@ -9,7 +9,7 @@ const BYPASS_ZONES = PLACES.filter(
 ).map((p) => ({
   x: p.x,
   z: p.z,
-  r: p.id === 'bhavnagar-city' ? 14.5 : p.id === 'palitana' ? 10.5 : 8.5,
+  r: p.id === 'bhavnagar-city' ? 24.5 : p.id === 'palitana' ? 16.5 : 13.5,
 }));
 
 /**
@@ -187,7 +187,7 @@ export function createRoadsAndNature(scene) {
   });
 
   // Rough unpaved dirt safari track leading from the outer highway to Velavadar Watchtower edge
-  const dirtMat = new THREE.MeshStandardMaterial({ color: '#9c8259', roughness: 0.96, side: THREE.DoubleSide });
+  const dirtMat = new THREE.MeshStandardMaterial({ color: '#a88e64', roughness: 0.96, side: THREE.DoubleSide });
   const { mesh: safariTrack } = buildTerrainRibbon(
     [
       [11.5, -116.0],
@@ -201,6 +201,34 @@ export function createRoadsAndNature(scene) {
     30
   );
   group.add(safariTrack);
+
+  // Simple inner unpaved (kaccho) roads inside each city & taluka town
+  BYPASS_ZONES.forEach((zone) => {
+    const innerR = zone.r * 0.45;
+    const { mesh: lane1 } = buildTerrainRibbon(
+      [
+        [zone.x - innerR, zone.z],
+        [zone.x, zone.z],
+        [zone.x + innerR, zone.z],
+      ],
+      0.38,
+      0.19,
+      dirtMat,
+      16
+    );
+    const { mesh: lane2 } = buildTerrainRibbon(
+      [
+        [zone.x, zone.z - innerR],
+        [zone.x, zone.z],
+        [zone.x, zone.z + innerR],
+      ],
+      0.38,
+      0.19,
+      dirtMat,
+      16
+    );
+    group.add(lane1, lane2);
+  });
 
   // Moving 3D cars along main highways
   const carCount = 18;
