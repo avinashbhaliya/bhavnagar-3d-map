@@ -33,6 +33,7 @@ export function createLandmarks(scene) {
   const root = new THREE.Group();
   scene.add(root);
   const animatedAnimals = [];
+  let roroFerry = null;
 
   const marbleMat = new THREE.MeshStandardMaterial({ color: '#f5efe4', roughness: 0.55 });
   const creamStoneMat = new THREE.MeshStandardMaterial({ color: '#e6d7bd', roughness: 0.75 });
@@ -222,7 +223,7 @@ export function createLandmarks(scene) {
   }
 
   // ==========================================
-  // 4. GHOGHA PORT & RO-RO FERRY
+  // 4. GHOGHA PORT & RO-RO FERRY (SAILING TO HAZIRA)
   // ==========================================
   {
     const gx = 113.4;
@@ -241,20 +242,6 @@ export function createLandmarks(scene) {
     term.position.set(-4.5, 1.8, 0);
     gGroup.add(term);
 
-    // Ro-Ro Ferry Vessel docked at jetty
-    const ferry = new THREE.Group();
-    ferry.position.set(7, 0.3, 4.2);
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.6, 3.2), new THREE.MeshStandardMaterial({ color: '#1e3f73' }));
-    hull.position.y = 0.6;
-    ferry.add(hull);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(6.5, 1.5, 2.6), marbleMat);
-    deck.position.set(-0.6, 2.0, 0);
-    ferry.add(deck);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.35, 3.3), new THREE.MeshStandardMaterial({ color: '#e85d2a' }));
-    stripe.position.y = 1.2;
-    ferry.add(stripe);
-    gGroup.add(ferry);
-
     // Lighthouse
     const lh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, 6.0, 10), new THREE.MeshStandardMaterial({ color: '#d94832' }));
     lh.position.set(8.5, 3.2, -1.6);
@@ -264,6 +251,63 @@ export function createLandmarks(scene) {
     gGroup.add(lhTop);
 
     root.add(gGroup);
+
+    // Hazira Ferry Terminal Jetty across the Gulf (Surat / Hazira side)
+    const haziraJetty = new THREE.Group();
+    haziraJetty.position.set(218, 0, 92);
+    const hPier = new THREE.Mesh(new THREE.BoxGeometry(14, 1.4, 4.2), concreteMat);
+    hPier.position.set(2, 0.7, 0);
+    hPier.castShadow = true;
+    haziraJetty.add(hPier);
+    const hTerm = new THREE.Mesh(new THREE.BoxGeometry(4.5, 2.2, 5.2), new THREE.MeshStandardMaterial({ color: '#e8edf2' }));
+    hTerm.position.set(9, 1.8, 0);
+    haziraJetty.add(hTerm);
+    root.add(haziraJetty);
+
+    // Ro-Ro Ferry Vessel (oriented along +Z for easy lookAt sailing)
+    const ferry = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.6, 10.2), new THREE.MeshStandardMaterial({ color: '#1e3f73' }));
+    hull.position.y = 0.65;
+    hull.castShadow = true;
+    ferry.add(hull);
+
+    // Pointed bow (+Z)
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(1.85, 2.8, 4), new THREE.MeshStandardMaterial({ color: '#1e3f73' }));
+    bow.rotation.x = Math.PI / 2;
+    bow.rotation.y = Math.PI / 4;
+    bow.scale.set(1.25, 1, 0.6);
+    bow.position.set(0, 0.65, 6.3);
+    ferry.add(bow);
+
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.35, 10.3), new THREE.MeshStandardMaterial({ color: '#e85d2a' }));
+    stripe.position.y = 1.25;
+    ferry.add(stripe);
+
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.4, 6.4), marbleMat);
+    deck.position.set(0, 2.05, -0.8);
+    ferry.add(deck);
+
+    // Bridge windows + funnel
+    const bridgeWin = new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.35, 1.4), new THREE.MeshStandardMaterial({ color: '#0f172a' }));
+    bridgeWin.position.set(0, 2.35, 1.6);
+    ferry.add(bridgeWin);
+
+    const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 1.0, 8), new THREE.MeshStandardMaterial({ color: '#e85d2a' }));
+    funnel.position.set(0, 3.1, -2.5);
+    ferry.add(funnel);
+
+    // White sea wake behind stern (-Z)
+    const wake = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 5.5),
+      new THREE.MeshBasicMaterial({ color: '#e0f7ff', transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+    );
+    wake.rotation.x = -Math.PI / 2;
+    wake.position.set(0, 0.14, -7.8);
+    ferry.add(wake);
+
+    ferry.position.set(123, 0.25, -4);
+    root.add(ferry);
+    roroFerry = { mesh: ferry, wake };
   }
 
   // ==========================================
@@ -605,6 +649,29 @@ export function createLandmarks(scene) {
         const bounce = Math.abs(Math.sin(t * 6.0)) * 0.08;
         a.mesh.position.set(nx, ny + bounce, nz);
         a.mesh.rotation.y = Math.atan2(dx, dz);
+      }
+
+      // Slowly & smoothly sail Ghogha <-> Hazira Ro-Ro Ferry across Gulf of Khambhat
+      if (roroFerry) {
+        const cycle = (time * 0.022) % 2; // ~90s round-trip (45s each way)
+        const raw = cycle <= 1 ? cycle : 2 - cycle;
+        // Brief pause at both ports, smooth ease-in-out in between
+        const clamped = Math.min(1, Math.max(0, (raw - 0.06) / 0.88));
+        const smooth = clamped * clamped * (3 - 2 * clamped);
+        const dir = cycle <= 1 ? 1 : -1;
+
+        const sx = 123;
+        const sz = -4;
+        const ex = 212;
+        const ez = 90;
+        const fx = sx + (ex - sx) * smooth;
+        const fz = sz + (ez - sz) * smooth;
+        const bob = Math.sin(time * 2.1) * 0.12;
+
+        roroFerry.mesh.position.set(fx, 0.25 + bob, fz);
+        const ang = Math.atan2(ex - sx, ez - sz);
+        roroFerry.mesh.rotation.y = dir > 0 ? ang : ang + Math.PI;
+        roroFerry.wake.visible = clamped > 0.02 && clamped < 0.98;
       }
     },
   };
