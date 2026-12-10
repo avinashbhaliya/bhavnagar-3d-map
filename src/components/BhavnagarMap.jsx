@@ -326,7 +326,8 @@ export default function BhavnagarMap({
     roofInst.castShadow = true;
 
     const dummy = new THREE.Object3D();
-    const placedCitizenCoords = [];
+    const baseOccupied = sceneSystemsRef.current.landmarks?.occupiedCoords || [];
+    const placedCitizenCoords = [...baseOccupied];
     let placed = 0;
 
     citizens.forEach((c) => {
@@ -335,13 +336,14 @@ export default function BhavnagarMap({
       const idx = perTalukaCount[c.taluka] || 0;
       perTalukaCount[c.taluka] = idx + 1;
 
-      let x = taluka.x;
+      const baseR = c.taluka === 'taluka-bhavnagar' ? 23.5 : 13.8;
+      let x = taluka.x + baseR;
       let z = taluka.z;
-      for (let attempt = 0; attempt < 40; attempt++) {
-        const { dx, dz } = getCitizenOffset(c.handle, idx + attempt);
+      for (let attempt = 0; attempt < 60; attempt++) {
+        const { dx, dz } = getCitizenOffset(c.handle, idx + attempt, baseR);
         const cz = taluka.z + dz;
         const cx = Math.min(taluka.x + dx, getCoastX(cz) - 3.2);
-        if (isClearForHouse(cx, cz, placedCitizenCoords, 2.1)) {
+        if (isClearForHouse(cx, cz, placedCitizenCoords, 2.3)) {
           x = cx;
           z = cz;
           break;

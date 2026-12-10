@@ -28,14 +28,14 @@ export const INITIAL_CITIZENS = [
  * As more citizens/homes are added (indexInTaluka grows), the settlement
  * area expands naturally outward in a golden-angle spiral.
  */
-export function getCitizenOffset(handle, indexInTaluka) {
+export function getCitizenOffset(handle, indexInTaluka, baseRadius = 13.8) {
   let hash = 0;
   for (let i = 0; i < handle.length; i++) {
     hash = (hash * 31 + handle.charCodeAt(i)) | 0;
   }
   const absHash = Math.abs(hash);
   const angle = indexInTaluka * 2.399963 + ((absHash % 60) * Math.PI) / 180;
-  const radius = 3.5 + Math.sqrt(indexInTaluka + 1) * 2.4 + (absHash % 20) * 0.15;
+  const radius = baseRadius + Math.sqrt(indexInTaluka + 1) * 2.2 + (absHash % 16) * 0.15;
   return {
     dx: Math.cos(angle) * radius,
     dz: Math.sin(angle) * radius,

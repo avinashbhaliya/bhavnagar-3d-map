@@ -34,6 +34,7 @@ export function createLandmarks(scene) {
   const root = new THREE.Group();
   scene.add(root);
   const animatedAnimals = [];
+  const occupiedCoords = [];
   let roroFerry = null;
   let lighthouseBeam = null;
 
@@ -126,6 +127,7 @@ export function createLandmarks(scene) {
       cityBlocks.setMatrixAt(count, dummy.matrix);
       cityBlocks.setColorAt(count, col.set(palette[(rnd() * palette.length) | 0]));
       placedCityHouses.push([bx, bz]);
+      occupiedCoords.push([bx, bz]);
       count++;
     }
     cityBlocks.count = count;
@@ -684,6 +686,7 @@ export function createLandmarks(scene) {
         wallMesh.setColorAt(idx, wCol.set(wallPalette[(rnd() * wallPalette.length) | 0]));
         roofMesh.setColorAt(idx, rCol.set(roofPalette[(rnd() * roofPalette.length) | 0]));
         placedTownHouses.push([x, z]);
+        occupiedCoords.push([x, z]);
         placedForTaluka++;
         idx++;
       }
@@ -696,6 +699,7 @@ export function createLandmarks(scene) {
 
   return {
     root,
+    occupiedCoords,
     setTimeOfDay(mode) {
       if (lighthouseBeam) {
         lighthouseBeam.mat.opacity = mode === 'night' ? 0.36 : mode === 'sunset' ? 0.24 : 0.08;
