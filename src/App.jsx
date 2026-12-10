@@ -4,6 +4,7 @@ import { DISTRICT_INFO, PLACES } from './data/bhavnagarData.js';
 import { INITIAL_CITIZENS } from './data/citizens.js';
 import { supabase } from './lib/supabaseClient.js';
 import { generateStoryPoster } from './utils/shareCard.js';
+import { heliAudio } from './utils/heliAudio.js';
 
 const STORAGE_KEY = 'bhavnagar_citizens_v1';
 
@@ -40,6 +41,7 @@ export default function App() {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [heliActive, setHeliActive] = useState(false);
   const [heliInfo, setHeliInfo] = useState(null);
+  const [heliMuted, setHeliMuted] = useState(false);
   const [storyBlobUrl, setStoryBlobUrl] = useState(null);
   const [storyBlob, setStoryBlob] = useState(null);
   const captureRef = useRef(null);
@@ -61,6 +63,16 @@ export default function App() {
         : null,
     [citizens, normalizedInputHandle]
   );
+
+  useEffect(() => {
+    if (heliActive) {
+      heliAudio.start();
+    } else {
+      heliAudio.stop();
+    }
+  }, [heliActive]);
+
+  useEffect(() => () => heliAudio.stop(), []);
 
   useEffect(() => {
     if (supabase) return; // Use strict DB state when Supabase is connected
@@ -418,6 +430,18 @@ export default function App() {
             🚁 {lang === 'gu' ? 'સમગ્ર ભાવનગર ટૂર' : 'Bhavnagar District Tour'}
             {heliInfo?.place ? ` · ${heliInfo.place.icon} ${heliInfo.place[lang].name}` : ''}
           </span>
+          <button
+            type="button"
+            className="mini-add-btn"
+            onClick={() => {
+              const next = !heliMuted;
+              setHeliMuted(next);
+              heliAudio.setMuted(next);
+            }}
+            aria-label="Toggle helicopter sound"
+          >
+            {heliMuted ? '🔇' : '🔊'}
+          </button>
           <button
             type="button"
             className="mini-add-btn"
