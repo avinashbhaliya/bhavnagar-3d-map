@@ -205,10 +205,10 @@ export function createRoadsAndNature(scene) {
   const dirtMat = new THREE.MeshStandardMaterial({ color: '#a88e64', roughness: 0.96, side: THREE.DoubleSide });
   const { mesh: safariTrack } = buildTerrainRibbon(
     [
-      [11.5, -116.0],
-      [18.0, -115.8],
-      [25.5, -116.2],
-      [31.0, -116.3],
+      [2.5, -116.0],
+      [12.0, -115.8],
+      [22.5, -116.2],
+      [30.5, -116.3],
     ],
     0.48,
     0.2,
@@ -348,13 +348,13 @@ export function createRoadsAndNature(scene) {
   );
   group.add(kalubhar.mesh);
 
-  // Ghelo River (Northern Bhal border near Vallabhipur/Velavadar -> Gulf)
+  // Ghelo River (Northern Bhal border, cleanly north of Velavadar sanctuary -> Gulf)
   const ghelo = buildTerrainRibbon(
     [
-      [-65, -104],
-      [-15, -108],
-      [33.4, -106],
-      [74, -102],
+      [-65, -138],
+      [-12, -141],
+      [33.4, -140],
+      [74, -137],
     ],
     1.15,
     0.22,
@@ -451,6 +451,58 @@ export function createRoadsAndNature(scene) {
   }
   grassMesh.count = gIdx;
   group.add(grassMesh);
+
+  // Unique Flat-Topped Savannah Acacia / Babul Trees inside Velavadar Sanctuary
+  const acaciaCount = 22;
+  const acTrunkGeo = new THREE.CylinderGeometry(0.14, 0.24, 2.2, 6);
+  acTrunkGeo.translate(0, 1.1, 0);
+  const acCanopyGeo = new THREE.CylinderGeometry(1.9, 0.85, 0.55, 8);
+  acCanopyGeo.translate(0, 2.35, 0);
+  const acTopGeo = new THREE.CylinderGeometry(1.2, 1.75, 0.35, 8);
+  acTopGeo.translate(0, 2.75, 0);
+
+  const acTrunks = new THREE.InstancedMesh(
+    acTrunkGeo,
+    new THREE.MeshStandardMaterial({ color: '#5c4028', roughness: 0.92 }),
+    acaciaCount
+  );
+  const acCanopies = new THREE.InstancedMesh(
+    acCanopyGeo,
+    new THREE.MeshStandardMaterial({ color: '#6b8e3d', roughness: 0.85 }),
+    acaciaCount
+  );
+  const acTops = new THREE.InstancedMesh(
+    acTopGeo,
+    new THREE.MeshStandardMaterial({ color: '#7fa348', roughness: 0.85 }),
+    acaciaCount
+  );
+  acTrunks.castShadow = true;
+  acCanopies.castShadow = true;
+
+  let aIdx = 0;
+  for (let i = 0; i < acaciaCount; i++) {
+    const a = (i / acaciaCount) * Math.PI * 2 + rnd() * 0.4;
+    const dist = 5.5 + Math.sqrt(rnd()) * 16.5;
+    const ax = 33.4 + Math.cos(a) * dist;
+    const az = -116.3 + Math.sin(a) * dist;
+    if (ax > getCoastX(az) - 3.5) continue;
+    const ay = getTerrainHeight(ax, az);
+    if (ay < 0.7) continue;
+
+    const sc = 0.85 + rnd() * 0.55;
+    dummy.position.set(ax, ay - 0.05, az);
+    dummy.rotation.set((rnd() - 0.5) * 0.08, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.08);
+    dummy.scale.set(sc, sc * (0.9 + rnd() * 0.3), sc);
+    dummy.updateMatrix();
+    acTrunks.setMatrixAt(aIdx, dummy.matrix);
+    acCanopies.setMatrixAt(aIdx, dummy.matrix);
+    acTops.setMatrixAt(aIdx, dummy.matrix);
+    aIdx++;
+  }
+  acTrunks.count = aIdx;
+  acCanopies.count = aIdx;
+  acTops.count = aIdx;
+  group.add(acTrunks, acCanopies, acTops);
 
   // Animation helper for moving highway vehicles
   const tmpPos = new THREE.Vector3();
