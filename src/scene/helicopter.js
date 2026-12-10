@@ -1,10 +1,26 @@
 import * as THREE from 'three';
 import { getTerrainHeight } from './terrain.js';
-import { REAL_ROUTES } from '../data/realRoutes.js';
+import { PLACES } from '../data/bhavnagarData.js';
+
+const TOUR_STOP_IDS = [
+  'bhavnagar-city',
+  'ghogha-roro',
+  'nishkalank-mahadev',
+  'alang',
+  'taluka-talaja',
+  'taluka-mahuva',
+  'taluka-jesar',
+  'taluka-gariadhar',
+  'palitana',
+  'taluka-sihor',
+  'taluka-umrala',
+  'taluka-vallabhipur',
+  'velavadar',
+];
 
 /**
- * Creates a stylized 3D Helicopter that flies along real OSM road corridors
- * with spinning rotors and optional camera follow.
+ * Creates a stylized 3D Helicopter that flies a continuous grand loop
+ * over the entire Bhavnagar District (city + coastline + hills + talukas).
  */
 export function createHelicopter(scene) {
   const heli = new THREE.Group();
@@ -65,70 +81,68 @@ export function createHelicopter(scene) {
   heli.visible = false;
   scene.add(heli);
 
-  let activeCurve = null;
-  let activeRoute = null;
+  const stops = TOUR_STOP_IDS.map((id) => PLACES.find((p) => p.id === id)).filter(Boolean);
+  const tourPts = stops.map((p) => {
+    const y = Math.max(2, getTerrainHeight(p.x, p.z)) + 16;
+    return new THREE.Vector3(p.x, y, p.z);
+  });
+  const tourCurve = new THREE.CatmullRomCurve3(tourPts, true);
+
   let flightProgress = 0;
   let flying = false;
-
   const tmpPos = new THREE.Vector3();
   const tmpTan = new THREE.Vector3();
 
   return {
-    startRoute(routeId) {
-      const route = REAL_ROUTES.find((r) => r.id === routeId);
-      if (!route) return null;
-      const pts = route.points.map(([x, z]) => {
-        const y = Math.max(2, getTerrainHeight(x, z)) + 11;
-        return new THREE.Vector3(x, y, z);
-      });
-      activeCurve = new THREE.CatmullRomCurve3(pts);
-      activeRoute = route;
+    startDistrictTour() {
       flightProgress = 0;
       flying = true;
       heli.visible = true;
-      return route;
     },
     stop() {
       flying = false;
       heli.visible = false;
-      activeRoute = null;
     },
     isFlying() {
       return flying;
     },
-    getRoute() {
-      return activeRoute;
-    },
     update(dt, time, camera, controls) {
-      if (!flying || !activeCurve) return null;
+      if (!flying) return null;
 
       mainRotor.rotation.y = time * 26;
       tailRotor.rotation.x = time * 30;
 
-      flightProgress += dt * 0.085; // ~12 seconds per route
-      if (flightProgress >= 1) {
-        flightProgress = 0; // loop smoothly until stopped
-      }
+      flightProgress = (flightProgress + dt * 0.016) % 1; // ~62s full district grand loop
 
-      activeCurve.getPointAt(flightProgress, tmpPos);
-      activeCurve.getTangentAt(flightProgress, tmpTan);
+      tourCurve.getPointAt(flightProgress, tmpPos);
+      tourCurve.getTangentAt(flightProgress, tmpTan);
 
       heli.position.copy(tmpPos);
-      heli.position.y += Math.sin(time * 3) * 0.35;
+      heli.position.y += Math.sin(time * 2.5) * 0.4;
       heli.lookAt(tmpPos.x + tmpTan.x, heli.position.y, tmpPos.z + tmpTan.z);
 
-      // Smoothly follow behind/above the helicopter
+      // Smooth wide follow-cam showing the helicopter + surrounding city/district
       if (camera && controls) {
-        const camOffset = tmpTan.clone().multiplyScalar(-24).add(new THREE.Vector3(10, 16, 10));
+        const camOffset = tmpTan.clone().multiplyScalar(-34).add(new THREE.Vector3(14, 24, 14));
         const desiredCam = heli.position.clone().add(camOffset);
-        camera.position.lerp(desiredCam, 1 - Math.exp(-dt * 3.5));
-        controls.target.lerp(heli.position, 1 - Math.exp(-dt * 4.5));
+        camera.position.lerp(desiredCam, 1 - Math.exp(-dt * 2.8));
+        controls.target.lerp(heli.position, 1 - Math.exp(-dt * 3.8));
+      }
+
+      // Find nearest stop for HUD label
+      let nearest = stops[0];
+      let bestDist = Infinity;
+      for (const s of stops) {
+        const d = Math.hypot(s.x - tmpPos.x, s.z - tmpPos.z);
+        if (d < bestDist) {
+          bestDist = d;
+          nearest = s;
+        }
       }
 
       return {
         progress: flightProgress,
-        kmCovered: (activeRoute.distanceKm * flightProgress).toFixed(1),
-        totalKm: activeRoute.distanceKm,
+        place: nearest,
       };
     },
   };

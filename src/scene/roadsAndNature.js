@@ -2,6 +2,36 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getCoastX, getTerrainHeight } from './terrain.js';
 import { REAL_ROUTES } from '../data/realRoutes.js';
+import { PLACES } from '../data/bhavnagarData.js';
+
+const BYPASS_ZONES = PLACES.filter(
+  (p) => p.kind === 'taluka' || p.id === 'bhavnagar-city' || p.id === 'palitana'
+).map((p) => ({
+  x: p.x,
+  z: p.z,
+  r: p.id === 'bhavnagar-city' ? 14.5 : p.id === 'palitana' ? 10.5 : 8.5,
+}));
+
+/**
+ * Smoothly deflects road points around town/city centers so highways
+ * pass cleanly along the outer edge instead of cutting through houses.
+ */
+function deflectAroundTowns(x, z) {
+  let px = x;
+  let pz = z;
+  for (const zone of BYPASS_ZONES) {
+    const dx = px - zone.x;
+    const dz = pz - zone.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < zone.r) {
+      const ang = dist > 0.01 ? Math.atan2(dz, dx) : Math.PI * 0.75;
+      px = zone.x + Math.cos(ang) * zone.r;
+      pz = zone.z + Math.sin(ang) * zone.r;
+    }
+  }
+  px = Math.min(px, getCoastX(pz) - 2.6);
+  return [px, pz];
+}
 
 /**
  * Builds a stylized low-poly 3D car geometry (body + cabin + 4 wheels) oriented along +Z,
@@ -57,7 +87,7 @@ function createCarGeometry() {
 /**
  * Samples terrain height along a 2D [x, z] polyline and builds a flat terrain-hugging ribbon mesh.
  */
-function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100) {
+function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, bypassTowns = false) {
   const rawPts = [];
   for (let i = 0; i < pointsXZ.length - 1; i++) {
     const [x0, z0] = pointsXZ[i];
@@ -65,13 +95,15 @@ function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100) 
     const steps = Math.max(4, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 8));
     for (let s = 0; s < steps; s++) {
       const t = s / steps;
-      const x = x0 + (x1 - x0) * t;
-      const z = z0 + (z1 - z0) * t;
+      let x = x0 + (x1 - x0) * t;
+      let z = z0 + (z1 - z0) * t;
+      if (bypassTowns) [x, z] = deflectAroundTowns(x, z);
       const y = Math.max(0.18, getTerrainHeight(x, z)) + yOffset;
       rawPts.push(new THREE.Vector3(x, y, z));
     }
   }
-  const [lx, lz] = pointsXZ[pointsXZ.length - 1];
+  let [lx, lz] = pointsXZ[pointsXZ.length - 1];
+  if (bypassTowns) [lx, lz] = deflectAroundTowns(lx, lz);
   rawPts.push(new THREE.Vector3(lx, Math.max(0.18, getTerrainHeight(lx, lz)) + yOffset, lz));
 
   const curve = new THREE.CatmullRomCurve3(rawPts);
@@ -141,14 +173,15 @@ export function createRoadsAndNature(scene) {
       isNH ? 1.15 : 0.72,
       isNH ? 0.28 : 0.24,
       isNH ? nhMat : shMat,
-      segs
+      segs,
+      true
     );
     group.add(mesh);
     roadCurves.push(curve);
 
     if (isNH) {
       nhCurves.push(curve);
-      const { mesh: stripe } = buildTerrainRibbon(route.points, 0.22, 0.34, centerLineMat, segs);
+      const { mesh: stripe } = buildTerrainRibbon(route.points, 0.22, 0.34, centerLineMat, segs, true);
       group.add(stripe);
     }
   });

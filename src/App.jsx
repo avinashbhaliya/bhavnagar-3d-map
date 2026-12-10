@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import BhavnagarMap from './components/BhavnagarMap.jsx';
 import { DISTRICT_INFO, PLACES } from './data/bhavnagarData.js';
 import { INITIAL_CITIZENS } from './data/citizens.js';
-import { REAL_ROUTES } from './data/realRoutes.js';
 import { supabase } from './lib/supabaseClient.js';
 import { generateStoryPoster } from './utils/shareCard.js';
 
@@ -39,8 +38,7 @@ export default function App() {
   const [mobileListOpen, setMobileListOpen] = useState(false);
   const [timeOfDay, setTimeOfDay] = useState('day'); // 'day' | 'sunset' | 'night'
   const [showLeaderboard, setShowLeaderboard] = useState(false);
-  const [showHeliPicker, setShowHeliPicker] = useState(false);
-  const [heliRouteId, setHeliRouteId] = useState(null);
+  const [heliActive, setHeliActive] = useState(false);
   const [heliInfo, setHeliInfo] = useState(null);
   const [storyBlobUrl, setStoryBlobUrl] = useState(null);
   const [storyBlob, setStoryBlob] = useState(null);
@@ -180,7 +178,7 @@ export default function App() {
 
   const handleSelectPlace = (id) => {
     setAutoTour(false);
-    setHeliRouteId(null);
+    setHeliActive(false);
     setHeliInfo(null);
     setHighlightedCitizen(null);
     setActiveCitizen(null);
@@ -193,7 +191,7 @@ export default function App() {
 
   const handleReset = () => {
     setAutoTour(false);
-    setHeliRouteId(null);
+    setHeliActive(false);
     setHeliInfo(null);
     setHighlightedCitizen(null);
     setActiveCitizen(null);
@@ -302,13 +300,13 @@ export default function App() {
         citizens={citizens}
         highlightedCitizen={highlightedCitizen}
         timeOfDay={timeOfDay}
-        heliRouteId={heliRouteId}
+        heliActive={heliActive}
         captureRef={captureRef}
         onHeliProgress={setHeliInfo}
         onSelectPlace={handleSelectPlace}
         onSelectCitizen={(c) => {
           setAutoTour(false);
-          setHeliRouteId(null);
+          setHeliActive(false);
           setHighlightedCitizen(c.handle);
           setActiveCitizen(c);
           setSelectedId(c.taluka);
@@ -347,17 +345,16 @@ export default function App() {
           </button>
           <button
             type="button"
-            className={`pill-btn ${heliRouteId ? 'active' : ''}`}
+            className={`pill-btn ${heliActive ? 'active' : ''}`}
             onClick={() => {
-              if (heliRouteId) {
-                setHeliRouteId(null);
-                setHeliInfo(null);
-              } else {
-                setShowHeliPicker((s) => !s);
-              }
+              setAutoTour(false);
+              setHeliActive((v) => {
+                if (v) setHeliInfo(null);
+                return !v;
+              });
             }}
           >
-            {heliRouteId ? '⏹ 🚁 Stop' : '🚁 Ride'}
+            {heliActive ? '⏹ 🚁 Stop' : '🚁 Tour'}
           </button>
           <button type="button" className="pill-btn" onClick={cycleTimeOfDay}>
             {timeOfDay === 'day' ? '☀️ Day' : timeOfDay === 'sunset' ? '🌅 Sunset' : '🌙 Night'}
@@ -376,7 +373,7 @@ export default function App() {
             type="button"
             className={`pill-btn ${autoTour ? 'active' : 'gold'}`}
             onClick={() => {
-              setHeliRouteId(null);
+              setHeliActive(false);
               setAutoTour((t) => !t);
             }}
           >
@@ -414,49 +411,18 @@ export default function App() {
         </div>
       )}
 
-      {/* Helicopter Route Picker */}
-      {showHeliPicker && (
-        <div className="floating-popover heli-popover">
-          <div className="popover-head">
-            <strong>🚁 {lang === 'gu' ? 'હેલિકોપ્ટર રાઇડ પસંદ કરો' : 'Pick a Helicopter Route'}</strong>
-            <button type="button" className="close-btn" onClick={() => setShowHeliPicker(false)}>
-              ×
-            </button>
-          </div>
-          <div className="heli-list">
-            {REAL_ROUTES.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                className="leader-row"
-                onClick={() => {
-                  setAutoTour(false);
-                  setShowHeliPicker(false);
-                  setHeliRouteId(r.id);
-                }}
-              >
-                <span>🛣️ {r.name}</span>
-                <span className="pop-badge">{r.distanceKm} km</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Live Helicopter Flight HUD */}
-      {heliRouteId && (
+      {/* Live Helicopter District Tour HUD */}
+      {heliActive && (
         <div className="heli-hud">
-          <span>🚁 {REAL_ROUTES.find((r) => r.id === heliRouteId)?.name}</span>
-          {heliInfo && (
-            <strong>
-              {heliInfo.kmCovered} / {heliInfo.totalKm} km
-            </strong>
-          )}
+          <span>
+            🚁 {lang === 'gu' ? 'સમગ્ર ભાવનગર ટૂર' : 'Bhavnagar District Tour'}
+            {heliInfo?.place ? ` · ${heliInfo.place.icon} ${heliInfo.place[lang].name}` : ''}
+          </span>
           <button
             type="button"
             className="mini-add-btn"
             onClick={() => {
-              setHeliRouteId(null);
+              setHeliActive(false);
               setHeliInfo(null);
             }}
           >

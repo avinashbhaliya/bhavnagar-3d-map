@@ -15,7 +15,7 @@ export default function BhavnagarMap({
   citizens = [],
   highlightedCitizen = null,
   timeOfDay = 'day',
-  heliRouteId = null,
+  heliActive = false,
   captureRef = null,
   onHeliProgress,
   onSelectPlace,
@@ -397,16 +397,16 @@ export default function BhavnagarMap({
     }
   }, [timeOfDay]);
 
-  // Start / Stop 3D Helicopter route flight
+  // Start / Stop 3D Helicopter full-district tour
   useEffect(() => {
     const sys = sceneSystemsRef.current;
     if (!sys.helicopter) return;
-    if (heliRouteId) {
-      sys.helicopter.startRoute(heliRouteId);
+    if (heliActive) {
+      sys.helicopter.startDistrictTour();
     } else {
       sys.helicopter.stop();
     }
-  }, [heliRouteId]);
+  }, [heliActive]);
 
   // Trigger camera fly-to whenever selectedId or flyCounter changes
   useEffect(() => {
