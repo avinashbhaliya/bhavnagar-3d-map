@@ -517,16 +517,47 @@ export function createLandmarks(scene) {
 
       aGroup.add(ship);
 
-      // Tall Gantry Crane beside each beached ship
+      // Shipyard Crane sitting cleanly on the concrete port quay beside each ship
       const crane = new THREE.Group();
-      crane.position.set(-4.2, getTerrainHeight(ax - 4.2, az + sz), az + sz);
-      const mast = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.2, 0.65), i === 1 ? craneBlue : craneRed);
-      mast.position.y = 3.1;
+      crane.position.set(-3.2, 1.1, sz);
+      const mast = new THREE.Mesh(new THREE.BoxGeometry(0.65, 5.8, 0.65), i === 1 ? craneBlue : craneRed);
+      mast.position.y = 2.9;
+      mast.castShadow = true;
       crane.add(mast);
-      const boom = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.5, 0.5), i === 1 ? craneBlue : craneRed);
-      boom.position.set(2.4, 6.2, 0);
+      const boom = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.45, 0.45), i === 1 ? craneBlue : craneRed);
+      boom.position.set(2.4, 5.8, 0);
       crane.add(boom);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 1.0), marbleMat);
+      cab.position.set(-0.6, 5.4, 0);
+      crane.add(cab);
       aGroup.add(crane);
+    }
+
+    // Concrete Coastal Port Quay / Wharf & Shipyard Containers behind the ships
+    const quayY = Math.max(0.2, getTerrainHeight(ax - 4, az));
+    const quay = new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.2, 32), concreteMat);
+    quay.position.set(-5.5, quayY - 0.1, 0);
+    quay.castShadow = true;
+    aGroup.add(quay);
+
+    // Port Warehouse / Office Shed
+    const shed = new THREE.Mesh(
+      new THREE.BoxGeometry(3.8, 2.0, 7.5),
+      new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.75 })
+    );
+    shed.position.set(-8.2, quayY + 1.4, -8);
+    shed.castShadow = true;
+    aGroup.add(shed);
+
+    // Stacked Shipping Containers on the port yard
+    for (let k = 0; k < 6; k++) {
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, 0.9, 2.8),
+        new THREE.MeshStandardMaterial({ color: contColors[k % contColors.length], roughness: 0.75 })
+      );
+      box.position.set(-7.6 + (k % 2) * 1.9, quayY + 0.95 + Math.floor(k / 4) * 0.9, 4 + (k % 3) * 3.4);
+      box.castShadow = true;
+      aGroup.add(box);
     }
 
     root.add(aGroup);
