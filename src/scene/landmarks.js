@@ -34,6 +34,7 @@ export function createLandmarks(scene) {
   scene.add(root);
   const animatedAnimals = [];
   let roroFerry = null;
+  let lighthouseBeam = null;
 
   const marbleMat = new THREE.MeshStandardMaterial({ color: '#f5efe4', roughness: 0.55 });
   const creamStoneMat = new THREE.MeshStandardMaterial({ color: '#e6d7bd', roughness: 0.75 });
@@ -249,6 +250,24 @@ export function createLandmarks(scene) {
     const lhTop = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), goldMat);
     lhTop.position.set(8.5, 6.4, -1.6);
     gGroup.add(lhTop);
+
+    // Rotating Lighthouse Light Beam
+    const beamPivot = new THREE.Group();
+    beamPivot.position.set(8.5, 6.4, -1.6);
+    const beamGeo = new THREE.ConeGeometry(4.5, 28, 12, 1, true);
+    beamGeo.translate(0, -14, 0);
+    beamGeo.rotateX(Math.PI / 2);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: '#ffe58f',
+      transparent: true,
+      opacity: 0.16,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const beamMesh = new THREE.Mesh(beamGeo, beamMat);
+    beamPivot.add(beamMesh);
+    gGroup.add(beamPivot);
+    lighthouseBeam = { pivot: beamPivot, mat: beamMat };
 
     root.add(gGroup);
 
@@ -638,7 +657,17 @@ export function createLandmarks(scene) {
 
   return {
     root,
+    setTimeOfDay(mode) {
+      if (lighthouseBeam) {
+        lighthouseBeam.mat.opacity = mode === 'night' ? 0.36 : mode === 'sunset' ? 0.24 : 0.08;
+      }
+      goldMat.emissive.set(mode === 'night' ? '#b45309' : '#000000');
+      goldMat.emissiveIntensity = mode === 'night' ? 0.55 : 0;
+    },
     update(time) {
+      if (lighthouseBeam) {
+        lighthouseBeam.pivot.rotation.y = time * 0.9;
+      }
       for (const a of animatedAnimals) {
         const t = time * a.speed + a.phase;
         const nx = a.baseX + Math.sin(t) * a.rx;

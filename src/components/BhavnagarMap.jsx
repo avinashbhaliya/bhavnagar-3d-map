@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createTerrain, getCoastX, getTerrainHeight } from '../scene/terrain.js';
 import { createLandmarks } from '../scene/landmarks.js';
 import { createRoadsAndNature } from '../scene/roadsAndNature.js';
+import { createHelicopter } from '../scene/helicopter.js';
 import { OVERVIEW_CAMERA, PLACES, NEIGHBOR_DISTRICTS } from '../data/bhavnagarData.js';
 import { getCitizenOffset } from '../data/citizens.js';
 
@@ -13,6 +14,10 @@ export default function BhavnagarMap({
   flyCounter,
   citizens = [],
   highlightedCitizen = null,
+  timeOfDay = 'day',
+  heliRouteId = null,
+  captureRef = null,
+  onHeliProgress,
   onSelectPlace,
   onSelectCitizen,
 }) {
@@ -21,10 +26,13 @@ export default function BhavnagarMap({
   const citizenPinRefs = useRef({});
   const citizenAnchorsRef = useRef([]);
   const citizenGroupRef = useRef(null);
+  const sceneSystemsRef = useRef({});
   const selectedIdRef = useRef(selectedId);
   selectedIdRef.current = selectedId;
   const highlightedCitizenRef = useRef(highlightedCitizen);
   highlightedCitizenRef.current = highlightedCitizen;
+  const onHeliProgressRef = useRef(onHeliProgress);
+  onHeliProgressRef.current = onHeliProgress;
   const flyStateRef = useRef({
     active: false,
     progress: 0,
@@ -50,7 +58,14 @@ export default function BhavnagarMap({
     );
     camera.position.set(...OVERVIEW_CAMERA.pos);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: true,
+    });
+    if (captureRef) {
+      captureRef.current = () => renderer.domElement.toDataURL('image/jpeg', 0.92);
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -94,6 +109,9 @@ export default function BhavnagarMap({
     const terrain = createTerrain(scene);
     const landmarks = createLandmarks(scene);
     const roadsAndNature = createRoadsAndNature(scene);
+    const helicopter = createHelicopter(scene);
+
+    sceneSystemsRef.current = { scene, renderer, hemi, sun, terrain, landmarks, helicopter };
 
     const citizenGroup = new THREE.Group();
     scene.add(citizenGroup);
@@ -151,6 +169,14 @@ export default function BhavnagarMap({
       terrain.update(elapsed, camera.position);
       landmarks.update(elapsed);
       roadsAndNature.update(elapsed);
+
+      if (helicopter.isFlying()) {
+        const info = helicopter.update(dt, elapsed, camera, controls);
+        if (info && onHeliProgressRef.current && Math.floor(elapsed * 4) !== Math.floor((elapsed - dt) * 4)) {
+          onHeliProgressRef.current(info);
+        }
+      }
+
       renderer.render(scene, camera);
 
       // Project 3D pins to 2D screen coordinates with zoom-level LOD (Google Maps style)
@@ -336,6 +362,51 @@ export default function BhavnagarMap({
     group.add(bodyInst, roofInst, beaconInst);
     citizenAnchorsRef.current = anchors;
   }, [citizens]);
+
+  // Apply Day / Sunset / Night atmosphere
+  useEffect(() => {
+    const sys = sceneSystemsRef.current;
+    if (!sys.scene) return;
+    sys.terrain.setAtmosphere(timeOfDay);
+    sys.landmarks.setTimeOfDay(timeOfDay);
+
+    if (timeOfDay === 'night') {
+      sys.scene.fog.color.set('#0b1626');
+      sys.hemi.color.set('#385780');
+      sys.hemi.groundColor.set('#141824');
+      sys.hemi.intensity = 0.55;
+      sys.sun.color.set('#93c5fd');
+      sys.sun.intensity = 0.65;
+      sys.renderer.toneMappingExposure = 0.92;
+    } else if (timeOfDay === 'sunset') {
+      sys.scene.fog.color.set('#d98a6c');
+      sys.hemi.color.set('#ffd2a6');
+      sys.hemi.groundColor.set('#6b483b');
+      sys.hemi.intensity = 0.95;
+      sys.sun.color.set('#ff9955');
+      sys.sun.intensity = 2.0;
+      sys.renderer.toneMappingExposure = 1.02;
+    } else {
+      sys.scene.fog.color.set('#9dc3d8');
+      sys.hemi.color.set('#dff2ff');
+      sys.hemi.groundColor.set('#7b6d52');
+      sys.hemi.intensity = 1.05;
+      sys.sun.color.set('#fff2d6');
+      sys.sun.intensity = 2.1;
+      sys.renderer.toneMappingExposure = 1.05;
+    }
+  }, [timeOfDay]);
+
+  // Start / Stop 3D Helicopter route flight
+  useEffect(() => {
+    const sys = sceneSystemsRef.current;
+    if (!sys.helicopter) return;
+    if (heliRouteId) {
+      sys.helicopter.startRoute(heliRouteId);
+    } else {
+      sys.helicopter.stop();
+    }
+  }, [heliRouteId]);
 
   // Trigger camera fly-to whenever selectedId or flyCounter changes
   useEffect(() => {

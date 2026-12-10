@@ -97,14 +97,18 @@ export function getTerrainHeight(x, z) {
  * Shatrunji river ribbon, Bortalav lake, and instanced regional vegetation.
  */
 export function createTerrain(scene) {
-  // 1. Sky Dome
+  // 1. Sky Dome (supports Day / Sunset / Night + Stars)
   const sunDir = new THREE.Vector3(0.45, 0.72, 0.35).normalize();
   const skyGeo = new THREE.SphereGeometry(1600, 32, 16);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
-    uniforms: { uSun: { value: sunDir } },
+    uniforms: {
+      uSun: { value: sunDir },
+      uNight: { value: 0 },
+      uSunset: { value: 0 },
+    },
     vertexShader: `
       varying vec3 vDir;
       void main() {
@@ -114,16 +118,40 @@ export function createTerrain(scene) {
     `,
     fragmentShader: `
       uniform vec3 uSun;
+      uniform float uNight;
+      uniform float uSunset;
       varying vec3 vDir;
+
+      float hash(vec3 p) {
+        p = fract(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+
       void main() {
         float y = vDir.y;
-        vec3 zenith = vec3(0.18, 0.44, 0.78);
-        vec3 horizon = vec3(0.88, 0.82, 0.72);
-        vec3 low = vec3(0.75, 0.80, 0.85);
+        vec3 dayZenith = vec3(0.18, 0.44, 0.78);
+        vec3 dayHor = vec3(0.88, 0.82, 0.72);
+        vec3 sunZenith = vec3(0.18, 0.16, 0.42);
+        vec3 sunHor = vec3(0.98, 0.52, 0.28);
+        vec3 nightZenith = vec3(0.02, 0.04, 0.11);
+        vec3 nightHor = vec3(0.06, 0.11, 0.20);
+
+        vec3 zenith = mix(mix(dayZenith, sunZenith, uSunset), nightZenith, uNight);
+        vec3 horizon = mix(mix(dayHor, sunHor, uSunset), nightHor, uNight);
         vec3 col = mix(horizon, zenith, smoothstep(0.0, 0.55, y));
-        col = mix(low, col, smoothstep(-0.08, 0.04, y));
+        col = mix(horizon * 0.85, col, smoothstep(-0.08, 0.04, y));
+
         float s = max(dot(vDir, uSun), 0.0);
-        col += vec3(1.0, 0.85, 0.6) * pow(s, 14.0) * 0.45;
+        vec3 sunCol = mix(vec3(1.0, 0.85, 0.6), vec3(1.0, 0.48, 0.2), uSunset);
+        col += sunCol * pow(s, 14.0) * (0.45 + uSunset * 0.55) * (1.0 - uNight);
+
+        // Twinkling stars at night
+        if (uNight > 0.05 && y > 0.05) {
+          float star = step(0.9965, hash(floor(vDir * 240.0)));
+          col += vec3(0.9, 0.95, 1.0) * star * uNight * smoothstep(0.05, 0.35, y);
+        }
+
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -197,6 +225,8 @@ export function createTerrain(scene) {
       uTime: { value: 0 },
       uSun: { value: sunDir },
       uCam: { value: new THREE.Vector3() },
+      uNight: { value: 0 },
+      uSunset: { value: 0 },
     },
     vertexShader: `
       varying vec3 vW;
@@ -210,6 +240,8 @@ export function createTerrain(scene) {
       uniform float uTime;
       uniform vec3 uSun;
       uniform vec3 uCam;
+      uniform float uNight;
+      uniform float uSunset;
       varying vec3 vW;
 
       float wave(vec2 p) {
@@ -228,15 +260,20 @@ export function createTerrain(scene) {
         vec3 v = normalize(uCam - vW);
         vec3 r = reflect(-v, n);
         float fresnel = 0.06 + 0.94 * pow(1.0 - max(dot(n, v), 0.0), 4.5);
-        vec3 sky = mix(vec3(0.85, 0.84, 0.76), vec3(0.24, 0.54, 0.84), smoothstep(0.0, 0.55, r.y));
+        vec3 daySky = mix(vec3(0.85, 0.84, 0.76), vec3(0.24, 0.54, 0.84), smoothstep(0.0, 0.55, r.y));
+        vec3 sunSky = mix(vec3(0.96, 0.52, 0.28), vec3(0.22, 0.18, 0.42), smoothstep(0.0, 0.55, r.y));
+        vec3 nightSky = mix(vec3(0.06, 0.11, 0.20), vec3(0.02, 0.04, 0.10), smoothstep(0.0, 0.55, r.y));
+        vec3 sky = mix(mix(daySky, sunSky, uSunset), nightSky, uNight);
+
         vec3 sea = mix(vec3(0.05, 0.34, 0.42), vec3(0.02, 0.20, 0.30), smoothstep(20.0, 220.0, length(uCam - vW)));
         // Northern Gulf of Khambhat shallow tidal mudflats (brownish-tan silt)
         float northSilt = smoothstep(5.0, -90.0, vW.z) * smoothstep(185.0, 72.0, vW.x);
         float eastSilt = smoothstep(175.0, 218.0, vW.x) * smoothstep(110.0, -40.0, vW.z);
         float mudMask = clamp(max(northSilt * 0.75, eastSilt * 0.65), 0.0, 0.85);
         sea = mix(sea, vec3(0.42, 0.35, 0.24), mudMask);
+        sea *= mix(1.0, 0.25, uNight);
         vec3 c = mix(sea, sky, fresnel * 0.62);
-        c += vec3(1.0, 0.9, 0.7) * pow(max(dot(r, uSun), 0.0), 140.0) * 2.2;
+        c += vec3(1.0, 0.9, 0.7) * pow(max(dot(r, uSun), 0.0), 140.0) * (2.2 * (1.0 - uNight * 0.8));
         gl_FragColor = vec4(c, 0.88);
       }
     `,
@@ -356,9 +393,21 @@ export function createTerrain(scene) {
   scene.add(trunks, crowns);
 
   return {
+    setAtmosphere(mode) {
+      const isNight = mode === 'night' ? 1 : 0;
+      const isSunset = mode === 'sunset' ? 1 : 0;
+      skyMat.uniforms.uNight.value = isNight;
+      skyMat.uniforms.uSunset.value = isSunset;
+      waterMat.uniforms.uNight.value = isNight;
+      waterMat.uniforms.uSunset.value = isSunset;
+    },
     update(time, cameraPos) {
       waterMat.uniforms.uTime.value = time;
       waterMat.uniforms.uCam.value.copy(cameraPos);
+      // Gentle Nishkalank Mahadev tide cycle (low tide reveals causeway, high tide covers it)
+      const tideOffset = Math.sin(time * 0.35) * 0.38 + 0.08;
+      waterMesh.position.y = 0.05 + tideOffset;
+      bhavnagarShore.position.y = tideOffset;
       bhavnagarShore.material.opacity = 0.55 + 0.22 * Math.sin(time * 2.2);
     },
   };

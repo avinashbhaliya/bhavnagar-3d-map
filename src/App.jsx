@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import BhavnagarMap from './components/BhavnagarMap.jsx';
 import { DISTRICT_INFO, PLACES } from './data/bhavnagarData.js';
 import { INITIAL_CITIZENS } from './data/citizens.js';
+import { REAL_ROUTES } from './data/realRoutes.js';
 import { supabase } from './lib/supabaseClient.js';
+import { generateStoryPoster } from './utils/shareCard.js';
 
 const STORAGE_KEY = 'bhavnagar_citizens_v1';
 
@@ -35,6 +37,14 @@ export default function App() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [detailExpanded, setDetailExpanded] = useState(false);
   const [mobileListOpen, setMobileListOpen] = useState(false);
+  const [timeOfDay, setTimeOfDay] = useState('day'); // 'day' | 'sunset' | 'night'
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showHeliPicker, setShowHeliPicker] = useState(false);
+  const [heliRouteId, setHeliRouteId] = useState(null);
+  const [heliInfo, setHeliInfo] = useState(null);
+  const [storyBlobUrl, setStoryBlobUrl] = useState(null);
+  const [storyBlob, setStoryBlob] = useState(null);
+  const captureRef = useRef(null);
   const [newHandle, setNewHandle] = useState('');
   const [newTaluka, setNewTaluka] = useState('taluka-talaja');
   const [copiedMsg, setCopiedMsg] = useState(false);
@@ -123,6 +133,12 @@ export default function App() {
     return counts;
   }, [citizens]);
 
+  const leaderboard = useMemo(() => {
+    return talukas
+      .map((t) => ({ ...t, count: citizenCountByTaluka[t.id] || 0 }))
+      .sort((a, b) => b.count - a.count);
+  }, [talukas, citizenCountByTaluka]);
+
   const filteredPlaces = useMemo(() => {
     if (tab === 'all') return PLACES;
     return PLACES.filter((p) => p.kind === tab);
@@ -164,6 +180,8 @@ export default function App() {
 
   const handleSelectPlace = (id) => {
     setAutoTour(false);
+    setHeliRouteId(null);
+    setHeliInfo(null);
     setHighlightedCitizen(null);
     setActiveCitizen(null);
     setSearchQuery('');
@@ -175,6 +193,8 @@ export default function App() {
 
   const handleReset = () => {
     setAutoTour(false);
+    setHeliRouteId(null);
+    setHeliInfo(null);
     setHighlightedCitizen(null);
     setActiveCitizen(null);
     setSearchQuery('');
@@ -182,6 +202,45 @@ export default function App() {
     setMobileListOpen(false);
     setSelectedId(null);
     setFlyCounter((c) => c + 1);
+  };
+
+  const handleCreateStory = async (citizenObj) => {
+    if (!captureRef.current) return;
+    const dataUrl = captureRef.current();
+    const targetCitizen = citizenObj || activeCitizen || citizens[0] || { handle: '@bhavnagar_3d', taluka: 'taluka-bhavnagar' };
+    const talukaObj = PLACES.find((p) => p.id === (selectedPlace?.id || targetCitizen.taluka));
+    const blob = await generateStoryPoster({
+      canvasDataUrl: dataUrl,
+      handle: targetCitizen.handle,
+      talukaName: talukaObj?.[lang].name || 'Bhavnagar',
+      lang,
+    });
+    if (!blob) return;
+    if (storyBlobUrl) URL.revokeObjectURL(storyBlobUrl);
+    setStoryBlob(blob);
+    setStoryBlobUrl(URL.createObjectURL(blob));
+  };
+
+  const handleShareStory = async () => {
+    if (!storyBlob) return;
+    const file = new File([storyBlob], 'bhavnagar-3d-house.jpg', { type: 'image/jpeg' });
+    const text =
+      lang === 'gu'
+        ? '🏠 મેં ભાવનગર 3D નકશામાં મારું ઘર બનાવ્યું! તમે પણ બનાવો 👉 https://bhavnagar-3d-map.vercel.app'
+        : '🏠 I built my house on the Bhavnagar 3D Map! Build yours 👉 https://bhavnagar-3d-map.vercel.app';
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], text });
+        return;
+      }
+    } catch {
+      return;
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  };
+
+  const cycleTimeOfDay = () => {
+    setTimeOfDay((m) => (m === 'day' ? 'sunset' : m === 'sunset' ? 'night' : 'day'));
   };
 
   const handleAddCitizen = async (e) => {
@@ -242,9 +301,14 @@ export default function App() {
         flyCounter={flyCounter}
         citizens={citizens}
         highlightedCitizen={highlightedCitizen}
+        timeOfDay={timeOfDay}
+        heliRouteId={heliRouteId}
+        captureRef={captureRef}
+        onHeliProgress={setHeliInfo}
         onSelectPlace={handleSelectPlace}
         onSelectCitizen={(c) => {
           setAutoTour(false);
+          setHeliRouteId(null);
           setHighlightedCitizen(c.handle);
           setActiveCitizen(c);
           setSelectedId(c.taluka);
@@ -255,7 +319,18 @@ export default function App() {
       {/* Top HUD */}
       <header className="hud-top">
         <div className="brand-card">
-          <h1>{ui.title}</h1>
+          <div className="brand-row">
+            <h1>{ui.title}</h1>
+            {leaderboard[0]?.count > 0 && (
+              <button
+                type="button"
+                className="leader-pill"
+                onClick={() => setShowLeaderboard((s) => !s)}
+              >
+                🏆 #1 {leaderboard[0][lang].name} ({leaderboard[0].count})
+              </button>
+            )}
+          </div>
           <p>
             {ui.subtitle} · 👥 {citizens.length} {lang === 'gu' ? 'નાગરિકો' : 'Citizens'} ·{' '}
             {supabase ? '🟢 Live' : '💾 Local'}
@@ -272,15 +347,38 @@ export default function App() {
           </button>
           <button
             type="button"
+            className={`pill-btn ${heliRouteId ? 'active' : ''}`}
+            onClick={() => {
+              if (heliRouteId) {
+                setHeliRouteId(null);
+                setHeliInfo(null);
+              } else {
+                setShowHeliPicker((s) => !s);
+              }
+            }}
+          >
+            {heliRouteId ? '⏹ 🚁 Stop' : '🚁 Ride'}
+          </button>
+          <button type="button" className="pill-btn" onClick={cycleTimeOfDay}>
+            {timeOfDay === 'day' ? '☀️ Day' : timeOfDay === 'sunset' ? '🌅 Sunset' : '🌙 Night'}
+          </button>
+          <button type="button" className="pill-btn" onClick={() => handleCreateStory()}>
+            📸 {lang === 'gu' ? 'Story' : 'Story'}
+          </button>
+          <button
+            type="button"
             className="pill-btn"
             onClick={() => setLang((l) => (l === 'gu' ? 'en' : 'gu'))}
           >
-            {lang === 'gu' ? '🌐 English' : '🌐 ગુજરાતી'}
+            {lang === 'gu' ? '🌐 EN' : '🌐 ગુજ'}
           </button>
           <button
             type="button"
             className={`pill-btn ${autoTour ? 'active' : 'gold'}`}
-            onClick={() => setAutoTour((t) => !t)}
+            onClick={() => {
+              setHeliRouteId(null);
+              setAutoTour((t) => !t);
+            }}
           >
             {autoTour ? `⏹ ${ui.stopTourBtn}` : `▶ ${ui.tourBtn}`}
           </button>
@@ -289,6 +387,83 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {/* Leaderboard Dropdown */}
+      {showLeaderboard && (
+        <div className="floating-popover leader-popover">
+          <div className="popover-head">
+            <strong>🏆 {lang === 'gu' ? 'તાલુકા લીડરબોર્ડ' : 'Taluka Leaderboard'}</strong>
+            <button type="button" className="close-btn" onClick={() => setShowLeaderboard(false)}>
+              ×
+            </button>
+          </div>
+          {leaderboard.slice(0, 5).map((t, idx) => (
+            <button
+              key={t.id}
+              type="button"
+              className="leader-row"
+              onClick={() => {
+                setShowLeaderboard(false);
+                handleSelectPlace(t.id);
+              }}
+            >
+              <span>{['🥇', '🥈', '🥉', '4️⃣', '5️⃣'][idx]} {t[lang].name}</span>
+              <span className="pop-badge">👥 {t.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Helicopter Route Picker */}
+      {showHeliPicker && (
+        <div className="floating-popover heli-popover">
+          <div className="popover-head">
+            <strong>🚁 {lang === 'gu' ? 'હેલિકોપ્ટર રાઇડ પસંદ કરો' : 'Pick a Helicopter Route'}</strong>
+            <button type="button" className="close-btn" onClick={() => setShowHeliPicker(false)}>
+              ×
+            </button>
+          </div>
+          <div className="heli-list">
+            {REAL_ROUTES.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                className="leader-row"
+                onClick={() => {
+                  setAutoTour(false);
+                  setShowHeliPicker(false);
+                  setHeliRouteId(r.id);
+                }}
+              >
+                <span>🛣️ {r.name}</span>
+                <span className="pop-badge">{r.distanceKm} km</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Live Helicopter Flight HUD */}
+      {heliRouteId && (
+        <div className="heli-hud">
+          <span>🚁 {REAL_ROUTES.find((r) => r.id === heliRouteId)?.name}</span>
+          {heliInfo && (
+            <strong>
+              {heliInfo.kmCovered} / {heliInfo.totalKm} km
+            </strong>
+          )}
+          <button
+            type="button"
+            className="mini-add-btn"
+            onClick={() => {
+              setHeliRouteId(null);
+              setHeliInfo(null);
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Mobile Places Toggle Button */}
       <button
@@ -488,6 +663,13 @@ export default function App() {
             </span>
           </div>
           <div className="citizen-visit-actions">
+            <button
+              type="button"
+              className="pill-btn"
+              onClick={() => handleCreateStory(activeCitizen)}
+            >
+              🖼️ Story
+            </button>
             <a
               href={`https://instagram.com/${activeCitizen.handle.replace(/^@/, '')}`}
               target="_blank"
@@ -583,6 +765,30 @@ export default function App() {
       )}
 
       {toastMsg && <div className="toast-banner">{toastMsg}</div>}
+
+      {/* Instagram Story Share Poster Preview */}
+      {storyBlobUrl && (
+        <div className="modal-backdrop" onClick={() => setStoryBlobUrl(null)}>
+          <div className="story-modal" onClick={(e) => e.stopPropagation()}>
+            <img src={storyBlobUrl} alt="Bhavnagar 3D Story" className="story-preview-img" />
+            <div className="modal-actions">
+              <button type="button" className="pill-btn insta" onClick={handleShareStory}>
+                📲 {lang === 'gu' ? 'Share Story / WhatsApp' : 'Share Story / WhatsApp'}
+              </button>
+              <a
+                href={storyBlobUrl}
+                download="bhavnagar-3d-house.jpg"
+                className="pill-btn gold visit-link"
+              >
+                ⬇️ Save
+              </a>
+              <button type="button" className="pill-btn" onClick={() => setStoryBlobUrl(null)}>
+                {lang === 'gu' ? 'બંધ કરો' : 'Close'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="hint-bar">{ui.hint}</div>
     </div>
