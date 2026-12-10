@@ -187,14 +187,20 @@ export function createRoadsAndNature(scene) {
   });
 
   // Inter-taluka connectors so every neighboring taluka links to each other cleanly
+  const pt = (id) => {
+    const p = PLACES.find((item) => item.id === id);
+    return p ? [p.x, p.z] : [0, 0];
+  };
   const interTalukaLinks = [
-    [[102.0, -6.0], [86.6, 74.0], [36.5, 92.1]],        // Ghogha <-> Alang <-> Talaja
-    [[-18.0, 32.0], [36.5, 92.1]],                       // Palitana <-> Talaja
-    [[-100.3, 34.7], [-30.4, -55.9]],                    // Gariadhar <-> Umrala
-    [[-100.3, 34.7], [-82.1, 86.1]],                     // Gariadhar <-> Jesar
-    [[36.5, 92.1], [-82.1, 86.1]],                       // Talaja <-> Jesar
-    [[64.0, -48.0], [15.5, -19.0]],                      // Bhavnagar (North) <-> Sihor
-    [[64.0, -48.0], [-9.1, -69.5]],                      // Bhavnagar (North) <-> Vallabhipur
+    [pt('taluka-ghogha'), pt('alang'), pt('taluka-talaja')],
+    [pt('taluka-palitana'), pt('taluka-talaja')],
+    [pt('taluka-gariadhar'), pt('taluka-umrala')],
+    [pt('taluka-gariadhar'), pt('taluka-jesar')],
+    [pt('taluka-talaja'), pt('taluka-jesar')],
+    [pt('taluka-bhavnagar'), pt('taluka-sihor')],
+    [pt('taluka-bhavnagar'), pt('taluka-vallabhipur')],
+    [pt('taluka-umrala'), pt('taluka-vallabhipur')],
+    [pt('taluka-sihor'), pt('taluka-umrala')],
   ];
   interTalukaLinks.forEach((pts) => {
     const { mesh } = buildTerrainRibbon(pts, 0.68, 0.23, shMat, 45, true);

@@ -360,8 +360,8 @@ export const PLACES = [
     id: 'taluka-vallabhipur',
     kind: 'taluka',
     icon: '📍',
-    x: -9.1,
-    z: -69.5,
+    x: -4.0,
+    z: -86.0,
     camOffset: [28, 22, 28],
     en: {
       name: 'Vallabhipur',
@@ -380,8 +380,8 @@ export const PLACES = [
     id: 'taluka-umrala',
     kind: 'taluka',
     icon: '📍',
-    x: -30.4,
-    z: -55.9,
+    x: -48.0,
+    z: -46.0,
     camOffset: [26, 20, 26],
     en: {
       name: 'Umrala',
