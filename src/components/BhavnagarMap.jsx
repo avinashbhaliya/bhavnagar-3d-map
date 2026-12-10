@@ -6,6 +6,7 @@ import { isClearForHouse } from '../scene/placementCheck.js';
 import { createLandmarks } from '../scene/landmarks.js';
 import { createRoadsAndNature } from '../scene/roadsAndNature.js';
 import { createHelicopter } from '../scene/helicopter.js';
+import { createDriveVehicle } from '../scene/driveMode.js';
 import { OVERVIEW_CAMERA, PLACES, NEIGHBOR_DISTRICTS } from '../data/bhavnagarData.js';
 import { getCitizenOffset } from '../data/citizens.js';
 
@@ -17,8 +18,12 @@ export default function BhavnagarMap({
   highlightedCitizen = null,
   timeOfDay = 'day',
   heliActive = false,
+  driveActive = false,
+  driveVehicle = 'car',
+  driveInputRef = null,
   captureRef = null,
   onHeliProgress,
+  onDriveSpeed,
   onSelectPlace,
   onSelectCitizen,
 }) {
@@ -34,6 +39,8 @@ export default function BhavnagarMap({
   highlightedCitizenRef.current = highlightedCitizen;
   const onHeliProgressRef = useRef(onHeliProgress);
   onHeliProgressRef.current = onHeliProgress;
+  const onDriveSpeedRef = useRef(onDriveSpeed);
+  onDriveSpeedRef.current = onDriveSpeed;
   const flyStateRef = useRef({
     active: false,
     progress: 0,
@@ -111,8 +118,9 @@ export default function BhavnagarMap({
     const landmarks = createLandmarks(scene);
     const roadsAndNature = createRoadsAndNature(scene);
     const helicopter = createHelicopter(scene);
+    const driveSystem = createDriveVehicle(scene);
 
-    sceneSystemsRef.current = { scene, renderer, hemi, sun, terrain, landmarks, helicopter };
+    sceneSystemsRef.current = { scene, renderer, hemi, sun, terrain, landmarks, helicopter, driveSystem };
 
     const citizenGroup = new THREE.Group();
     scene.add(citizenGroup);
@@ -175,6 +183,13 @@ export default function BhavnagarMap({
         const info = helicopter.update(dt, elapsed, camera, controls);
         if (info && onHeliProgressRef.current && Math.floor(elapsed * 4) !== Math.floor((elapsed - dt) * 4)) {
           onHeliProgressRef.current(info);
+        }
+      }
+
+      if (driveSystem.isActive()) {
+        const dInfo = driveSystem.update(dt, camera, controls);
+        if (dInfo && onDriveSpeedRef.current && Math.floor(elapsed * 5) !== Math.floor((elapsed - dt) * 5)) {
+          onDriveSpeedRef.current(dInfo.kmh);
         }
       }
 
@@ -420,6 +435,57 @@ export default function BhavnagarMap({
       sys.helicopter.stop();
     }
   }, [heliActive]);
+
+  // Start / Stop 3D Drive Mode (Car / Bike) + Keyboard WASD/Arrows
+  useEffect(() => {
+    const sys = sceneSystemsRef.current;
+    if (!sys.driveSystem) return;
+    if (driveInputRef) {
+      driveInputRef.current = (k, v) => sys.driveSystem.setInput(k, v);
+    }
+    if (!driveActive) {
+      sys.driveSystem.stop();
+      return;
+    }
+
+    const startPlace = PLACES.find((p) => p.id === selectedIdRef.current && p.id !== 'nishkalank-mahadev');
+    sys.driveSystem.start(driveVehicle, startPlace?.x ?? 73.5, startPlace?.z ?? -33.1);
+
+    const keyMap = {
+      KeyW: 'forward',
+      ArrowUp: 'forward',
+      KeyS: 'backward',
+      ArrowDown: 'backward',
+      KeyA: 'left',
+      ArrowLeft: 'left',
+      KeyD: 'right',
+      ArrowRight: 'right',
+    };
+    const onDown = (e) => {
+      if (keyMap[e.code]) {
+        e.preventDefault();
+        sys.driveSystem.setInput(keyMap[e.code], true);
+      }
+    };
+    const onUp = (e) => {
+      if (keyMap[e.code]) {
+        sys.driveSystem.setInput(keyMap[e.code], false);
+      }
+    };
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    return () => {
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+    };
+  }, [driveActive]);
+
+  useEffect(() => {
+    const sys = sceneSystemsRef.current;
+    if (sys.driveSystem && driveActive) {
+      sys.driveSystem.setVehicle(driveVehicle);
+    }
+  }, [driveVehicle, driveActive]);
 
   // Trigger camera fly-to whenever selectedId or flyCounter changes
   useEffect(() => {

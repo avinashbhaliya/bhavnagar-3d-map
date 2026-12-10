@@ -41,7 +41,6 @@ export const INTER_TALUKA_LINKS = [
   [pt('taluka-gariadhar'), pt('taluka-jesar')],
   [pt('taluka-talaja'), pt('taluka-jesar')],
   [pt('taluka-bhavnagar'), pt('taluka-sihor')],
-  [pt('taluka-bhavnagar'), pt('taluka-vallabhipur')],
   [pt('taluka-umrala'), pt('taluka-vallabhipur')],
 ];
 
@@ -104,6 +103,10 @@ const ROAD_SEGMENTS = [
 ];
 
 const RIVER_SEGMENTS = RIVER_POLYLINES.map((pts) => samplePolyline(pts, false));
+
+export function isNearRiver(x, z, distThreshold = 2.6) {
+  return distToSegmentsSq(x, z, RIVER_SEGMENTS) < distThreshold * distThreshold;
+}
 
 function distToSegmentsSq(px, pz, polylines) {
   let minSq = Infinity;

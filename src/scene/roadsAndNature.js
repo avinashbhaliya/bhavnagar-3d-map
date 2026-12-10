@@ -7,6 +7,7 @@ import {
   deflectAroundTowns,
   INTER_TALUKA_LINKS,
   RIVER_POLYLINES,
+  isNearRiver,
 } from './placementCheck.js';
 
 /**
@@ -101,8 +102,9 @@ function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, 
     const rxPos = pt.x + right.x;
     const rzPos = pt.z + right.z;
 
-    const ly = Math.max(0.16, getTerrainHeight(lxPos, lzPos)) + yOffset;
-    const ry = Math.max(0.16, getTerrainHeight(rxPos, rzPos)) + yOffset;
+    const bridgeLift = bypassTowns && isNearRiver(pt.x, pt.z, 2.8) ? 0.55 : 0;
+    const ly = Math.max(0.16, getTerrainHeight(lxPos, lzPos)) + yOffset + bridgeLift;
+    const ry = Math.max(0.16, getTerrainHeight(rxPos, rzPos)) + yOffset + bridgeLift;
 
     positions.push(lxPos, ly, lzPos, rxPos, ry, rzPos);
     uvs.push(0, t * (totalLen * 0.12), 1, t * (totalLen * 0.12));
@@ -134,9 +136,29 @@ export function createRoadsAndNature(scene) {
   // ==========================================
   // 1. REAL ROAD NETWORK (OSM / OSRM Routes)
   // ==========================================
-  const nhMat = new THREE.MeshStandardMaterial({ color: '#2b313d', roughness: 0.85, side: THREE.DoubleSide });
-  const shMat = new THREE.MeshStandardMaterial({ color: '#454d5c', roughness: 0.88, side: THREE.DoubleSide });
-  const centerLineMat = new THREE.MeshBasicMaterial({ color: '#f7c843', side: THREE.DoubleSide });
+  const nhMat = new THREE.MeshStandardMaterial({
+    color: '#2b313d',
+    roughness: 0.85,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const shMat = new THREE.MeshStandardMaterial({
+    color: '#454d5c',
+    roughness: 0.88,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const centerLineMat = new THREE.MeshBasicMaterial({
+    color: '#f7c843',
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
 
   const roadCurves = [];
   const nhCurves = [];
@@ -159,6 +181,28 @@ export function createRoadsAndNature(scene) {
       nhCurves.push(curve);
       const { mesh: stripe } = buildTerrainRibbon(route.points, 0.13, 0.34, centerLineMat, segs, true);
       group.add(stripe);
+    }
+
+    // Add concrete bridge decks where a road crosses a river
+    let bridgeCooldown = 0;
+    for (let s = 0; s <= 60; s++) {
+      if (bridgeCooldown > 0) {
+        bridgeCooldown--;
+        continue;
+      }
+      const ptOnRoad = curve.getPointAt(s / 60);
+      if (isNearRiver(ptOnRoad.x, ptOnRoad.z, 2.0)) {
+        const tan = curve.getTangentAt(s / 60);
+        const bridgeDeck = new THREE.Mesh(
+          new THREE.BoxGeometry(isNH ? 2.1 : 1.5, 0.35, 5.2),
+          new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.75 })
+        );
+        bridgeDeck.position.set(ptOnRoad.x, Math.max(0.4, getTerrainHeight(ptOnRoad.x, ptOnRoad.z)) + 0.45, ptOnRoad.z);
+        bridgeDeck.rotation.y = Math.atan2(tan.x, tan.z);
+        bridgeDeck.castShadow = true;
+        group.add(bridgeDeck);
+        bridgeCooldown = 8;
+      }
     }
   });
 

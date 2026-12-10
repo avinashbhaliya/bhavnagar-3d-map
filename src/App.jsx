@@ -42,6 +42,10 @@ export default function App() {
   const [heliActive, setHeliActive] = useState(false);
   const [heliInfo, setHeliInfo] = useState(null);
   const [heliMuted, setHeliMuted] = useState(false);
+  const [driveActive, setDriveActive] = useState(false);
+  const [driveVehicle, setDriveVehicle] = useState('car');
+  const [driveSpeed, setDriveSpeed] = useState(0);
+  const driveInputRef = useRef(null);
   const [storyBlobUrl, setStoryBlobUrl] = useState(null);
   const [storyBlob, setStoryBlob] = useState(null);
   const captureRef = useRef(null);
@@ -192,6 +196,7 @@ export default function App() {
     setAutoTour(false);
     setHeliActive(false);
     setHeliInfo(null);
+    setDriveActive(false);
     setHighlightedCitizen(null);
     setActiveCitizen(null);
     setSearchQuery('');
@@ -205,6 +210,7 @@ export default function App() {
     setAutoTour(false);
     setHeliActive(false);
     setHeliInfo(null);
+    setDriveActive(false);
     setHighlightedCitizen(null);
     setActiveCitizen(null);
     setSearchQuery('');
@@ -313,12 +319,17 @@ export default function App() {
         highlightedCitizen={highlightedCitizen}
         timeOfDay={timeOfDay}
         heliActive={heliActive}
+        driveActive={driveActive}
+        driveVehicle={driveVehicle}
+        driveInputRef={driveInputRef}
         captureRef={captureRef}
         onHeliProgress={setHeliInfo}
+        onDriveSpeed={setDriveSpeed}
         onSelectPlace={handleSelectPlace}
         onSelectCitizen={(c) => {
           setAutoTour(false);
           setHeliActive(false);
+          setDriveActive(false);
           setHighlightedCitizen(c.handle);
           setActiveCitizen(c);
           setSelectedId(c.taluka);
@@ -360,6 +371,7 @@ export default function App() {
             className={`pill-btn ${heliActive ? 'active' : ''}`}
             onClick={() => {
               setAutoTour(false);
+              setDriveActive(false);
               setHeliActive((v) => {
                 if (v) setHeliInfo(null);
                 return !v;
@@ -367,6 +379,19 @@ export default function App() {
             }}
           >
             {heliActive ? '⏹ 🚁 Stop' : '🚁 Tour'}
+          </button>
+          <button
+            type="button"
+            className={`pill-btn ${driveActive ? 'active' : ''}`}
+            onClick={() => {
+              setAutoTour(false);
+              setHeliActive(false);
+              setHeliInfo(null);
+              setDriveSpeed(0);
+              setDriveActive((v) => !v);
+            }}
+          >
+            {driveActive ? '⏹ Drive' : '🚗 Drive'}
           </button>
           <button type="button" className="pill-btn" onClick={cycleTimeOfDay}>
             {timeOfDay === 'day' ? '☀️ Day' : timeOfDay === 'sunset' ? '🌅 Sunset' : '🌙 Night'}
@@ -386,6 +411,7 @@ export default function App() {
             className={`pill-btn ${autoTour ? 'active' : 'gold'}`}
             onClick={() => {
               setHeliActive(false);
+              setDriveActive(false);
               setAutoTour((t) => !t);
             }}
           >
@@ -452,6 +478,78 @@ export default function App() {
           >
             ✕
           </button>
+        </div>
+      )}
+
+      {/* Live Drive Mode HUD & Touch Controls */}
+      {driveActive && (
+        <div className="drive-hud">
+          <div className="drive-top-row">
+            <button
+              type="button"
+              className={`mini-info-btn ${driveVehicle === 'car' ? 'active' : ''}`}
+              onClick={() => setDriveVehicle('car')}
+            >
+              🚗 Car
+            </button>
+            <button
+              type="button"
+              className={`mini-info-btn ${driveVehicle === 'bike' ? 'active' : ''}`}
+              onClick={() => setDriveVehicle('bike')}
+            >
+              🏍️ Bike
+            </button>
+            <strong className="speed-pill">{driveSpeed} km/h</strong>
+            <button
+              type="button"
+              className="mini-add-btn"
+              onClick={() => setDriveActive(false)}
+            >
+              ✕
+            </button>
+          </div>
+          <div className="drive-controls-row">
+            <button
+              type="button"
+              className="drive-pad-btn"
+              onPointerDown={() => driveInputRef.current?.('left', true)}
+              onPointerUp={() => driveInputRef.current?.('left', false)}
+              onPointerLeave={() => driveInputRef.current?.('left', false)}
+              onPointerCancel={() => driveInputRef.current?.('left', false)}
+            >
+              ◀️
+            </button>
+            <button
+              type="button"
+              className="drive-pad-btn"
+              onPointerDown={() => driveInputRef.current?.('right', true)}
+              onPointerUp={() => driveInputRef.current?.('right', false)}
+              onPointerLeave={() => driveInputRef.current?.('right', false)}
+              onPointerCancel={() => driveInputRef.current?.('right', false)}
+            >
+              ▶️
+            </button>
+            <button
+              type="button"
+              className="drive-pad-btn brake"
+              onPointerDown={() => driveInputRef.current?.('backward', true)}
+              onPointerUp={() => driveInputRef.current?.('backward', false)}
+              onPointerLeave={() => driveInputRef.current?.('backward', false)}
+              onPointerCancel={() => driveInputRef.current?.('backward', false)}
+            >
+              🛑
+            </button>
+            <button
+              type="button"
+              className="drive-pad-btn gas"
+              onPointerDown={() => driveInputRef.current?.('forward', true)}
+              onPointerUp={() => driveInputRef.current?.('forward', false)}
+              onPointerLeave={() => driveInputRef.current?.('forward', false)}
+              onPointerCancel={() => driveInputRef.current?.('forward', false)}
+            >
+              ⛽ {lang === 'gu' ? 'ચલાવો' : 'Go'}
+            </button>
+          </div>
         </div>
       )}
 
