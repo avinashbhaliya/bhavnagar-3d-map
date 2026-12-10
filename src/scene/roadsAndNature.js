@@ -2,36 +2,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getCoastX, getTerrainHeight } from './terrain.js';
 import { REAL_ROUTES } from '../data/realRoutes.js';
-import { PLACES } from '../data/bhavnagarData.js';
-
-const BYPASS_ZONES = PLACES.filter(
-  (p) => p.kind === 'taluka' || p.id === 'bhavnagar-city' || p.id === 'palitana'
-).map((p) => ({
-  x: p.x,
-  z: p.z,
-  r: p.id === 'bhavnagar-city' ? 24.5 : p.id === 'palitana' ? 16.5 : 13.5,
-}));
-
-/**
- * Smoothly deflects road points around town/city centers so highways
- * pass cleanly along the outer edge instead of cutting through houses.
- */
-function deflectAroundTowns(x, z) {
-  let px = x;
-  let pz = z;
-  for (const zone of BYPASS_ZONES) {
-    const dx = px - zone.x;
-    const dz = pz - zone.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist < zone.r) {
-      const ang = dist > 0.01 ? Math.atan2(dz, dx) : Math.PI * 0.75;
-      px = zone.x + Math.cos(ang) * zone.r;
-      pz = zone.z + Math.sin(ang) * zone.r;
-    }
-  }
-  px = Math.min(px, getCoastX(pz) - 2.6);
-  return [px, pz];
-}
+import {
+  BYPASS_ZONES,
+  deflectAroundTowns,
+  INTER_TALUKA_LINKS,
+  RIVER_POLYLINES,
+} from './placementCheck.js';
 
 /**
  * Builds a stylized low-poly 3D car geometry (body + cabin + 4 wheels) oriented along +Z,
@@ -187,22 +163,7 @@ export function createRoadsAndNature(scene) {
   });
 
   // Inter-taluka connectors so every neighboring taluka links to each other cleanly
-  const pt = (id) => {
-    const p = PLACES.find((item) => item.id === id);
-    return p ? [p.x, p.z] : [0, 0];
-  };
-  const interTalukaLinks = [
-    [pt('taluka-ghogha'), pt('alang'), pt('taluka-talaja')],
-    [pt('taluka-palitana'), pt('taluka-talaja')],
-    [pt('taluka-gariadhar'), pt('taluka-umrala')],
-    [pt('taluka-gariadhar'), pt('taluka-jesar')],
-    [pt('taluka-talaja'), pt('taluka-jesar')],
-    [pt('taluka-bhavnagar'), pt('taluka-sihor')],
-    [pt('taluka-bhavnagar'), pt('taluka-vallabhipur')],
-    [pt('taluka-umrala'), pt('taluka-vallabhipur')],
-    [pt('taluka-sihor'), pt('taluka-umrala')],
-  ];
-  interTalukaLinks.forEach((pts) => {
+  INTER_TALUKA_LINKS.forEach((pts) => {
     const { mesh } = buildTerrainRibbon(pts, 0.68, 0.23, shMat, 45, true);
     group.add(mesh);
   });
@@ -307,20 +268,7 @@ export function createRoadsAndNature(scene) {
   });
 
   // Shatrunji River (West -> Shetrunji Dam near Palitana -> Talaja -> Gulf of Khambhat)
-  const shatrunji = buildTerrainRibbon(
-    [
-      [-128, 48],
-      [-78, 52],
-      [-32, 54],
-      [8, 66],
-      [44, 82],
-      [90, 92],
-    ],
-    1.8,
-    0.22,
-    riverMat,
-    100
-  );
+  const shatrunji = buildTerrainRibbon(RIVER_POLYLINES[0], 1.8, 0.22, riverMat, 100);
   group.add(shatrunji.mesh);
 
   // Shetrunji Dam Reservoir & Concrete Dam Wall near Palitana (-34, 54)
@@ -339,34 +287,11 @@ export function createRoadsAndNature(scene) {
   group.add(damWall);
 
   // Kalubhar River (Umrala -> Vallabhipur -> Gulf of Khambhat)
-  const kalubhar = buildTerrainRibbon(
-    [
-      [-78, -54],
-      [-30.4, -55.9],
-      [-9.1, -69.5],
-      [28, -74],
-      [78, -78],
-    ],
-    1.3,
-    0.22,
-    riverMat,
-    80
-  );
+  const kalubhar = buildTerrainRibbon(RIVER_POLYLINES[1], 1.3, 0.22, riverMat, 80);
   group.add(kalubhar.mesh);
 
   // Ghelo River (Northern Bhal border, cleanly north of Velavadar sanctuary -> Gulf)
-  const ghelo = buildTerrainRibbon(
-    [
-      [-65, -138],
-      [-12, -141],
-      [33.4, -140],
-      [74, -137],
-    ],
-    1.15,
-    0.22,
-    riverMat,
-    70
-  );
+  const ghelo = buildTerrainRibbon(RIVER_POLYLINES[2], 1.15, 0.22, riverMat, 70);
   group.add(ghelo.mesh);
 
   // ==========================================

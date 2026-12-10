@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getTerrainHeight } from './terrain.js';
+import { isClearForHouse } from './placementCheck.js';
 import { PLACES } from '../data/bhavnagarData.js';
 
 function addShikhara(group, x, y, z, radius, height, mat, goldMat) {
@@ -105,15 +106,18 @@ export function createLandmarks(scene) {
     let s = 42;
     const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 
-    for (let i = 0; i < 240 && count < 170; i++) {
+    const placedCityHouses = [
+      [cx, cz],
+      [nx, nz],
+    ];
+    for (let i = 0; i < 420 && count < 170; i++) {
       const ang = rnd() * Math.PI * 2;
       const rad = 5.5 + Math.sqrt(rnd()) * 17;
       const bx = cx + Math.cos(ang) * rad;
       const bz = cz + Math.sin(ang) * rad;
-      if (Math.hypot(bx - 60, bz + 39) < 8.5) continue; // avoid Bortalav lake
-      if (Math.hypot(bx - nx, bz - nz) < 5) continue; // avoid Nilambag
+      if (Math.hypot(bx - nx, bz - nz) < 5.5) continue; // avoid Nilambag
+      if (!isClearForHouse(bx, bz, placedCityHouses, 1.9)) continue;
       const by = getTerrainHeight(bx, bz);
-      if (by < 0.8) continue;
 
       dummy.position.set(bx, by - 0.1, bz);
       dummy.rotation.set(0, (rnd() - 0.5) * 0.3, 0);
@@ -121,6 +125,7 @@ export function createLandmarks(scene) {
       dummy.updateMatrix();
       cityBlocks.setMatrixAt(count, dummy.matrix);
       cityBlocks.setColorAt(count, col.set(palette[(rnd() * palette.length) | 0]));
+      placedCityHouses.push([bx, bz]);
       count++;
     }
     cityBlocks.count = count;
@@ -623,15 +628,20 @@ export function createLandmarks(scene) {
         root.add(centerGroup);
       }
 
-      // Houses & multi-story makan around the taluka
-      for (let j = 0; j < housesPerTaluka; j++) {
+      // Houses & multi-story makan around the taluka (never on rivers, roads, or other houses)
+      const placedTownHouses = [
+        [t.x, t.z],
+        [t.x + 1.6, t.z - 1.2],
+        [t.x - 1.4, t.z + 1.2],
+      ];
+      let placedForTaluka = 0;
+      for (let j = 0; j < 180 && placedForTaluka < housesPerTaluka; j++) {
         const a = rnd() * Math.PI * 2;
-        const r = 2.4 + Math.sqrt(rnd()) * 9.5;
+        const r = 2.8 + Math.sqrt(rnd()) * 9.5;
         const x = t.x + Math.cos(a) * r;
         const z = t.z + Math.sin(a) * r;
-        if (Math.hypot(x - 60, z + 39) < 8.5) continue; // avoid Bortalav lake
+        if (!isClearForHouse(x, z, placedTownHouses, 1.85)) continue;
         const y = getTerrainHeight(x, z);
-        if (y < 0.5) continue;
 
         const w = 0.85 + rnd() * 0.95;
         const d = 0.85 + rnd() * 0.95;
@@ -646,6 +656,8 @@ export function createLandmarks(scene) {
         roofMesh.setMatrixAt(idx, dummy.matrix);
         wallMesh.setColorAt(idx, wCol.set(wallPalette[(rnd() * wallPalette.length) | 0]));
         roofMesh.setColorAt(idx, rCol.set(roofPalette[(rnd() * roofPalette.length) | 0]));
+        placedTownHouses.push([x, z]);
+        placedForTaluka++;
         idx++;
       }
     });

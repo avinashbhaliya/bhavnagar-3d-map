@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createTerrain, getCoastX, getTerrainHeight } from '../scene/terrain.js';
+import { isClearForHouse } from '../scene/placementCheck.js';
 import { createLandmarks } from '../scene/landmarks.js';
 import { createRoadsAndNature } from '../scene/roadsAndNature.js';
 import { createHelicopter } from '../scene/helicopter.js';
@@ -325,6 +326,7 @@ export default function BhavnagarMap({
     roofInst.castShadow = true;
 
     const dummy = new THREE.Object3D();
+    const placedCitizenCoords = [];
     let placed = 0;
 
     citizens.forEach((c) => {
@@ -333,10 +335,19 @@ export default function BhavnagarMap({
       const idx = perTalukaCount[c.taluka] || 0;
       perTalukaCount[c.taluka] = idx + 1;
 
-      const { dx, dz } = getCitizenOffset(c.handle, idx);
-      const z = taluka.z + dz;
-      const maxLandX = getCoastX(z) - 2.8;
-      const x = Math.min(taluka.x + dx, maxLandX);
+      let x = taluka.x;
+      let z = taluka.z;
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const { dx, dz } = getCitizenOffset(c.handle, idx + attempt);
+        const cz = taluka.z + dz;
+        const cx = Math.min(taluka.x + dx, getCoastX(cz) - 3.2);
+        if (isClearForHouse(cx, cz, placedCitizenCoords, 2.1)) {
+          x = cx;
+          z = cz;
+          break;
+        }
+      }
+      placedCitizenCoords.push([x, z]);
       const y = Math.max(0.4, getTerrainHeight(x, z));
 
       dummy.position.set(x, y, z);

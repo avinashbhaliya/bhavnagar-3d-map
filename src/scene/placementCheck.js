@@ -1,0 +1,153 @@
+import { getCoastX, getTerrainHeight } from './terrain.js';
+import { REAL_ROUTES } from '../data/realRoutes.js';
+import { PLACES } from '../data/bhavnagarData.js';
+
+export const BYPASS_ZONES = PLACES.filter(
+  (p) => p.kind === 'taluka' || p.id === 'bhavnagar-city' || p.id === 'palitana'
+).map((p) => ({
+  x: p.x,
+  z: p.z,
+  r: p.id === 'bhavnagar-city' ? 24.5 : p.id === 'palitana' ? 16.5 : 13.5,
+}));
+
+export function deflectAroundTowns(x, z) {
+  let px = x;
+  let pz = z;
+  for (const zone of BYPASS_ZONES) {
+    const dx = px - zone.x;
+    const dz = pz - zone.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < zone.r) {
+      const ang = dist > 0.01 ? Math.atan2(dz, dx) : Math.PI * 0.75;
+      px = zone.x + Math.cos(ang) * zone.r;
+      pz = zone.z + Math.sin(ang) * zone.r;
+    }
+  }
+  px = Math.min(px, getCoastX(pz) - 2.6);
+  return [px, pz];
+}
+
+const pt = (id) => {
+  const p = PLACES.find((item) => item.id === id);
+  return p ? [p.x, p.z] : [0, 0];
+};
+
+export const INTER_TALUKA_LINKS = [
+  [pt('taluka-ghogha'), pt('alang'), pt('taluka-talaja')],
+  [pt('taluka-palitana'), pt('taluka-talaja')],
+  [pt('taluka-gariadhar'), pt('taluka-umrala')],
+  [pt('taluka-gariadhar'), pt('taluka-jesar')],
+  [pt('taluka-talaja'), pt('taluka-jesar')],
+  [pt('taluka-bhavnagar'), pt('taluka-sihor')],
+  [pt('taluka-bhavnagar'), pt('taluka-vallabhipur')],
+  [pt('taluka-umrala'), pt('taluka-vallabhipur')],
+  [pt('taluka-sihor'), pt('taluka-umrala')],
+];
+
+export const RIVER_POLYLINES = [
+  // Shatrunji River
+  [
+    [-128, 48],
+    [-78, 52],
+    [-32, 54],
+    [8, 66],
+    [44, 82],
+    [90, 92],
+  ],
+  // Kalubhar River
+  [
+    [-78, -54],
+    [-30.4, -55.9],
+    [-9.1, -69.5],
+    [28, -74],
+    [78, -78],
+  ],
+  // Ghelo River
+  [
+    [-65, -138],
+    [-12, -141],
+    [33.4, -140],
+    [74, -137],
+  ],
+];
+
+function samplePolyline(pointsXZ, bypassTowns) {
+  const sampled = [];
+  for (let i = 0; i < pointsXZ.length - 1; i++) {
+    const [x0, z0] = pointsXZ[i];
+    const [x1, z1] = pointsXZ[i + 1];
+    const steps = Math.max(4, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 5));
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      let x = x0 + (x1 - x0) * t;
+      let z = z0 + (z1 - z0) * t;
+      if (bypassTowns) [x, z] = deflectAroundTowns(x, z);
+      sampled.push([x, z]);
+    }
+  }
+  return sampled;
+}
+
+const ROAD_SEGMENTS = [
+  ...REAL_ROUTES.map((r) => samplePolyline(r.points, true)),
+  ...INTER_TALUKA_LINKS.map((pts) => samplePolyline(pts, true)),
+  samplePolyline(
+    [
+      [2.5, -116.0],
+      [12.0, -115.8],
+      [22.5, -116.2],
+      [30.5, -116.3],
+    ],
+    false
+  ),
+];
+
+const RIVER_SEGMENTS = RIVER_POLYLINES.map((pts) => samplePolyline(pts, false));
+
+function distToSegmentsSq(px, pz, polylines) {
+  let minSq = Infinity;
+  for (const poly of polylines) {
+    for (let i = 0; i < poly.length - 1; i++) {
+      const [ax, az] = poly[i];
+      const [bx, bz] = poly[i + 1];
+      const vx = bx - ax;
+      const vz = bz - az;
+      const lenSq = vx * vx + vz * vz;
+      let t = lenSq > 1e-6 ? ((px - ax) * vx + (pz - az) * vz) / lenSq : 0;
+      t = Math.max(0, Math.min(1, t));
+      const dx = px - (ax + t * vx);
+      const dz = pz - (az + t * vz);
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minSq) minSq = dSq;
+    }
+  }
+  return minSq;
+}
+
+/**
+ * Returns true if (x, z) is on solid land and clear of all rivers, roads,
+ * lakes, dams, town center structures, and previously placed houses.
+ */
+export function isClearForHouse(x, z, existingHouses = [], minHouseSpacing = 1.9) {
+  // 1. Must be inland and above water
+  if (x > getCoastX(z) - 3.2) return false;
+  if (getTerrainHeight(x, z) < 0.7) return false;
+
+  // 2. Keep clear of Bortalav Lake & Shetrunji Dam Reservoir
+  if (Math.hypot(x - 60, z + 39) < 9.2) return false;
+  if (Math.hypot(x + 36, z - 54) < 8.8) return false;
+
+  // 3. Keep clear of all rivers (3.4 units) and all roads (2.7 units)
+  if (distToSegmentsSq(x, z, RIVER_SEGMENTS) < 3.4 * 3.4) return false;
+  if (distToSegmentsSq(x, z, ROAD_SEGMENTS) < 2.7 * 2.7) return false;
+
+  // 4. Keep clear of other houses
+  const minSq = minHouseSpacing * minHouseSpacing;
+  for (const [hx, hz] of existingHouses) {
+    const dx = x - hx;
+    const dz = z - hz;
+    if (dx * dx + dz * dz < minSq) return false;
+  }
+
+  return true;
+}
