@@ -671,7 +671,10 @@ export default function App() {
             <button
               type="button"
               className="close-btn"
-              onClick={() => setActiveCitizen(null)}
+              onClick={() => {
+                setActiveCitizen(null);
+                setHighlightedCitizen(null);
+              }}
               aria-label="Close"
             >
               ×
