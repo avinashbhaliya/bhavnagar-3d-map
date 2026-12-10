@@ -713,7 +713,7 @@ export default function App() {
                 autoFocus
                 value={newHandle}
                 onChange={(e) => setNewHandle(e.target.value)}
-                placeholder="@avinash_bhaliya"
+                placeholder="@avinash_bhaliya_"
               />
             </label>
             <label className="field-label">
