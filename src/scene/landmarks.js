@@ -266,7 +266,7 @@ export function createLandmarks(scene) {
   }
 
   // ==========================================
-  // 5. ALANG SHIP BREAKING YARD
+  // 5. ALANG SHIP BREAKING YARD (REALISTIC SHIPS)
   // ==========================================
   {
     const ax = 86.6;
@@ -276,32 +276,88 @@ export function createLandmarks(scene) {
 
     const craneRed = new THREE.MeshStandardMaterial({ color: '#d64527', roughness: 0.6 });
     const craneBlue = new THREE.MeshStandardMaterial({ color: '#2b5ca8', roughness: 0.6 });
-    const shipColors = ['#263e63', '#8c3329', '#38464f'];
+    const rustHullMat = new THREE.MeshStandardMaterial({ color: '#9e3326', roughness: 0.8 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.25, metalness: 0.4 });
+    const shipColors = ['#1f365c', '#2f3d47', '#3b2824'];
+    const contColors = ['#e04a2a', '#2f64c0', '#eab308', '#16a34a'];
 
-    // 3 Beached Ocean Ships along the Alang coast
+    // Pointed ocean-ship hull profile (extruded vertically)
+    const hullShape = new THREE.Shape();
+    hullShape.moveTo(-5.2, -1.55);
+    hullShape.lineTo(3.2, -1.55);
+    hullShape.quadraticCurveTo(5.6, -1.0, 6.4, 0);
+    hullShape.quadraticCurveTo(5.6, 1.0, 3.2, 1.55);
+    hullShape.lineTo(-5.2, 1.55);
+    hullShape.closePath();
+
+    const lowerHullGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 0.9, bevelEnabled: false });
+    lowerHullGeo.rotateX(-Math.PI / 2);
+    const upperHullGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 1.2, bevelEnabled: false });
+    upperHullGeo.rotateX(-Math.PI / 2);
+
+    // 3 Realistic Beached Ocean Vessels along the Alang coast
     for (let i = 0; i < 3; i++) {
       const ship = new THREE.Group();
-      ship.position.set(2.5 + i * 0.8, 0.35, -7 + i * 7);
-      ship.rotation.y = -0.35;
+      const sz = -10 + i * 10;
+      ship.position.set(3.2 + i * 0.6, 0.05, sz);
+      ship.rotation.y = -0.28;
 
-      const hull = new THREE.Mesh(new THREE.BoxGeometry(10, 2.0, 2.8), new THREE.MeshStandardMaterial({ color: shipColors[i] }));
-      hull.position.y = 0.8;
-      hull.castShadow = true;
-      ship.add(hull);
+      // Red lower waterline hull
+      const lower = new THREE.Mesh(lowerHullGeo, rustHullMat);
+      lower.position.y = 0.0;
+      lower.castShadow = true;
+      ship.add(lower);
 
-      const bridge = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.4, 2.2), marbleMat);
-      bridge.position.set(-3.2, 2.6, 0);
-      ship.add(bridge);
+      // Dark upper hull + deck rim
+      const upper = new THREE.Mesh(upperHullGeo, new THREE.MeshStandardMaterial({ color: shipColors[i], roughness: 0.7 }));
+      upper.position.y = 0.9;
+      upper.castShadow = true;
+      ship.add(upper);
+
+      // Multi-deck white bridge superstructure at stern
+      const deck1 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.3, 2.5), marbleMat);
+      deck1.position.set(-3.4, 2.7, 0);
+      deck1.castShadow = true;
+      ship.add(deck1);
+
+      const deck2 = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.0, 2.1), marbleMat);
+      deck2.position.set(-3.5, 3.85, 0);
+      ship.add(deck2);
+
+      // Dark bridge windows
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.35, 1.8), glassMat);
+      win.position.set(-3.45, 4.0, 0);
+      ship.add(win);
+
+      // Smokestack / funnel
+      const funnel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.42, 1.2, 10),
+        new THREE.MeshStandardMaterial({ color: '#e04a2a', roughness: 0.6 })
+      );
+      funnel.position.set(-4.3, 3.9, 0);
+      ship.add(funnel);
+
+      // Cargo containers / deck hatches on foredeck
+      for (let c = 0; c < 3; c++) {
+        const cont = new THREE.Mesh(
+          new THREE.BoxGeometry(1.6, 0.75, 1.9),
+          new THREE.MeshStandardMaterial({ color: contColors[(i + c) % contColors.length], roughness: 0.75 })
+        );
+        cont.position.set(-0.6 + c * 1.9, 2.45, 0);
+        cont.castShadow = true;
+        ship.add(cont);
+      }
+
       aGroup.add(ship);
 
-      // Yard Crane beside each plot
+      // Tall Gantry Crane beside each beached ship
       const crane = new THREE.Group();
-      crane.position.set(-3.5, getTerrainHeight(ax - 3.5, az - 7 + i * 7), -7 + i * 7);
-      const mast = new THREE.Mesh(new THREE.BoxGeometry(0.6, 5.5, 0.6), i === 1 ? craneBlue : craneRed);
-      mast.position.y = 2.75;
+      crane.position.set(-4.2, getTerrainHeight(ax - 4.2, az + sz), az + sz);
+      const mast = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.2, 0.65), i === 1 ? craneBlue : craneRed);
+      mast.position.y = 3.1;
       crane.add(mast);
-      const boom = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.5, 0.5), i === 1 ? craneBlue : craneRed);
-      boom.position.set(2.2, 5.5, 0);
+      const boom = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.5, 0.5), i === 1 ? craneBlue : craneRed);
+      boom.position.set(2.4, 6.2, 0);
       crane.add(boom);
       aGroup.add(crane);
     }
@@ -310,7 +366,7 @@ export function createLandmarks(scene) {
   }
 
   // ==========================================
-  // 6. VELAVADAR BLACKBUCK NATIONAL PARK
+  // 6. VELAVADAR BLACKBUCK NATIONAL PARK (EXPANDED HERD)
   // ==========================================
   {
     const vx = 33.4;
@@ -322,41 +378,89 @@ export function createLandmarks(scene) {
     // Wooden Watchtower
     const woodMat = new THREE.MeshStandardMaterial({ color: '#7a5436', roughness: 0.9 });
     for (const [lx, lz] of [
-      [-1, -1],
-      [1, -1],
-      [-1, 1],
-      [1, 1],
+      [-1.1, -1.1],
+      [1.1, -1.1],
+      [-1.1, 1.1],
+      [1.1, 1.1],
     ]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 4.5, 6), woodMat);
-      leg.position.set(lx, 2.25, lz);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 4.8, 6), woodMat);
+      leg.position.set(lx, 2.4, lz);
       vGroup.add(leg);
     }
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.3, 2.8), woodMat);
-    deck.position.y = 4.4;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.3, 3.0), woodMat);
+    deck.position.y = 4.7;
     vGroup.add(deck);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.3, 1.3, 4), new THREE.MeshStandardMaterial({ color: '#b89456' }));
-    roof.position.y = 6.0;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.5, 1.4, 4), new THREE.MeshStandardMaterial({ color: '#b89456' }));
+    roof.position.y = 6.3;
     roof.rotation.y = Math.PI / 4;
     vGroup.add(roof);
 
-    // Stylized Blackbuck Herd
-    const buckDark = new THREE.MeshStandardMaterial({ color: '#2b241d', roughness: 0.8 });
+    // Rich Herd of 26 Blackbucks (with spiral horns) & Nilgai across the savannah
+    const buckDark = new THREE.MeshStandardMaterial({ color: '#241e18', roughness: 0.78 });
     const buckTan = new THREE.MeshStandardMaterial({ color: '#c48f5a', roughness: 0.8 });
-    for (let i = 0; i < 9; i++) {
-      const bx = (i % 3) * 3.5 - 3 + (i % 2) * 1.5;
-      const bz = Math.floor(i / 3) * 3.8 + 4;
-      const buck = new THREE.Group();
-      buck.position.set(bx, 0, bz);
-      buck.rotation.y = i * 1.1;
+    const nilgaiMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.82 });
+    const hornMat = new THREE.MeshStandardMaterial({ color: '#1f1a17', roughness: 0.6 });
+    const whiteBellyMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.85 });
 
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 1.0), i % 3 === 0 ? buckDark : buckTan);
-      body.position.y = 0.65;
-      buck.add(body);
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.55, 6), i % 3 === 0 ? buckDark : buckTan);
-      neck.position.set(0, 1.05, 0.38);
-      neck.rotation.x = 0.3;
-      buck.add(neck);
-      vGroup.add(buck);
+    let seed = 314;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+
+    for (let i = 0; i < 26; i++) {
+      const ang = rnd() * Math.PI * 2;
+      const rad = 2.8 + Math.sqrt(rnd()) * 11.5;
+      const bx = Math.cos(ang) * rad;
+      const bz = Math.sin(ang) * rad;
+      const isNilgai = i >= 21;
+      const isMaleBuck = !isNilgai && i % 2 === 0;
+      const mat = isNilgai ? nilgaiMat : isMaleBuck ? buckDark : buckTan;
+      const sc = isNilgai ? 1.35 : 0.95 + rnd() * 0.2;
+
+      const animal = new THREE.Group();
+      animal.position.set(bx, 0, bz);
+      animal.rotation.y = rnd() * Math.PI * 2;
+      animal.scale.setScalar(sc);
+
+      // Torso + white underbelly
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.96), mat);
+      body.position.y = 0.66;
+      body.castShadow = true;
+      animal.add(body);
+
+      if (!isNilgai) {
+        const belly = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.82), whiteBellyMat);
+        belly.position.y = 0.48;
+        animal.add(belly);
+      }
+
+      // 4 legs
+      for (const [lx, lz] of [[-0.15, 0.34], [0.15, 0.34], [-0.15, -0.34], [0.15, -0.34]]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.52, 5), mat);
+        leg.position.set(lx, 0.26, lz);
+        animal.add(leg);
+      }
+
+      // Neck & Head
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 0.52, 6), mat);
+      neck.position.set(0, 1.02, 0.38);
+      neck.rotation.x = 0.35;
+      animal.add(neck);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.34), mat);
+      head.position.set(0, 1.24, 0.54);
+      animal.add(head);
+
+      // Signature Blackbuck spiral horns on males
+      if (isMaleBuck) {
+        for (const side of [-1, 1]) {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.46, 5), hornMat);
+          horn.position.set(side * 0.07, 1.5, 0.46);
+          horn.rotation.x = -0.28;
+          horn.rotation.z = side * -0.18;
+          animal.add(horn);
+        }
+      }
+
+      vGroup.add(animal);
     }
 
     root.add(vGroup);

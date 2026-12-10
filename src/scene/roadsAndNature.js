@@ -75,7 +75,9 @@ function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100) 
   rawPts.push(new THREE.Vector3(lx, Math.max(0.18, getTerrainHeight(lx, lz)) + yOffset, lz));
 
   const curve = new THREE.CatmullRomCurve3(rawPts);
+  const totalLen = curve.getLength();
   const positions = [];
+  const uvs = [];
   const indices = [];
   const up = new THREE.Vector3(0, 1, 0);
   const right = new THREE.Vector3();
@@ -95,6 +97,7 @@ function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100) 
     const ry = Math.max(0.16, getTerrainHeight(rxPos, rzPos)) + yOffset;
 
     positions.push(lxPos, ly, lzPos, rxPos, ry, rzPos);
+    uvs.push(0, t * (totalLen * 0.12), 1, t * (totalLen * 0.12));
     if (i < segments) {
       const a = i * 2;
       const b = a + 1;
@@ -106,6 +109,7 @@ function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100) 
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return { mesh: new THREE.Mesh(geo, material), curve };
@@ -168,13 +172,40 @@ export function createRoadsAndNature(scene) {
   group.add(cars);
 
   // ==========================================
-  // 2. MAJOR RIVERS & SHETRUNJI DAM
+  // 2. MAJOR RIVERS (Animated Flowing Water) & SHETRUNJI DAM
   // ==========================================
-  const riverMat = new THREE.MeshStandardMaterial({
+  const riverMat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        float flow = vUv.y * 2.6 - uTime * 1.65;
+        float ripple1 = sin(flow * 4.5 + sin(vUv.x * 9.0) * 1.4);
+        float ripple2 = sin(flow * 8.2 - vUv.x * 12.0 + uTime * 0.7);
+        float streak = smoothstep(0.45, 0.98, (ripple1 * 0.6 + ripple2 * 0.4) * 0.5 + 0.5);
+        float bank = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
+        vec3 deep = vec3(0.09, 0.44, 0.62);
+        vec3 shallow = vec3(0.18, 0.60, 0.76);
+        vec3 foam = vec3(0.78, 0.95, 1.0);
+        vec3 col = mix(shallow, deep, bank);
+        col = mix(col, foam, streak * 0.42 * bank);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const damLakeMat = new THREE.MeshStandardMaterial({
     color: '#2584ad',
     roughness: 0.22,
     metalness: 0.18,
-    side: THREE.DoubleSide,
   });
 
   // Shatrunji River (West -> Shetrunji Dam near Palitana -> Talaja -> Gulf of Khambhat)
@@ -197,7 +228,7 @@ export function createRoadsAndNature(scene) {
   // Shetrunji Dam Reservoir & Concrete Dam Wall near Palitana (-34, 54)
   const damLakeGeo = new THREE.CircleGeometry(6.8, 24);
   damLakeGeo.rotateX(-Math.PI / 2);
-  const damLake = new THREE.Mesh(damLakeGeo, riverMat);
+  const damLake = new THREE.Mesh(damLakeGeo, damLakeMat);
   damLake.position.set(-36, Math.max(0.3, getTerrainHeight(-36, 54)) + 0.16, 54);
   group.add(damLake);
 
@@ -336,6 +367,7 @@ export function createRoadsAndNature(scene) {
 
   return {
     update(time) {
+      riverMat.uniforms.uTime.value = time;
       for (let i = 0; i < carCount; i++) {
         const curve = nhCurves[i % nhCurves.length]; // Animate along real NH corridors
         const speed = 0.025 + (i % 3) * 0.008;
