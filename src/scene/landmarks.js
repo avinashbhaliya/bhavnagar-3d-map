@@ -311,14 +311,41 @@ export function createLandmarks(scene) {
     deck.position.set(0, 2.05, -0.8);
     ferry.add(deck);
 
-    // Bridge windows + funnel
+    // Bridge windows + proper ship chimney/funnel with black cap
     const bridgeWin = new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.35, 1.4), new THREE.MeshStandardMaterial({ color: '#0f172a' }));
     bridgeWin.position.set(0, 2.35, 1.6);
     ferry.add(bridgeWin);
 
-    const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 1.0, 8), new THREE.MeshStandardMaterial({ color: '#e85d2a' }));
-    funnel.position.set(0, 3.1, -2.5);
-    ferry.add(funnel);
+    const chimneyBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.38, 0.52, 1.35, 12),
+      new THREE.MeshStandardMaterial({ color: '#e85d2a', roughness: 0.55 })
+    );
+    chimneyBase.position.set(0, 3.35, -2.4);
+    chimneyBase.castShadow = true;
+    ferry.add(chimneyBase);
+
+    const chimneyCap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.41, 0.39, 0.3, 12),
+      new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6 })
+    );
+    chimneyCap.position.set(0, 4.1, -2.4);
+    ferry.add(chimneyCap);
+
+    // Animated smoke puffs rising from the chimney
+    const smokeGeo = new THREE.SphereGeometry(0.32, 8, 6);
+    const smokePuffs = [];
+    for (let s = 0; s < 10; s++) {
+      const smMat = new THREE.MeshBasicMaterial({
+        color: '#e2e8f0',
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false,
+      });
+      const puff = new THREE.Mesh(smokeGeo, smMat);
+      puff.position.set(0, 4.3, -2.4);
+      ferry.add(puff);
+      smokePuffs.push({ mesh: puff, mat: smMat, offset: s / 10 });
+    }
 
     // White sea wake behind stern (-Z)
     const wake = new THREE.Mesh(
@@ -331,7 +358,7 @@ export function createLandmarks(scene) {
 
     ferry.position.set(123, 0.25, -4);
     root.add(ferry);
-    roroFerry = { mesh: ferry, wake };
+    roroFerry = { mesh: ferry, wake, smokePuffs };
   }
 
   // ==========================================
@@ -713,6 +740,19 @@ export function createLandmarks(scene) {
         const ang = Math.atan2(ex - sx, ez - sz);
         roroFerry.mesh.rotation.y = dir > 0 ? ang : ang + Math.PI;
         roroFerry.wake.visible = clamped > 0.02 && clamped < 0.98;
+
+        // Animate rising & drifting smoke puffs from the Ro-Ro ferry chimney
+        for (const p of roroFerry.smokePuffs) {
+          const t = (time * 0.42 + p.offset) % 1;
+          const sc = 0.65 + t * 2.4;
+          p.mesh.position.set(
+            Math.sin(time * 1.5 + p.offset * 6) * 0.25,
+            4.3 + t * 4.2,
+            -2.4 - t * 4.8
+          );
+          p.mesh.scale.setScalar(sc);
+          p.mat.opacity = (1 - t) * 0.55;
+        }
       }
     },
   };
