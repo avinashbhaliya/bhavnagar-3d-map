@@ -153,6 +153,22 @@ export function createRoadsAndNature(scene) {
     }
   });
 
+  // Rough unpaved dirt safari track leading from the outer highway to Velavadar Watchtower edge
+  const dirtMat = new THREE.MeshStandardMaterial({ color: '#9c8259', roughness: 0.96, side: THREE.DoubleSide });
+  const { mesh: safariTrack } = buildTerrainRibbon(
+    [
+      [11.5, -116.0],
+      [18.0, -115.8],
+      [25.5, -116.2],
+      [31.0, -116.3],
+    ],
+    0.48,
+    0.2,
+    dirtMat,
+    30
+  );
+  group.add(safariTrack);
+
   // Moving 3D cars along main highways
   const carCount = 18;
   const carGeo = createCarGeometry();

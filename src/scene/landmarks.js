@@ -32,6 +32,7 @@ function addShikhara(group, x, y, z, radius, height, mat, goldMat) {
 export function createLandmarks(scene) {
   const root = new THREE.Group();
   scene.add(root);
+  const animatedAnimals = [];
 
   const marbleMat = new THREE.MeshStandardMaterial({ color: '#f5efe4', roughness: 0.55 });
   const creamStoneMat = new THREE.MeshStandardMaterial({ color: '#e6d7bd', roughness: 0.75 });
@@ -461,6 +462,18 @@ export function createLandmarks(scene) {
       }
 
       vGroup.add(animal);
+      animatedAnimals.push({
+        mesh: animal,
+        baseX: bx,
+        baseZ: bz,
+        vx,
+        vz,
+        vy,
+        rx: 1.6 + rnd() * 2.4,
+        rz: 1.4 + rnd() * 2.2,
+        speed: 0.35 + rnd() * 0.45,
+        phase: rnd() * Math.PI * 2,
+      });
     }
 
     root.add(vGroup);
@@ -579,5 +592,20 @@ export function createLandmarks(scene) {
     root.add(wallMesh, roofMesh);
   }
 
-  return root;
+  return {
+    root,
+    update(time) {
+      for (const a of animatedAnimals) {
+        const t = time * a.speed + a.phase;
+        const nx = a.baseX + Math.sin(t) * a.rx;
+        const nz = a.baseZ + Math.cos(t * 0.85) * a.rz;
+        const dx = Math.cos(t) * a.rx * a.speed;
+        const dz = -Math.sin(t * 0.85) * a.rz * a.speed * 0.85;
+        const ny = getTerrainHeight(a.vx + nx, a.vz + nz) - a.vy;
+        const bounce = Math.abs(Math.sin(t * 6.0)) * 0.08;
+        a.mesh.position.set(nx, ny + bounce, nz);
+        a.mesh.rotation.y = Math.atan2(dx, dz);
+      }
+    },
+  };
 }

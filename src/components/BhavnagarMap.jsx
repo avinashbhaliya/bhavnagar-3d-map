@@ -92,7 +92,7 @@ export default function BhavnagarMap({
     scene.add(sun);
 
     const terrain = createTerrain(scene);
-    createLandmarks(scene);
+    const landmarks = createLandmarks(scene);
     const roadsAndNature = createRoadsAndNature(scene);
 
     const citizenGroup = new THREE.Group();
@@ -149,6 +149,7 @@ export default function BhavnagarMap({
 
       controls.update();
       terrain.update(elapsed, camera.position);
+      landmarks.update(elapsed);
       roadsAndNature.update(elapsed);
       renderer.render(scene, camera);
 
