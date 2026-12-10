@@ -186,6 +186,21 @@ export function createRoadsAndNature(scene) {
     }
   });
 
+  // Inter-taluka connectors so every neighboring taluka links to each other cleanly
+  const interTalukaLinks = [
+    [[102.0, -6.0], [86.6, 74.0], [36.5, 92.1]],        // Ghogha <-> Alang <-> Talaja
+    [[-18.0, 32.0], [36.5, 92.1]],                       // Palitana <-> Talaja
+    [[-100.3, 34.7], [-30.4, -55.9]],                    // Gariadhar <-> Umrala
+    [[-100.3, 34.7], [-82.1, 86.1]],                     // Gariadhar <-> Jesar
+    [[36.5, 92.1], [-82.1, 86.1]],                       // Talaja <-> Jesar
+    [[64.0, -48.0], [15.5, -19.0]],                      // Bhavnagar (North) <-> Sihor
+    [[64.0, -48.0], [-9.1, -69.5]],                      // Bhavnagar (North) <-> Vallabhipur
+  ];
+  interTalukaLinks.forEach((pts) => {
+    const { mesh } = buildTerrainRibbon(pts, 0.68, 0.23, shMat, 45, true);
+    group.add(mesh);
+  });
+
   // Rough unpaved dirt safari track leading from the outer highway to Velavadar Watchtower edge
   const dirtMat = new THREE.MeshStandardMaterial({ color: '#a88e64', roughness: 0.96, side: THREE.DoubleSide });
   const { mesh: safariTrack } = buildTerrainRibbon(
