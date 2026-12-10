@@ -802,13 +802,15 @@ body,
 
 .citizen-visit-card {
   position: fixed;
-  top: 76px;
-  right: 14px;
+  bottom: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, calc(100vw - 24px));
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: rgba(24, 12, 26, 0.92);
+  background: rgba(24, 12, 26, 0.94);
   border: 1.5px solid #f472b6;
   backdrop-filter: blur(12px);
   border-radius: 16px;
@@ -923,6 +925,10 @@ body,
     flex-wrap: nowrap;
     overflow-x: auto;
     gap: 6px;
+    scrollbar-width: none;
+  }
+  .top-actions::-webkit-scrollbar {
+    display: none;
   }
   .pill-btn {
     padding: 6px 10px;
@@ -974,9 +980,12 @@ body,
     overflow-y: auto;
   }
   .citizen-visit-card {
-    top: 108px;
-    right: 10px;
-    left: 10px;
+    bottom: 58px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100vw - 20px);
+    padding: 8px 10px;
+    gap: 8px;
   }
   .hint-bar {
     display: none;

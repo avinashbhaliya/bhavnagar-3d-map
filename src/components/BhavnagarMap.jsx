@@ -487,7 +487,7 @@ export default function BhavnagarMap({
     }
   }, [driveVehicle, driveActive]);
 
-  // Trigger camera fly-to whenever selectedId or flyCounter changes
+  // Trigger camera fly-to whenever selectedId, highlightedCitizen, or flyCounter changes
   useEffect(() => {
     const fs = flyStateRef.current;
     if (!fs.camera || !fs.controls) return;
@@ -495,7 +495,14 @@ export default function BhavnagarMap({
     fs.startPos.copy(fs.camera.position);
     fs.startTarget.copy(fs.controls.target);
 
-    if (!selectedId) {
+    const citizenAnchor = highlightedCitizen
+      ? citizenAnchorsRef.current.find((ca) => ca.handle === highlightedCitizen)
+      : null;
+
+    if (citizenAnchor) {
+      fs.endTarget.set(citizenAnchor.pos.x, citizenAnchor.pos.y - 1.2, citizenAnchor.pos.z);
+      fs.endPos.set(citizenAnchor.pos.x + 14, citizenAnchor.pos.y + 13, citizenAnchor.pos.z + 16);
+    } else if (!selectedId) {
       fs.endPos.set(...OVERVIEW_CAMERA.pos);
       fs.endTarget.set(...OVERVIEW_CAMERA.target);
     } else {
@@ -509,7 +516,7 @@ export default function BhavnagarMap({
 
     fs.progress = 0;
     fs.active = true;
-  }, [selectedId, flyCounter]);
+  }, [selectedId, highlightedCitizen, flyCounter]);
 
   return (
     <>
