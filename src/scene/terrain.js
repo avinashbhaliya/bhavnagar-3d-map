@@ -69,10 +69,10 @@ export function getTerrainHeight(x, z) {
   const dPalitana = Math.hypot(x + 36.12, z - 57.12);
   h += 16.0 * Math.exp(-(dPalitana * dPalitana) / 260);
 
-  // Shetrunji Dam & River Valley flattening (-50.4, 75.6) so river & dam stay flat below the hill
-  const dDam = Math.hypot(x + 48.0, z - 77.5);
-  if (dDam < 16) {
-    const flatBlend = 1 - smoothstep(8, 16, dDam);
+  // Shetrunji Dam & Reservoir Valley flattening (-52.0, 77.5) so elongated reservoir & dam stay flat below the hill
+  const dDam = Math.hypot(x + 52.0, z - 77.5);
+  if (dDam < 22) {
+    const flatBlend = 1 - smoothstep(12, 22, dDam);
     h = h * (1 - flatBlend) + 2.35 * flatBlend;
   }
 

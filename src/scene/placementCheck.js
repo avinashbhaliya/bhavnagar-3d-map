@@ -107,13 +107,27 @@ export const SAFARI_TRACK = [
   [43, -162.8],
 ];
 
+export const SHETRUNJI_UPSTREAM = [
+  [-179.2, 74.0],
+  [-109.2, 75.5],
+  [-65.5, 76.5],
+];
+
+export const SHETRUNJI_DOWNSTREAM = [
+  [-38.8, 78.8],
+  [-28.0, 86.0],
+  [11.2, 95.0],
+  [61.6, 114.8],
+  [126.0, 128.8],
+];
+
 export const RIVER_POLYLINES = [
-  // Shatrunji River (1.4x) — flows cleanly through Shetrunji Dam valley south of Shatrunjaya Hill
+  // Shatrunji River (1.4x) — full path for road/house clearance checks
   [
     [-179.2, 74.0],
-    [-109.2, 76.0],
-    [-50.4, 75.6],
-    [-34.0, 86.0],
+    [-109.2, 75.5],
+    [-52.0, 77.5],
+    [-28.0, 86.0],
     [11.2, 95.0],
     [61.6, 114.8],
     [126.0, 128.8],

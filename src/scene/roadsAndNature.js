@@ -6,6 +6,8 @@ import {
   DISTRICT_ROADS,
   SAFARI_TRACK,
   RIVER_POLYLINES,
+  SHETRUNJI_UPSTREAM,
+  SHETRUNJI_DOWNSTREAM,
   isNearRiver,
   isOnRoadOrRiver,
 } from './placementCheck.js';
@@ -283,30 +285,166 @@ export function createRoadsAndNature(scene) {
       }
     `,
   });
-  const damLakeMat = new THREE.MeshStandardMaterial({
-    color: '#2584ad',
-    roughness: 0.22,
-    metalness: 0.18,
+  // Gentle slow-flowing downstream water shader ("dhimu dhimu") after the dam
+  const slowRiverMat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        float flow = vUv.y * 2.2 - uTime * 0.55;
+        float ripple1 = sin(flow * 4.0 + sin(vUv.x * 8.0) * 1.1);
+        float ripple2 = sin(flow * 6.5 - vUv.x * 10.0 + uTime * 0.3);
+        float streak = smoothstep(0.55, 0.99, (ripple1 * 0.6 + ripple2 * 0.4) * 0.5 + 0.5);
+        float bank = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
+        vec3 deep = vec3(0.08, 0.42, 0.60);
+        vec3 shallow = vec3(0.16, 0.57, 0.74);
+        vec3 foam = vec3(0.75, 0.93, 1.0);
+        vec3 col = mix(shallow, deep, bank);
+        col = mix(col, foam, streak * 0.28 * bank);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
   });
 
-  // Shatrunji River (West -> Shetrunji Dam near Palitana -> Talaja -> Gulf of Khambhat)
-  const shatrunji = buildTerrainRibbon(RIVER_POLYLINES[0], 1.8, 0.22, riverMat, 100);
-  group.add(shatrunji.mesh);
+  // Calm shimmering reservoir water shader for Shetrunji Dam Lake
+  const damLakeMat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        float w1 = sin(vUv.x * 0.55 + uTime * 0.7) * cos(vUv.y * 0.65 - uTime * 0.5);
+        float w2 = sin((vUv.x + vUv.y) * 0.9 - uTime * 0.45);
+        float glint = smoothstep(0.65, 1.0, (w1 + w2) * 0.5);
+        vec3 base = vec3(0.09, 0.43, 0.61);
+        vec3 highlight = vec3(0.24, 0.66, 0.82);
+        vec3 col = mix(base, highlight, glint * 0.45);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
 
-  // Shetrunji Dam Reservoir & Concrete Dam Wall near Palitana (-50.4, 75.6)
-  const damLakeGeo = new THREE.CircleGeometry(8.0, 24);
-  damLakeGeo.rotateX(-Math.PI / 2);
-  const damLake = new THREE.Mesh(damLakeGeo, damLakeMat);
-  damLake.position.set(-50.4, Math.max(0.3, getTerrainHeight(-50.4, 75.6)) + 0.16, 75.6);
-  group.add(damLake);
+  // 2a. Upstream Shatrunji River flowing INTO the western tail of Shetrunji Dam
+  const shatrunjiUp = buildTerrainRibbon(SHETRUNJI_UPSTREAM, 1.85, 0.22, riverMat, 55);
+  group.add(shatrunjiUp.mesh);
 
-  const damWall = new THREE.Mesh(
-    new THREE.BoxGeometry(1.5, 2.0, 14),
-    new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.8 })
-  );
-  damWall.position.set(-41.3, Math.max(0.3, getTerrainHeight(-41.3, 75.6)) + 0.7, 75.6);
-  damWall.castShadow = true;
-  group.add(damWall);
+  // 2b. Realistic Elongated Shetrunji Dam Reservoir & Concrete Spillway Dam
+  {
+    const damGroup = new THREE.Group();
+    const valleyY = 2.35;
+
+    // Elongated reservoir shoreline (narrow west inlet -> wide east basin against dam wall)
+    // Local coords centered around (-52, 77.5): x = east-west, y = north-south (rotated -PI/2)
+    const lakeShape = new THREE.Shape();
+    lakeShape.moveTo(-15.5, -1.6);
+    lakeShape.quadraticCurveTo(-9.5, -3.2, -3.5, -4.6);
+    lakeShape.quadraticCurveTo(3.5, -6.2, 11.8, -6.8);
+    lakeShape.lineTo(12.6, 7.2);
+    lakeShape.quadraticCurveTo(4.0, 6.8, -3.0, 5.2);
+    lakeShape.quadraticCurveTo(-9.5, 3.6, -15.5, 1.6);
+    lakeShape.closePath();
+
+    const bankGeo = new THREE.ShapeGeometry(lakeShape, 24);
+    bankGeo.rotateX(Math.PI / 2);
+    const bankMesh = new THREE.Mesh(
+      bankGeo,
+      new THREE.MeshStandardMaterial({ color: '#c4b183', roughness: 0.92, side: THREE.DoubleSide })
+    );
+    bankMesh.scale.set(1.08, 1, 1.12);
+    bankMesh.position.set(-52.0, valleyY + 0.08, 77.5);
+    damGroup.add(bankMesh);
+
+    const lakeGeo = new THREE.ShapeGeometry(lakeShape, 24);
+    lakeGeo.rotateX(Math.PI / 2);
+    const damLake = new THREE.Mesh(lakeGeo, damLakeMat);
+    damLake.position.set(-52.0, valleyY + 0.24, 77.5);
+    damGroup.add(damLake);
+
+    // Concrete Dam Wall & Spillway Gates right at the eastern outlet (-39.4, 77.8)
+    const concreteMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.78 });
+    const darkConcreteMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.82 });
+    const gateMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5, metalness: 0.4 });
+
+    const wallGroup = new THREE.Group();
+    wallGroup.position.set(-39.4, valleyY, 77.8);
+    wallGroup.rotation.y = -0.14; // Angled slightly toward downstream SE curve
+
+    // Main dam masonry body + abutment wings
+    const damBody = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.2, 15.8), concreteMat);
+    damBody.position.set(0, 1.05, 0);
+    damBody.castShadow = true;
+    damBody.receiveShadow = true;
+    wallGroup.add(damBody);
+
+    // Top road/walkway deck & railings along dam crest
+    const crestDeck = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.28, 16.4), darkConcreteMat);
+    crestDeck.position.set(0, 2.22, 0);
+    wallGroup.add(crestDeck);
+
+    // 6 Spillway Gates + Concrete Piers + Gentle Slow Water Trickle ("dhimu dhimu")
+    const gateCount = 6;
+    const spillwayFlowMat = new THREE.MeshBasicMaterial({
+      color: '#bae6fd',
+      transparent: true,
+      opacity: 0.65,
+      side: THREE.DoubleSide,
+    });
+    for (let g = 0; g <= gateCount; g++) {
+      const gz = -5.4 + g * 1.8;
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.55, 0.42), darkConcreteMat);
+      pier.position.set(0.15, 1.25, gz);
+      pier.castShadow = true;
+      wallGroup.add(pier);
+
+      if (g < gateCount) {
+        const gateCenterZ = gz + 0.9;
+        // Steel sluice gate
+        const gate = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.25, 1.32), gateMat);
+        gate.position.set(0.95, 1.35, gateCenterZ);
+        wallGroup.add(gate);
+
+        // Gentle slow water cascade through each gate
+        const trickle = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.6), spillwayFlowMat);
+        trickle.rotation.y = Math.PI / 2;
+        trickle.rotation.z = -0.45;
+        trickle.position.set(1.45, 0.72, gateCenterZ);
+        wallGroup.add(trickle);
+      }
+    }
+
+    // Soft white foam apron at the foot of the spillway feeding downstream river
+    const apron = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.4, 11.2),
+      new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+    );
+    apron.rotation.x = -Math.PI / 2;
+    apron.position.set(2.1, 0.24, 0);
+    wallGroup.add(apron);
+
+    damGroup.add(wallGroup);
+    group.add(damGroup);
+  }
+
+  // 2c. Downstream Shatrunji River flowing gently ("dhimu dhimu") from Dam -> Talaja -> Gulf
+  const shatrunjiDown = buildTerrainRibbon(SHETRUNJI_DOWNSTREAM, 1.45, 0.22, slowRiverMat, 85);
+  group.add(shatrunjiDown.mesh);
 
   // Kalubhar River (Umrala -> Vallabhipur -> Gulf of Khambhat)
   const kalubhar = buildTerrainRibbon(RIVER_POLYLINES[1], 1.3, 0.22, riverMat, 80);
@@ -468,6 +606,8 @@ export function createRoadsAndNature(scene) {
   return {
     update(time) {
       riverMat.uniforms.uTime.value = time;
+      slowRiverMat.uniforms.uTime.value = time;
+      damLakeMat.uniforms.uTime.value = time;
       for (let i = 0; i < carCount; i++) {
         const curve = nhCurves[i % nhCurves.length]; // Animate along real NH corridors
         const speed = 0.025 + (i % 3) * 0.008;
