@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getTerrainHeight } from './terrain.js';
+import { getCoastX, getTerrainHeight } from './terrain.js';
 import { isClearForHouse } from './placementCheck.js';
 import { createCityBuildingTextures, createHouseTextures } from './buildingTextures.js';
 import { PLACES } from '../data/bhavnagarData.js';
@@ -707,7 +707,7 @@ export function createLandmarks(scene) {
   {
     const talukas = PLACES.filter((p) => p.kind === 'taluka');
     const housesPerTaluka = 38;
-    const totalHouses = talukas.length * housesPerTaluka;
+    const totalHouses = talukas.length * housesPerTaluka + 24;
 
     const wallGeo = new THREE.BoxGeometry(1, 1, 1);
     wallGeo.translate(0, 0.5, 0);
@@ -786,9 +786,10 @@ export function createLandmarks(scene) {
         [t.x - 1.4, t.z + 1.2],
       ];
       let placedForTaluka = 0;
-      for (let j = 0; j < 180 && placedForTaluka < housesPerTaluka; j++) {
+      const targetForTaluka = t.id === 'taluka-mahuva' ? 56 : housesPerTaluka;
+      for (let j = 0; j < 240 && placedForTaluka < targetForTaluka; j++) {
         const a = rnd() * Math.PI * 2;
-        const r = 2.8 + Math.sqrt(rnd()) * 9.5;
+        const r = 2.8 + Math.sqrt(rnd()) * (t.id === 'taluka-mahuva' ? 11.5 : 9.5);
         const x = t.x + Math.cos(a) * r;
         const z = t.z + Math.sin(a) * r;
         if (!isClearForHouse(x, z, placedTownHouses, 1.85)) continue;
@@ -817,6 +818,120 @@ export function createLandmarks(scene) {
     wallMesh.count = idx;
     roofMesh.count = idx;
     root.add(wallMesh, roofMesh);
+  }
+
+  // ==========================================
+  // 8. MAHUVA BHAVANI BEACH & COCONUT PALM TREES
+  // ==========================================
+  {
+    const beachGroup = new THREE.Group();
+    const sandMat = new THREE.MeshStandardMaterial({ color: '#f3df9e', roughness: 0.92 });
+    const palmTrunkMat = new THREE.MeshStandardMaterial({ color: '#7c5338', roughness: 0.9 });
+    const palmLeafMat = new THREE.MeshStandardMaterial({ color: '#2e8b3c', roughness: 0.72, side: THREE.DoubleSide });
+    const coconutMat = new THREE.MeshStandardMaterial({ color: '#4a2e16', roughness: 0.85 });
+    const umbrellaColors = ['#ef4444', '#0ea5e9', '#f59e0b', '#ec4899'];
+
+    // Sandy beach promenade along Mahuva coast (z = 160..186)
+    for (let bz = 162; bz <= 184; bz += 4) {
+      const cx = getCoastX(bz);
+      const bx = cx - 4.5;
+      const by = Math.max(0.25, getTerrainHeight(bx, bz));
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.35, 4.6), sandMat);
+      pad.position.set(bx, by - 0.05, bz);
+      pad.rotation.y = -0.55;
+      beachGroup.add(pad);
+    }
+
+    // Colorful Beach Umbrellas & Loungers on Mahuva Bhavani Beach
+    for (let u = 0; u < 6; u++) {
+      const uz = 164 + u * 3.6;
+      const ux = getCoastX(uz) - 3.6;
+      const uy = Math.max(0.3, getTerrainHeight(ux, uz));
+      const umb = new THREE.Group();
+      umb.position.set(ux, uy, uz);
+
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 6), marbleMat);
+      pole.position.y = 0.75;
+      umb.add(pole);
+
+      const canopy = new THREE.Mesh(
+        new THREE.ConeGeometry(1.1, 0.45, 8),
+        new THREE.MeshStandardMaterial({ color: umbrellaColors[u % umbrellaColors.length], roughness: 0.6 })
+      );
+      canopy.position.y = 1.55;
+      canopy.castShadow = true;
+      umb.add(canopy);
+
+      const lounger = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 1.25), marbleMat);
+      lounger.position.set(0.6, 0.12, 0);
+      lounger.rotation.y = -0.5;
+      umb.add(lounger);
+      beachGroup.add(umb);
+    }
+
+    // Helper to build a lush 3D Coconut Palm Tree
+    const frondGeo = new THREE.ConeGeometry(0.32, 2.2, 4);
+    frondGeo.rotateX(Math.PI / 2.2);
+    frondGeo.translate(0, 0, 1.05);
+
+    const addCoconutPalm = (px, pz, scale = 1) => {
+      const cx = getCoastX(pz);
+      if (px > cx - 1.8) return;
+      const py = getTerrainHeight(px, pz);
+      if (py < 0.35) return;
+
+      const palm = new THREE.Group();
+      palm.position.set(px, py - 0.05, pz);
+      palm.scale.setScalar(scale);
+
+      // Curved slender trunk (3 segments)
+      for (let s = 0; s < 3; s++) {
+        const seg = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14 - s * 0.025, 0.18 - s * 0.025, 1.25, 6),
+          palmTrunkMat
+        );
+        seg.position.set(s * 0.14, 0.6 + s * 1.15, 0);
+        seg.rotation.z = -0.08 * (s + 1);
+        seg.castShadow = true;
+        palm.add(seg);
+      }
+
+      const crown = new THREE.Group();
+      crown.position.set(0.35, 3.55, 0);
+      for (let f = 0; f < 7; f++) {
+        const frond = new THREE.Mesh(frondGeo, palmLeafMat);
+        frond.rotation.y = (f / 7) * Math.PI * 2;
+        frond.rotation.x = 0.25 + (f % 2) * 0.18;
+        frond.castShadow = true;
+        crown.add(frond);
+      }
+      // Cluster of coconuts under the fronds
+      for (let c = 0; c < 3; c++) {
+        const nut = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 5), coconutMat);
+        const ca = (c / 3) * Math.PI * 2;
+        nut.position.set(Math.cos(ca) * 0.18, -0.15, Math.sin(ca) * 0.18);
+        crown.add(nut);
+      }
+      palm.add(crown);
+      beachGroup.add(palm);
+    };
+
+    // Lush Coconut Palm Groves along Mahuva Beach & Mahuva Town
+    let pSeed = 515;
+    const pRnd = () => ((pSeed = (pSeed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < 30; i++) {
+      const pz = 154 + pRnd() * 32;
+      const px = -64 + pRnd() * 34;
+      addCoconutPalm(px, pz, 0.85 + pRnd() * 0.45);
+    }
+    // A few coconut palms along Koliyak / Ghogha coast too
+    for (let i = 0; i < 8; i++) {
+      const pz = 8 + i * 2.8;
+      const px = getCoastX(pz) - 4.5 - pRnd() * 5;
+      addCoconutPalm(px, pz, 0.85 + pRnd() * 0.35);
+    }
+
+    root.add(beachGroup);
   }
 
   return {
