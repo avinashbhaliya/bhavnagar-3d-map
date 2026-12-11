@@ -707,7 +707,7 @@ export function createLandmarks(scene) {
   {
     const talukas = PLACES.filter((p) => p.kind === 'taluka');
     const housesPerTaluka = 38;
-    const totalHouses = talukas.length * housesPerTaluka + 60;
+    const totalHouses = talukas.length * housesPerTaluka + 80;
 
     const wallGeo = new THREE.BoxGeometry(1, 1, 1);
     wallGeo.translate(0, 0.5, 0);
@@ -786,10 +786,10 @@ export function createLandmarks(scene) {
         [t.x - 1.4, t.z + 1.2],
       ];
       let placedForTaluka = 0;
-      const targetForTaluka = t.id === 'taluka-mahuva' ? 88 : housesPerTaluka;
-      for (let j = 0; j < 360 && placedForTaluka < targetForTaluka; j++) {
+      const targetForTaluka = t.id === 'taluka-mahuva' ? 105 : housesPerTaluka;
+      for (let j = 0; j < 480 && placedForTaluka < targetForTaluka; j++) {
         const a = rnd() * Math.PI * 2;
-        const r = 2.8 + Math.sqrt(rnd()) * (t.id === 'taluka-mahuva' ? 14.5 : 9.5);
+        const r = 2.6 + Math.sqrt(rnd()) * (t.id === 'taluka-mahuva' ? 12.8 : 9.5);
         const x = t.x + Math.cos(a) * r;
         const z = t.z + Math.sin(a) * r;
         if (!isClearForHouse(x, z, placedTownHouses, 1.85)) continue;
@@ -916,19 +916,20 @@ export function createLandmarks(scene) {
       beachGroup.add(palm);
     };
 
-    // Lush Coconut Palm Groves along Mahuva Beach & Mahuva Town
+    // Beachside Coconut Palms strictly along the sandy coast (outside Mahuva town houses)
     let pSeed = 515;
     const pRnd = () => ((pSeed = (pSeed * 1664525 + 1013904223) >>> 0) / 4294967296);
-    for (let i = 0; i < 34; i++) {
-      const pz = 154 + pRnd() * 34;
-      const px = -66 + pRnd() * 36;
+    for (let i = 0; i < 36; i++) {
+      const pz = 160 + pRnd() * 28;
+      const px = getCoastX(pz) - 3.0 - pRnd() * 6.5;
+      if (Math.hypot(px + 45.6, pz - 170.6) < 13.8) continue; // keep out of Mahuva town houses
       addCoconutPalm(px, pz, 0.85 + pRnd() * 0.45);
     }
 
-    // Organized Coconut Vadi (Orchard Farms) around Mahuva ("Kashmir of Saurashtra")
+    // Separate Organized Coconut Vadi (Orchard Farms) well outside Mahuva town houses
     const vadis = [
-      { ox: -68, oz: 152, rows: 4, cols: 6, step: 3.4 },
-      { ox: -32, oz: 148, rows: 4, cols: 5, step: 3.4 },
+      { ox: -86, oz: 154, rows: 4, cols: 6, step: 3.4 },
+      { ox: -24, oz: 136, rows: 4, cols: 5, step: 3.4 },
     ];
     vadis.forEach((vadi) => {
       // Farm soil patch + small farmer hut (vadi ni ordi)
