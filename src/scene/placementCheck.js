@@ -16,14 +16,15 @@ export const HIGHWAY_CORRIDORS = [
       [14, -118],
       [58, -82],
       [108, -78],
-      [134, -46],
+      [119, -46],
       [132, -10],
       [108, 45],
       [68, 98],
       [34, 126],
       [8, 168],
-      [-28, 214],
-      [-40, 242],
+      [-40, 212],
+      [-74, 224],
+      [-86, 238],
     ],
   },
   // 2. Central East-West Highway: Bhavnagar -> Sihor -> Umrala -> Gariadhar
@@ -31,8 +32,8 @@ export const HIGHWAY_CORRIDORS = [
     id: 'nh-central-west',
     kind: 'nh',
     points: [
-      [134, -46],
-      [126, -18],
+      [119, -46],
+      [118, -20],
       [76, -14],
       [22, -8],
       [-24, -22],
@@ -76,8 +77,8 @@ export const DISTRICT_ROADS = [
   ],
   [
     [132, -10],
-    [148, 8],
-    [146, 26],
+    [144, 8],
+    [140, 26],
   ],
   // Talaja <-> Alang Port
   [

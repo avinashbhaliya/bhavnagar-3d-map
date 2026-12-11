@@ -646,74 +646,173 @@ export function createLandmarks(scene) {
     roof.rotation.y = Math.PI / 4;
     vGroup.add(roof);
 
-    // Rich Herd of 26 Blackbucks (with spiral horns) & Nilgai across the savannah
-    const buckDark = new THREE.MeshStandardMaterial({ color: '#241e18', roughness: 0.78 });
-    const buckTan = new THREE.MeshStandardMaterial({ color: '#c48f5a', roughness: 0.8 });
-    const nilgaiMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.82 });
-    const hornMat = new THREE.MeshStandardMaterial({ color: '#1f1a17', roughness: 0.6 });
+    // Rich Herd of 28 Realistic Indian Blackbucks (with spiral horns & white markings) & Nilgai
+    const buckDark = new THREE.MeshStandardMaterial({ color: '#1b1613', roughness: 0.65 });
+    const buckTan = new THREE.MeshStandardMaterial({ color: '#c88d4f', roughness: 0.75 });
+    const nilgaiMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.8 });
+    const hornMat = new THREE.MeshStandardMaterial({ color: '#2b241f', roughness: 0.55 });
+    const hoofMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.6 });
     const whiteBellyMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.85 });
+
+    // Shared sculpted geometries for realistic Blackbuck silhouette
+    const torsoGeo = new THREE.CapsuleGeometry(0.21, 0.56, 6, 10);
+    torsoGeo.rotateX(Math.PI / 2);
+    const chestGeo = new THREE.SphereGeometry(0.22, 8, 8);
+    const bellyGeo = new THREE.CapsuleGeometry(0.16, 0.46, 5, 8);
+    bellyGeo.rotateX(Math.PI / 2);
+    const neckGeo = new THREE.CylinderGeometry(0.085, 0.135, 0.54, 8);
+    const throatGeo = new THREE.CylinderGeometry(0.065, 0.105, 0.46, 6);
+    const craniumGeo = new THREE.SphereGeometry(0.115, 8, 8);
+    const snoutGeo = new THREE.CylinderGeometry(0.052, 0.085, 0.22, 8);
+    snoutGeo.rotateX(Math.PI / 2);
+    const eyeRingGeo = new THREE.SphereGeometry(0.044, 6, 6);
+    const eyePupilGeo = new THREE.SphereGeometry(0.025, 6, 6);
+    const earGeo = new THREE.ConeGeometry(0.042, 0.2, 5);
+    const upperLegGeo = new THREE.CylinderGeometry(0.055, 0.038, 0.28, 6);
+    const lowerLegGeo = new THREE.CylinderGeometry(0.032, 0.026, 0.3, 6);
+    const tailGeo = new THREE.ConeGeometry(0.035, 0.18, 5);
+
+    // Signature ringed spiral corkscrew horn geometry (left & right V-sweep)
+    const buildSpiralHornGeo = (side) => {
+      const pts = [];
+      const steps = 26;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const angle = t * Math.PI * 5.2; // 2.6 corkscrew turns
+        const r = 0.034 * (1 - t * 0.45);
+        const x = side * (0.04 + t * 0.18) + Math.cos(angle) * r;
+        const y = t * 0.58;
+        const z = -t * 0.24 + Math.sin(angle) * r;
+        pts.push(new THREE.Vector3(x, y, z));
+      }
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.022, 6, false);
+    };
+    const leftHornGeo = buildSpiralHornGeo(-1);
+    const rightHornGeo = buildSpiralHornGeo(1);
 
     let seed = 314;
     const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 28; i++) {
       const ang = rnd() * Math.PI * 2;
       const rad = 2.8 + Math.sqrt(rnd()) * 11.5;
       const bx = Math.cos(ang) * rad;
       const bz = Math.sin(ang) * rad;
-      const isNilgai = i >= 21;
+      const isNilgai = i >= 23;
       const isMaleBuck = !isNilgai && i % 2 === 0;
       const mat = isNilgai ? nilgaiMat : isMaleBuck ? buckDark : buckTan;
-      const sc = isNilgai ? 1.35 : 0.95 + rnd() * 0.2;
+      const sc = isNilgai ? 1.38 : 0.96 + rnd() * 0.22;
 
       const animal = new THREE.Group();
       animal.position.set(bx, 0, bz);
       animal.rotation.y = rnd() * Math.PI * 2;
       animal.scale.setScalar(sc);
 
-      // Torso + white underbelly
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.96), mat);
-      body.position.y = 0.66;
+      // Sculpted torso, chest & white underbelly
+      const body = new THREE.Mesh(torsoGeo, mat);
+      body.position.set(0, 0.68, 0);
       body.castShadow = true;
       animal.add(body);
 
-      if (!isNilgai) {
-        const belly = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.82), whiteBellyMat);
-        belly.position.y = 0.48;
-        animal.add(belly);
+      const chest = new THREE.Mesh(chestGeo, mat);
+      chest.position.set(0, 0.7, 0.24);
+      animal.add(chest);
+
+      const belly = new THREE.Mesh(bellyGeo, whiteBellyMat);
+      belly.position.set(0, 0.56, -0.02);
+      animal.add(belly);
+
+      // White rump patch & short tail
+      const rump = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 6), whiteBellyMat);
+      rump.position.set(0, 0.65, -0.36);
+      animal.add(rump);
+
+      const tail = new THREE.Mesh(tailGeo, mat);
+      tail.position.set(0, 0.68, -0.48);
+      tail.rotation.x = -0.65;
+      animal.add(tail);
+
+      // 4 slender jointed legs with dark hooves
+      for (const [lx, lz, isFront] of [
+        [-0.12, 0.28, true],
+        [0.12, 0.28, true],
+        [-0.13, -0.28, false],
+        [0.13, -0.28, false],
+      ]) {
+        const uLeg = new THREE.Mesh(upperLegGeo, mat);
+        uLeg.position.set(lx, 0.44, lz);
+        uLeg.rotation.x = isFront ? 0.08 : -0.14;
+        animal.add(uLeg);
+
+        const lLeg = new THREE.Mesh(lowerLegGeo, isNilgai ? whiteBellyMat : mat);
+        lLeg.position.set(lx, 0.16, lz + (isFront ? 0.02 : -0.04));
+        animal.add(lLeg);
+
+        const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.04, 6), hoofMat);
+        hoof.position.set(lx, 0.02, lz + (isFront ? 0.02 : -0.04));
+        animal.add(hoof);
       }
 
-      // 4 legs
-      for (const [lx, lz] of [[-0.15, 0.34], [0.15, 0.34], [-0.15, -0.34], [0.15, -0.34]]) {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.52, 5), mat);
-        leg.position.set(lx, 0.26, lz);
-        animal.add(leg);
-      }
-
-      // Neck & Head
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 0.52, 6), mat);
-      neck.position.set(0, 1.02, 0.38);
-      neck.rotation.x = 0.35;
+      // Graceful arched neck + white throat/chest stripe
+      const neck = new THREE.Mesh(neckGeo, mat);
+      neck.position.set(0, 0.98, 0.36);
+      neck.rotation.x = 0.42;
       animal.add(neck);
 
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.34), mat);
-      head.position.set(0, 1.24, 0.54);
-      animal.add(head);
+      const throat = new THREE.Mesh(throatGeo, whiteBellyMat);
+      throat.position.set(0, 0.94, 0.41);
+      throat.rotation.x = 0.42;
+      animal.add(throat);
 
-      // Signature Blackbuck spiral horns on males
-      if (isMaleBuck) {
-        for (const side of [-1, 1]) {
-          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.46, 5), hornMat);
-          horn.position.set(side * 0.07, 1.5, 0.46);
-          horn.rotation.x = -0.28;
-          horn.rotation.z = side * -0.18;
-          animal.add(horn);
-        }
+      // Sculpted Antelope Head with white eye-rings, dark eyes & alert ears
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.22, 0.5);
+
+      const cranium = new THREE.Mesh(craniumGeo, mat);
+      headGroup.add(cranium);
+
+      const snout = new THREE.Mesh(snoutGeo, mat);
+      snout.position.set(0, -0.03, 0.14);
+      snout.rotation.x = 0.22;
+      headGroup.add(snout);
+
+      const chin = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.04, 0.16), whiteBellyMat);
+      chin.position.set(0, -0.08, 0.11);
+      headGroup.add(chin);
+
+      for (const side of [-1, 1]) {
+        const ring = new THREE.Mesh(eyeRingGeo, whiteBellyMat);
+        ring.position.set(side * 0.085, 0.02, 0.05);
+        headGroup.add(ring);
+
+        const pupil = new THREE.Mesh(eyePupilGeo, hoofMat);
+        pupil.position.set(side * 0.105, 0.02, 0.06);
+        headGroup.add(pupil);
+
+        const ear = new THREE.Mesh(earGeo, mat);
+        ear.position.set(side * 0.09, 0.11, -0.04);
+        ear.rotation.z = side * -0.55;
+        ear.rotation.x = -0.25;
+        headGroup.add(ear);
       }
+
+      // Signature corkscrew spiral horns on adult male Blackbucks
+      if (isMaleBuck) {
+        const hL = new THREE.Mesh(leftHornGeo, hornMat);
+        hL.position.set(0, 0.08, -0.02);
+        headGroup.add(hL);
+
+        const hR = new THREE.Mesh(rightHornGeo, hornMat);
+        hR.position.set(0, 0.08, -0.02);
+        headGroup.add(hR);
+      }
+
+      animal.add(headGroup);
 
       vGroup.add(animal);
       animatedAnimals.push({
         mesh: animal,
+        head: headGroup,
         baseX: bx,
         baseZ: bz,
         vx,
@@ -1006,6 +1105,12 @@ export function createLandmarks(scene) {
   return {
     root,
     occupiedCoords,
+    getFerryPosition(out) {
+      if (!roroFerry) return false;
+      out.copy(roroFerry.mesh.position);
+      out.y += 8.6;
+      return true;
+    },
     setTimeOfDay(mode) {
       if (lighthouseBeam) {
         lighthouseBeam.mat.opacity = mode === 'night' ? 0.36 : mode === 'sunset' ? 0.24 : 0.08;
@@ -1030,6 +1135,9 @@ export function createLandmarks(scene) {
         const bounce = Math.abs(Math.sin(t * 6.0)) * 0.08;
         a.mesh.position.set(nx, ny + bounce, nz);
         a.mesh.rotation.y = Math.atan2(dx, dz);
+        if (a.head) {
+          a.head.rotation.x = Math.sin(t * 2.2) * 0.14;
+        }
       }
 
       // Slowly & smoothly sail Ghogha <-> Hazira Ro-Ro Ferry across Gulf of Khambhat

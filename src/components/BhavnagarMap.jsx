@@ -30,6 +30,7 @@ export default function BhavnagarMap({
 }) {
   const mountRef = useRef(null);
   const pinRefs = useRef({});
+  const ferryLabelRef = useRef(null);
   const citizenPinRefs = useRef({});
   const citizenAnchorsRef = useRef([]);
   const citizenGroupRef = useRef(null);
@@ -222,6 +223,22 @@ export default function BhavnagarMap({
           el.style.display = 'inline-flex';
           el.style.left = `${(projVec.x * 0.5 + 0.5) * w}px`;
           el.style.top = `${(-projVec.y * 0.5 + 0.5) * h}px`;
+        }
+      }
+
+      // Project sailing Ro-Ro Ferry label
+      if (ferryLabelRef.current && landmarks.getFerryPosition(projVec)) {
+        projVec.project(camera);
+        const fVisible =
+          projVec.z < 1 &&
+          Math.abs(projVec.x) <= 1.05 &&
+          Math.abs(projVec.y) <= 1.05;
+        if (!fVisible) {
+          ferryLabelRef.current.style.display = 'none';
+        } else {
+          ferryLabelRef.current.style.display = 'inline-flex';
+          ferryLabelRef.current.style.left = `${(projVec.x * 0.5 + 0.5) * w}px`;
+          ferryLabelRef.current.style.top = `${(-projVec.y * 0.5 + 0.5) * h}px`;
         }
       }
 
@@ -554,6 +571,13 @@ export default function BhavnagarMap({
             {n[lang]}
           </div>
         ))}
+        <div
+          ref={ferryLabelRef}
+          className="context-label sea"
+          style={{ pointerEvents: 'none' }}
+        >
+          ⛴️ {lang === 'gu' ? 'રો-રો ફેરી' : 'Ro-Ro Ferry'}
+        </div>
         {PLACES.map((place) => (
           <button
             key={place.id}

@@ -180,13 +180,13 @@ export const PLACES = [
     z: -12.74,
     camOffset: [32, 24, 30],
     en: {
-      name: 'Ghogha Port & Ro-Ro Ferry',
+      name: 'Ghogha Port',
       tag: 'Historic Port · Gulf Crossing',
       desc: 'An ancient maritime port on the Gulf of Khambhat, now home to the Ghogha–Dahej / Hazira Ro-Ro Ferry terminal connecting Saurashtra and South Gujarat across the sea.',
       facts: ['Ro-Ro Ferry terminal', 'Ancient shipbuilding heritage', 'Shortcut across Gulf of Khambhat'],
     },
     gu: {
-      name: 'ઘોઘા બંદર અને રો-રો ફેરી',
+      name: 'ઘોઘા બંદર',
       tag: 'ઐતિહાસિક બંદર · ખંભાતનો અખાત',
       desc: 'ખંભાતના અખાત પરનું પ્રાચીન બંદર, જે આજે ઘોઘા–દહેજ / હજીરા રો-રો ફેરી ટર્મિનલ દ્વારા સૌરાષ્ટ્ર અને દક્ષિણ ગુજરાતને દરિયાઈ માર્ગે જોડે છે.',
       facts: ['રો-રો ફેરી ટર્મિનલ', 'પ્રાચીન વહાણવટાનો વારસો', 'સૌરાષ્ટ્ર–દક્ષિણ ગુજરાતનો ટૂંકો માર્ગ'],
