@@ -2,13 +2,18 @@ import { getCoastX, getTerrainHeight } from './terrain.js';
 import { REAL_ROUTES } from '../data/realRoutes.js';
 import { PLACES } from '../data/bhavnagarData.js';
 
-export const BYPASS_ZONES = PLACES.filter(
-  (p) => p.kind === 'taluka' || p.id === 'bhavnagar-city' || p.id === 'palitana'
-).map((p) => ({
-  x: p.x,
-  z: p.z,
-  r: p.id === 'bhavnagar-city' ? 24.5 : p.id === 'palitana' ? 16.5 : 13.5,
-}));
+export const BYPASS_ZONES = [
+  ...PLACES.filter(
+    (p) => p.kind === 'taluka' || p.id === 'bhavnagar-city' || p.id === 'palitana'
+  ).map((p) => ({
+    x: p.x,
+    z: p.z,
+    r: p.id === 'bhavnagar-city' ? 27.5 : p.id === 'palitana' ? 18.5 : 15.0,
+  })),
+  // Also deflect roads around Bortalav Lake & Shetrunji Dam Reservoir
+  { x: 84, z: -54.6, r: 12.5 },
+  { x: -50.4, z: 75.6, r: 11.5 },
+];
 
 export function deflectAroundTowns(x, z) {
   let px = x;
@@ -114,7 +119,7 @@ export function isNearRiver(x, z, distThreshold = 2.6) {
   return distToSegmentsSq(x, z, RIVER_SEGMENTS) < distThreshold * distThreshold;
 }
 
-export function isOnRoadOrRiver(x, z, roadDist = 2.5, riverDist = 2.6) {
+export function isOnRoadOrRiver(x, z, roadDist = 3.4, riverDist = 3.0) {
   ensureSegments();
   if (distToSegmentsSq(x, z, ROAD_SEGMENTS) < roadDist * roadDist) return true;
   if (distToSegmentsSq(x, z, RIVER_SEGMENTS) < riverDist * riverDist) return true;
@@ -155,9 +160,9 @@ export function isClearForHouse(x, z, existingHouses = [], minHouseSpacing = 1.9
   if (Math.hypot(x - 84, z + 54.6) < 11.2) return false;
   if (Math.hypot(x + 50.4, z - 75.6) < 10.5) return false;
 
-  // 3. Keep clear of all rivers (3.4 units) and all roads (2.7 units)
-  if (distToSegmentsSq(x, z, RIVER_SEGMENTS) < 3.4 * 3.4) return false;
-  if (distToSegmentsSq(x, z, ROAD_SEGMENTS) < 2.7 * 2.7) return false;
+  // 3. Keep clear of all rivers (3.8 units) and all roads (3.8 units)
+  if (distToSegmentsSq(x, z, RIVER_SEGMENTS) < 3.8 * 3.8) return false;
+  if (distToSegmentsSq(x, z, ROAD_SEGMENTS) < 3.8 * 3.8) return false;
 
   // 4. Keep clear of other houses
   const minSq = minHouseSpacing * minHouseSpacing;
