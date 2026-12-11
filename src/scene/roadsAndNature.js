@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getCoastX, getTerrainHeight } from './terrain.js';
-import { REAL_ROUTES } from '../data/realRoutes.js';
 import {
-  BYPASS_ZONES,
-  deflectAroundTowns,
-  INTER_TALUKA_LINKS,
+  HIGHWAY_CORRIDORS,
+  DISTRICT_ROADS,
+  SAFARI_TRACK,
   RIVER_POLYLINES,
   isNearRiver,
   isOnRoadOrRiver,
@@ -65,7 +64,7 @@ function createCarGeometry() {
 /**
  * Samples terrain height along a 2D [x, z] polyline and builds a flat terrain-hugging ribbon mesh.
  */
-function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, bypassTowns = false) {
+function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, liftBridges = false) {
   const rawPts = [];
   for (let i = 0; i < pointsXZ.length - 1; i++) {
     const [x0, z0] = pointsXZ[i];
@@ -73,15 +72,13 @@ function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, 
     const steps = Math.max(4, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 8));
     for (let s = 0; s < steps; s++) {
       const t = s / steps;
-      let x = x0 + (x1 - x0) * t;
-      let z = z0 + (z1 - z0) * t;
-      if (bypassTowns) [x, z] = deflectAroundTowns(x, z);
+      const x = x0 + (x1 - x0) * t;
+      const z = z0 + (z1 - z0) * t;
       const y = Math.max(0.18, getTerrainHeight(x, z)) + yOffset;
       rawPts.push(new THREE.Vector3(x, y, z));
     }
   }
-  let [lx, lz] = pointsXZ[pointsXZ.length - 1];
-  if (bypassTowns) [lx, lz] = deflectAroundTowns(lx, lz);
+  const [lx, lz] = pointsXZ[pointsXZ.length - 1];
   rawPts.push(new THREE.Vector3(lx, Math.max(0.18, getTerrainHeight(lx, lz)) + yOffset, lz));
 
   const curve = new THREE.CatmullRomCurve3(rawPts);
@@ -103,7 +100,7 @@ function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, 
     const rxPos = pt.x + right.x;
     const rzPos = pt.z + right.z;
 
-    const bridgeLift = bypassTowns && isNearRiver(pt.x, pt.z, 2.8) ? 0.55 : 0;
+    const bridgeLift = liftBridges && isNearRiver(pt.x, pt.z, 2.8) ? 0.55 : 0;
     const ly = Math.max(0.16, getTerrainHeight(lxPos, lzPos)) + yOffset + bridgeLift;
     const ry = Math.max(0.16, getTerrainHeight(rxPos, rzPos)) + yOffset + bridgeLift;
 
@@ -164,42 +161,7 @@ export function createRoadsAndNature(scene) {
   const roadCurves = [];
   const nhCurves = [];
 
-  const nh51Coastal = REAL_ROUTES.find((r) => r.id === 'nh51-coastal');
-  const nh51Mahuva = REAL_ROUTES.find((r) => r.id === 'nh51-mahuva');
-  const combinedRoutes = [
-    ...(nh51Coastal && nh51Mahuva
-      ? [
-          {
-            ...nh51Coastal,
-            id: 'nh51-full',
-            points: [...nh51Coastal.points.slice(0, -2), ...nh51Mahuva.points.slice(2)],
-          },
-        ]
-      : []),
-    ...REAL_ROUTES.filter((r) => r.id !== 'nh51-coastal' && r.id !== 'nh51-mahuva'),
-  ];
-
-  combinedRoutes.forEach((route) => {
-    const isNH = route.kind === 'nh';
-    const segs = Math.max(80, route.points.length * 4);
-    const { mesh, curve } = buildTerrainRibbon(
-      route.points,
-      isNH ? 0.78 : 0.48,
-      isNH ? 0.28 : 0.24,
-      isNH ? nhMat : shMat,
-      segs,
-      true
-    );
-    group.add(mesh);
-    roadCurves.push(curve);
-
-    if (isNH) {
-      nhCurves.push(curve);
-      const { mesh: stripe } = buildTerrainRibbon(route.points, 0.13, 0.34, centerLineMat, segs, true);
-      group.add(stripe);
-    }
-
-    // Add single clean concrete bridge deck where a road crosses a river
+  const addBridgesForCurve = (curve, isNH) => {
     let bridgeCooldown = 0;
     for (let s = 0; s <= 70; s++) {
       if (bridgeCooldown > 0) {
@@ -213,57 +175,57 @@ export function createRoadsAndNature(scene) {
           new THREE.BoxGeometry(isNH ? 2.1 : 1.4, 0.35, 5.4),
           new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.75 })
         );
-        bridgeDeck.position.set(ptOnRoad.x, Math.max(0.4, getTerrainHeight(ptOnRoad.x, ptOnRoad.z)) + 0.45, ptOnRoad.z);
+        bridgeDeck.position.set(
+          ptOnRoad.x,
+          Math.max(0.4, getTerrainHeight(ptOnRoad.x, ptOnRoad.z)) + 0.45,
+          ptOnRoad.z
+        );
         bridgeDeck.rotation.y = Math.atan2(tan.x, tan.z);
         bridgeDeck.castShadow = true;
         group.add(bridgeDeck);
         bridgeCooldown = 16;
       }
     }
+  };
+
+  HIGHWAY_CORRIDORS.forEach((route) => {
+    const segs = 140;
+    const { mesh, curve } = buildTerrainRibbon(route.points, 0.78, 0.28, nhMat, segs, true);
+    group.add(mesh);
+    roadCurves.push(curve);
+    nhCurves.push(curve);
+
+    const { mesh: stripe } = buildTerrainRibbon(route.points, 0.13, 0.34, centerLineMat, segs, true);
+    group.add(stripe);
+    addBridgesForCurve(curve, true);
   });
 
-  // Inter-taluka connectors so every neighboring taluka links to each other cleanly
-  INTER_TALUKA_LINKS.forEach((pts) => {
-    const { mesh } = buildTerrainRibbon(pts, 0.46, 0.23, shMat, 45, true);
+  DISTRICT_ROADS.forEach((pts) => {
+    const { mesh, curve } = buildTerrainRibbon(pts, 0.48, 0.23, shMat, 65, true);
     group.add(mesh);
+    roadCurves.push(curve);
+    addBridgesForCurve(curve, false);
   });
 
   // Rough unpaved dirt safari track leading from the outer highway to Velavadar Watchtower edge
   const dirtMat = new THREE.MeshStandardMaterial({ color: '#a88e64', roughness: 0.96, side: THREE.DoubleSide });
-  const { mesh: safariTrack } = buildTerrainRibbon(
-    [
-      [3.5, -162.4],
-      [16.8, -162.1],
-      [31.5, -162.7],
-      [42.7, -162.8],
-    ],
-    0.48,
-    0.2,
-    dirtMat,
-    30
-  );
+  const { mesh: safariTrack } = buildTerrainRibbon(SAFARI_TRACK, 0.48, 0.2, dirtMat, 30);
   group.add(safariTrack);
 
-  // Simple inner unpaved (kaccho) roads inside each city & taluka town
-  BYPASS_ZONES.forEach((zone) => {
-    const innerR = zone.r * 0.45;
+  // Simple inner unpaved (kaccho) roads inside Bhavnagar & Palitana
+  [
+    { x: 102.9, z: -46.34, r: 9.5 },
+    { x: -36.12, z: 57.12, r: 6.5 },
+  ].forEach((zone) => {
     const { mesh: lane1 } = buildTerrainRibbon(
-      [
-        [zone.x - innerR, zone.z],
-        [zone.x, zone.z],
-        [zone.x + innerR, zone.z],
-      ],
+      [[zone.x - zone.r, zone.z], [zone.x, zone.z], [zone.x + zone.r, zone.z]],
       0.38,
       0.19,
       dirtMat,
       16
     );
     const { mesh: lane2 } = buildTerrainRibbon(
-      [
-        [zone.x, zone.z - innerR],
-        [zone.x, zone.z],
-        [zone.x, zone.z + innerR],
-      ],
+      [[zone.x, zone.z - zone.r], [zone.x, zone.z], [zone.x, zone.z + zone.r]],
       0.38,
       0.19,
       dirtMat,
