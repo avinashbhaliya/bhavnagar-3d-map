@@ -184,7 +184,7 @@ export function createDriveVehicle(scene) {
   const state = {
     active: false,
     vehicle: 'car', // 'car' | 'bike'
-    pos: new THREE.Vector3(73.5, 4, -33.1),
+    pos: new THREE.Vector3(102.9, 4, -46.34),
     yaw: Math.PI,
     speed: 0,
   };
@@ -235,9 +235,9 @@ export function createDriveVehicle(scene) {
       const nz = state.pos.z + Math.cos(state.yaw) * state.speed * dt;
 
       // Keep inside district bounds & out of deep water
-      const clampedZ = Math.max(-165, Math.min(185, nz));
+      const clampedZ = Math.max(-230, Math.min(265, nz));
       const maxX = getCoastX(clampedZ) - 1.5;
-      const clampedX = Math.max(-145, Math.min(maxX, nx));
+      const clampedX = Math.max(-205, Math.min(maxX, nx));
       const ny = Math.max(0.3, getTerrainHeight(clampedX, clampedZ));
 
       state.pos.set(clampedX, ny, clampedZ);

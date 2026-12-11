@@ -45,29 +45,29 @@ export const INTER_TALUKA_LINKS = [
 ];
 
 export const RIVER_POLYLINES = [
-  // Shatrunji River
+  // Shatrunji River (1.4x)
   [
-    [-128, 48],
-    [-78, 52],
-    [-32, 54],
-    [8, 66],
-    [44, 82],
-    [90, 92],
+    [-179.2, 67.2],
+    [-109.2, 72.8],
+    [-44.8, 75.6],
+    [11.2, 92.4],
+    [61.6, 114.8],
+    [126.0, 128.8],
   ],
-  // Kalubhar River
+  // Kalubhar River (1.4x)
   [
-    [-78, -54],
-    [-30.4, -55.9],
-    [-9.1, -69.5],
-    [28, -74],
-    [78, -78],
+    [-109.2, -75.6],
+    [-67.2, -64.4],
+    [-5.6, -120.4],
+    [39.2, -103.6],
+    [109.2, -109.2],
   ],
-  // Ghelo River
+  // Ghelo River (1.4x)
   [
-    [-65, -138],
-    [-12, -141],
-    [33.4, -140],
-    [74, -137],
+    [-91.0, -193.2],
+    [-16.8, -197.4],
+    [46.8, -196.0],
+    [103.6, -191.8],
   ],
 ];
 
@@ -98,10 +98,10 @@ function ensureSegments() {
     ...INTER_TALUKA_LINKS.map((pts) => samplePolyline(pts, true)),
     samplePolyline(
       [
-        [2.5, -116.0],
-        [12.0, -115.8],
-        [22.5, -116.2],
-        [30.5, -116.3],
+        [3.5, -162.4],
+        [16.8, -162.1],
+        [31.5, -162.7],
+        [42.7, -162.8],
       ],
       false
     ),
@@ -152,8 +152,8 @@ export function isClearForHouse(x, z, existingHouses = [], minHouseSpacing = 1.9
   if (getTerrainHeight(x, z) < 0.7) return false;
 
   // 2. Keep clear of Bortalav Lake & Shetrunji Dam Reservoir
-  if (Math.hypot(x - 60, z + 39) < 9.2) return false;
-  if (Math.hypot(x + 36, z - 54) < 8.8) return false;
+  if (Math.hypot(x - 84, z + 54.6) < 11.2) return false;
+  if (Math.hypot(x + 50.4, z - 75.6) < 10.5) return false;
 
   // 3. Keep clear of all rivers (3.4 units) and all roads (2.7 units)
   if (distToSegmentsSq(x, z, RIVER_SEGMENTS) < 3.4 * 3.4) return false;

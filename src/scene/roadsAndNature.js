@@ -232,10 +232,10 @@ export function createRoadsAndNature(scene) {
   const dirtMat = new THREE.MeshStandardMaterial({ color: '#a88e64', roughness: 0.96, side: THREE.DoubleSide });
   const { mesh: safariTrack } = buildTerrainRibbon(
     [
-      [2.5, -116.0],
-      [12.0, -115.8],
-      [22.5, -116.2],
-      [30.5, -116.3],
+      [3.5, -162.4],
+      [16.8, -162.1],
+      [31.5, -162.7],
+      [42.7, -162.8],
     ],
     0.48,
     0.2,
@@ -331,18 +331,18 @@ export function createRoadsAndNature(scene) {
   const shatrunji = buildTerrainRibbon(RIVER_POLYLINES[0], 1.8, 0.22, riverMat, 100);
   group.add(shatrunji.mesh);
 
-  // Shetrunji Dam Reservoir & Concrete Dam Wall near Palitana (-34, 54)
-  const damLakeGeo = new THREE.CircleGeometry(6.8, 24);
+  // Shetrunji Dam Reservoir & Concrete Dam Wall near Palitana (-50.4, 75.6)
+  const damLakeGeo = new THREE.CircleGeometry(8.0, 24);
   damLakeGeo.rotateX(-Math.PI / 2);
   const damLake = new THREE.Mesh(damLakeGeo, damLakeMat);
-  damLake.position.set(-36, Math.max(0.3, getTerrainHeight(-36, 54)) + 0.16, 54);
+  damLake.position.set(-50.4, Math.max(0.3, getTerrainHeight(-50.4, 75.6)) + 0.16, 75.6);
   group.add(damLake);
 
   const damWall = new THREE.Mesh(
-    new THREE.BoxGeometry(1.4, 1.8, 12),
+    new THREE.BoxGeometry(1.5, 2.0, 14),
     new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.8 })
   );
-  damWall.position.set(-29.5, Math.max(0.3, getTerrainHeight(-29.5, 54)) + 0.7, 54);
+  damWall.position.set(-41.3, Math.max(0.3, getTerrainHeight(-41.3, 75.6)) + 0.7, 75.6);
   damWall.castShadow = true;
   group.add(damWall);
 
@@ -362,10 +362,10 @@ export function createRoadsAndNature(scene) {
 
   // Dense canopy clusters: Victoria Park, Shatrunjaya slopes, Jesar hills, Mahuva
   const jungleZones = [
-    { x: 64, z: -39, r: 11, count: 140, color: '#2b6e34', scaleY: 1.15 }, // Victoria Park Forest
-    { x: -25.8, z: 40.8, r: 22, count: 160, color: '#397336', scaleY: 1.0 },  // Shatrunjaya Hill Forest
-    { x: -82.1, z: 86.1, r: 24, count: 150, color: '#2f6932', scaleY: 1.1 }, // Jesar Hill Jungle
-    { x: -45.6, z: 170.6, r: 26, count: 180, color: '#3e853c', scaleY: 1.45 }, // Mahuva Coconut Groves
+    { x: 89.6, z: -54.6, r: 14, count: 160, color: '#2b6e34', scaleY: 1.15 }, // Victoria Park Forest
+    { x: -36.12, z: 57.12, r: 26, count: 180, color: '#397336', scaleY: 1.0 },  // Shatrunjaya Hill Forest
+    { x: -114.94, z: 120.54, r: 28, count: 170, color: '#2f6932', scaleY: 1.1 }, // Jesar Hill Jungle
+    { x: -63.84, z: 238.84, r: 30, count: 200, color: '#3e853c', scaleY: 1.45 }, // Mahuva Coconut Groves
   ];
 
   const totalTrees = jungleZones.reduce((sum, z) => sum + z.count, 0);
@@ -396,7 +396,7 @@ export function createRoadsAndNature(scene) {
       const tx = zone.x + Math.cos(a) * dist;
       const tz = zone.z + Math.sin(a) * dist;
       if (tx > getCoastX(tz) - 3) continue;
-      if (Math.hypot(tx - 60, tz + 39) < 7.8) continue; // keep out of Bortalav Lake
+      if (Math.hypot(tx - 84, tz + 54.6) < 9.5) continue; // keep out of Bortalav Lake
       const ty = getTerrainHeight(tx, tz);
       if (ty < 0.8) continue;
       if (isOnRoadOrRiver(tx, tz, 2.6, 2.8)) continue;
@@ -430,8 +430,8 @@ export function createRoadsAndNature(scene) {
   for (let i = 0; i < grassCount; i++) {
     const a = rnd() * Math.PI * 2;
     const dist = Math.sqrt(rnd()) * 26;
-    const gx = 33.4 + Math.cos(a) * dist;
-    const gz = -116.3 + Math.sin(a) * dist;
+    const gx = 46.76 + Math.cos(a) * dist;
+    const gz = -162.82 + Math.sin(a) * dist;
     if (gx > getCoastX(gz) - 3) continue;
     const gy = getTerrainHeight(gx, gz);
     if (gy < 0.6) continue;
@@ -476,8 +476,8 @@ export function createRoadsAndNature(scene) {
   for (let i = 0; i < acaciaCount; i++) {
     const a = (i / acaciaCount) * Math.PI * 2 + rnd() * 0.4;
     const dist = 5.5 + Math.sqrt(rnd()) * 16.5;
-    const ax = 33.4 + Math.cos(a) * dist;
-    const az = -116.3 + Math.sin(a) * dist;
+    const ax = 46.76 + Math.cos(a) * dist;
+    const az = -162.82 + Math.sin(a) * dist;
     if (ax > getCoastX(az) - 3.5) continue;
     const ay = getTerrainHeight(ax, az);
     if (ay < 0.7) continue;

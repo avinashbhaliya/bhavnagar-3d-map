@@ -75,8 +75,8 @@ export function createLandmarks(scene) {
   // 1. BHAVNAGAR CITY + TAKHTESHWAR TEMPLE
   // ==========================================
   {
-    const cx = 73.5;
-    const cz = -33.1;
+    const cx = 102.9;
+    const cz = -46.34;
     const cy = getTerrainHeight(cx, cz);
 
     // Takhteshwar Mahadev Temple on hillock
@@ -105,8 +105,8 @@ export function createLandmarks(scene) {
     root.add(temple);
 
     // Nilambag Palace (heritage sandstone building west of Takhteshwar)
-    const nx = 65;
-    const nz = -30;
+    const nx = 91;
+    const nz = -42;
     const ny = getTerrainHeight(nx, nz);
     const palace = new THREE.Group();
     palace.position.set(nx, ny, nz);
@@ -163,8 +163,8 @@ export function createLandmarks(scene) {
   // 2. PALITANA · SHATRUNJAYA HILLS TEMPLES
   // ==========================================
   {
-    const px = -25.8;
-    const pz = 40.8;
+    const px = -36.12;
+    const pz = 57.12;
     const py = getTerrainHeight(px, pz);
     const palGroup = new THREE.Group();
     palGroup.position.set(px, py - 0.5, pz);
@@ -208,8 +208,8 @@ export function createLandmarks(scene) {
   // 3. NISHKALANK MAHADEV (KOLIYAK SEA TEMPLE)
   // ==========================================
   {
-    const nx = 116.1;
-    const nz = 18.4;
+    const nx = 162.54;
+    const nz = 25.76;
     const nishGroup = new THREE.Group();
     nishGroup.position.set(nx, 0, nz);
 
@@ -259,8 +259,8 @@ export function createLandmarks(scene) {
   // 4. GHOGHA PORT & RO-RO FERRY (SAILING TO HAZIRA)
   // ==========================================
   {
-    const gx = 113.4;
-    const gz = -9.1;
+    const gx = 158.76;
+    const gz = -12.74;
     const gGroup = new THREE.Group();
     gGroup.position.set(gx, 0, gz);
 
@@ -305,7 +305,7 @@ export function createLandmarks(scene) {
 
     // Hazira Ferry Terminal Jetty across the Gulf (Surat / Hazira side)
     const haziraJetty = new THREE.Group();
-    haziraJetty.position.set(218, 0, 92);
+    haziraJetty.position.set(305, 0, 128);
     const hPier = new THREE.Mesh(new THREE.BoxGeometry(14, 1.4, 4.2), concreteMat);
     hPier.position.set(2, 0.7, 0);
     hPier.castShadow = true;
@@ -452,7 +452,7 @@ export function createLandmarks(scene) {
     wake.position.set(0, 0.16, -12.4);
     ferry.add(wake);
 
-    ferry.position.set(123, 0.25, -4);
+    ferry.position.set(172, 0.25, -6);
     root.add(ferry);
     roroFerry = { mesh: ferry, wake, smokePuffs };
   }
@@ -461,8 +461,8 @@ export function createLandmarks(scene) {
   // 5. ALANG SHIP BREAKING YARD (REALISTIC SHIPS)
   // ==========================================
   {
-    const ax = 86.6;
-    const az = 74.0;
+    const ax = 121.24;
+    const az = 103.6;
     const aGroup = new THREE.Group();
     aGroup.position.set(ax, 0, az);
 
@@ -592,8 +592,8 @@ export function createLandmarks(scene) {
   // 6. VELAVADAR BLACKBUCK NATIONAL PARK (EXPANDED HERD)
   // ==========================================
   {
-    const vx = 33.4;
-    const vz = -116.3;
+    const vx = 46.76;
+    const vz = -162.82;
     const vy = getTerrainHeight(vx, vz);
     const vGroup = new THREE.Group();
     vGroup.position.set(vx, vy, vz);
@@ -831,12 +831,12 @@ export function createLandmarks(scene) {
     const coconutMat = new THREE.MeshStandardMaterial({ color: '#4a2e16', roughness: 0.85 });
     const umbrellaColors = ['#ef4444', '#0ea5e9', '#f59e0b', '#ec4899'];
 
-    // Sandy beach promenade along Mahuva coast (z = 160..186)
-    for (let bz = 162; bz <= 184; bz += 4) {
+    // Sandy beach promenade along Mahuva coast (z = 226..258)
+    for (let bz = 226; bz <= 258; bz += 4.5) {
       const cx = getCoastX(bz);
-      const bx = cx - 4.5;
+      const bx = cx - 4.8;
       const by = Math.max(0.25, getTerrainHeight(bx, bz));
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.35, 4.6), sandMat);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.35, 5.0), sandMat);
       pad.position.set(bx, by - 0.05, bz);
       pad.rotation.y = -0.55;
       beachGroup.add(pad);
@@ -844,7 +844,7 @@ export function createLandmarks(scene) {
 
     // Colorful Beach Umbrellas & Loungers on Mahuva Bhavani Beach
     for (let u = 0; u < 6; u++) {
-      const uz = 164 + u * 3.6;
+      const uz = 228 + u * 4.6;
       const ux = getCoastX(uz) - 3.6;
       const uy = Math.max(0.3, getTerrainHeight(ux, uz));
       const umb = new THREE.Group();
@@ -921,16 +921,16 @@ export function createLandmarks(scene) {
     let pSeed = 515;
     const pRnd = () => ((pSeed = (pSeed * 1664525 + 1013904223) >>> 0) / 4294967296);
     for (let i = 0; i < 36; i++) {
-      const pz = 160 + pRnd() * 28;
-      const px = getCoastX(pz) - 3.0 - pRnd() * 6.5;
-      if (Math.hypot(px + 45.6, pz - 170.6) < 13.8) continue; // keep out of Mahuva town houses
+      const pz = 224 + pRnd() * 38;
+      const px = getCoastX(pz) - 3.2 - pRnd() * 7.0;
+      if (Math.hypot(px + 63.84, pz - 238.84) < 14.5) continue; // keep out of Mahuva town houses
       addCoconutPalm(px, pz, 0.85 + pRnd() * 0.45);
     }
 
     // Separate Organized Coconut Vadi (Orchard Farms) well outside Mahuva town houses
     const vadis = [
-      { ox: -86, oz: 154, rows: 4, cols: 6, step: 3.4 },
-      { ox: -24, oz: 136, rows: 4, cols: 5, step: 3.4 },
+      { ox: -116, oz: 214, rows: 4, cols: 6, step: 3.6 },
+      { ox: -34, oz: 192, rows: 4, cols: 5, step: 3.6 },
     ];
     vadis.forEach((vadi) => {
       // Farm soil patch + small farmer hut (vadi ni ordi)
@@ -1012,10 +1012,10 @@ export function createLandmarks(scene) {
         const smooth = clamped * clamped * (3 - 2 * clamped);
         const dir = cycle <= 1 ? 1 : -1;
 
-        const sx = 123;
-        const sz = -4;
-        const ex = 212;
-        const ez = 90;
+        const sx = 172;
+        const sz = -6;
+        const ex = 296;
+        const ez = 126;
         const fx = sx + (ex - sx) * smooth;
         const fz = sz + (ez - sz) * smooth;
         const bob = Math.sin(time * 2.1) * 0.12;

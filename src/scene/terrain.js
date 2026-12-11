@@ -10,25 +10,28 @@ function smoothstep(edge0, edge1, x) {
   return t * t * (3 - 2 * t);
 }
 
+const WORLD_SCALE = 1.4;
+
 /**
  * Eastern coastline X coordinate as a function of Z (North to South),
- * calibrated to match GPS-projected Bhavnagar, Ghogha, Koliyak, Alang & Mahuva.
+ * calibrated to match 1.4x GPS-projected Bhavnagar, Ghogha, Koliyak, Alang & Mahuva.
  */
 export function getCoastX(z) {
+  const sz = z / WORLD_SCALE;
   let cx = 88;
-  if (z < -33) {
-    cx = 64 + smoothstep(-160, -33, z) * 28; // Bhal -> Bhavnagar Creek
-  } else if (z < -6) {
-    cx = 92 + smoothstep(-33, -6, z) * 24; // Ghogha peninsula bulge
-  } else if (z < 22) {
-    cx = 116 - smoothstep(-6, 22, z) * 14; // Ghogha -> Koliyak bay
-  } else if (z < 80) {
-    cx = 102 - smoothstep(22, 80, z) * 16; // Koliyak -> Alang
+  if (sz < -33) {
+    cx = 64 + smoothstep(-160, -33, sz) * 28; // Bhal -> Bhavnagar Creek
+  } else if (sz < -6) {
+    cx = 92 + smoothstep(-33, -6, sz) * 24; // Ghogha peninsula bulge
+  } else if (sz < 22) {
+    cx = 116 - smoothstep(-6, 22, sz) * 14; // Ghogha -> Koliyak bay
+  } else if (sz < 80) {
+    cx = 102 - smoothstep(22, 80, sz) * 16; // Koliyak -> Alang
   } else {
-    cx = 86 - smoothstep(80, 185, z) * 134; // Alang -> Mahuva south-west curve
+    cx = 86 - smoothstep(80, 185, sz) * 134; // Alang -> Mahuva south-west curve
   }
-  cx += Math.sin(z * 0.065) * 3.2 + Math.cos(z * 0.16) * 1.4;
-  return cx;
+  cx += Math.sin(sz * 0.065) * 3.2 + Math.cos(sz * 0.16) * 1.4;
+  return cx * WORLD_SCALE;
 }
 
 /**
@@ -36,61 +39,61 @@ export function getCoastX(z) {
  */
 export function getTerrainHeight(x, z) {
   const coast = getCoastX(z);
-  const eastCoast = 216 + Math.sin(z * 0.025) * 14; // Across Gulf of Khambhat (Bharuch/Dahej & Surat)
+  const eastCoast = 302.4 + Math.sin(z * 0.018) * 19.6; // Across Gulf of Khambhat (Bharuch/Dahej & Surat)
   const distToSea = coast - x;
 
   // Across the Gulf (Bharuch / Surat context land)
   if (x > eastCoast) {
-    const eastShore = smoothstep(0, 18, x - eastCoast);
-    return 0.25 + eastShore * 2.2 + Math.sin(x * 0.03 + z * 0.03) * 0.4 * eastShore;
+    const eastShore = smoothstep(0, 24, x - eastCoast);
+    return 0.25 + eastShore * 2.2 + Math.sin(x * 0.022 + z * 0.022) * 0.4 * eastShore;
   }
 
   // Underwater seabed slope into Gulf of Khambhat
   if (distToSea < 0) {
     const eastDist = eastCoast - x;
-    if (eastDist < 28) {
-      return -0.35 - smoothstep(0, 28, eastDist) * 4.5;
+    if (eastDist < 38) {
+      return -0.35 - smoothstep(0, 38, eastDist) * 4.5;
     }
-    const depth = smoothstep(0, -45, distToSea);
+    const depth = smoothstep(0, -60, distToSea);
     return -0.4 - depth * 5.2;
   }
 
   // Coastal beach transition -> inland plains
-  const shore = smoothstep(0, 14, distToSea);
+  const shore = smoothstep(0, 18, distToSea);
   let h = 0.3 + shore * 2.1;
 
   // Gentle natural undulation
-  h += (Math.sin(x * 0.038 + z * 0.026) * 0.65 + Math.cos(x * 0.02 - z * 0.04) * 0.85) * shore;
+  h += (Math.sin(x * 0.027 + z * 0.019) * 0.65 + Math.cos(x * 0.015 - z * 0.028) * 0.85) * shore;
 
-  // Shatrunjaya Hill (Palitana) at (-25.8, 40.8)
-  const dPalitana = Math.hypot(x + 25.8, z - 40.8);
-  h += 15.5 * Math.exp(-(dPalitana * dPalitana) / 280);
+  // Shatrunjaya Hill (Palitana) at (-36.12, 57.12)
+  const dPalitana = Math.hypot(x + 36.12, z - 57.12);
+  h += 16.0 * Math.exp(-(dPalitana * dPalitana) / 520);
 
-  // Sihor Hills at (15.5, -19.0)
-  const dSihor = Math.hypot(x - 15.5, z + 19.0);
-  h += 5.4 * Math.exp(-(dSihor * dSihor) / 320);
+  // Sihor Hills at (21.7, -26.6)
+  const dSihor = Math.hypot(x - 21.7, z + 26.6);
+  h += 5.4 * Math.exp(-(dSihor * dSihor) / 600);
 
-  // Takhteshwar Hillock in Bhavnagar City (73.5, -33.1)
-  const dTakht = Math.hypot(x - 73.5, z + 33.1);
-  h += 3.8 * Math.exp(-(dTakht * dTakht) / 72);
+  // Takhteshwar Hillock in Bhavnagar City (102.9, -46.34)
+  const dTakht = Math.hypot(x - 102.9, z + 46.34);
+  h += 3.8 * Math.exp(-(dTakht * dTakht) / 140);
 
-  // Talaja Hill (36.5, 92.1)
-  const dTalaja = Math.hypot(x - 36.5, z - 92.1);
-  h += 5.0 * Math.exp(-(dTalaja * dTalaja) / 140);
+  // Talaja Hill (51.1, 128.94)
+  const dTalaja = Math.hypot(x - 51.1, z - 128.94);
+  h += 5.0 * Math.exp(-(dTalaja * dTalaja) / 260);
 
-  // Jesar / South-Western Hills (-82.1, 86.1)
-  const dJesar = Math.hypot(x + 82.1, z - 86.1);
-  h += 6.5 * Math.exp(-(dJesar * dJesar) / 560);
+  // Jesar / South-Western Hills (-114.94, 120.54)
+  const dJesar = Math.hypot(x + 114.94, z - 120.54);
+  h += 6.5 * Math.exp(-(dJesar * dJesar) / 1050);
 
   // Western border gentle plateau
-  if (x < -122) {
-    h += smoothstep(-122, -175, x) * 2.5;
+  if (x < -170) {
+    h += smoothstep(-170, -245, x) * 2.5;
   }
 
-  // Bortalav (Gaurishankar Lake) depression near (60, -39)
-  const dLake = Math.hypot(x - 60, z + 39);
-  if (dLake < 10) {
-    h -= (1 - smoothstep(4, 10, dLake)) * 1.9;
+  // Bortalav (Gaurishankar Lake) depression near (84, -54.6)
+  const dLake = Math.hypot(x - 84, z + 54.6);
+  if (dLake < 13) {
+    h -= (1 - smoothstep(5, 13, dLake)) * 1.9;
   }
 
   return h;
@@ -103,7 +106,7 @@ export function getTerrainHeight(x, z) {
 export function createTerrain(scene) {
   // 1. Sky Dome (supports Day / Sunset / Night + Stars)
   const sunDir = new THREE.Vector3(0.45, 0.72, 0.35).normalize();
-  const skyGeo = new THREE.SphereGeometry(1600, 32, 16);
+  const skyGeo = new THREE.SphereGeometry(2200, 32, 16);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -162,11 +165,11 @@ export function createTerrain(scene) {
   });
   scene.add(new THREE.Mesh(skyGeo, skyMat));
 
-  // 2. Terrain Mesh (740 x 700 to include surrounding districts & across-gulf coast)
-  const segs = 240;
-  const geo = new THREE.PlaneGeometry(740, 700, segs, segs);
+  // 2. Terrain Mesh (1040 x 980 to include surrounding districts & across-gulf coast at 1.4x)
+  const segs = 260;
+  const geo = new THREE.PlaneGeometry(1040, 980, segs, segs);
   geo.rotateX(-Math.PI / 2);
-  geo.translate(26, 0, 8);
+  geo.translate(36, 0, 12);
 
   const pos = geo.attributes.position;
   const colors = [];
@@ -178,7 +181,7 @@ export function createTerrain(scene) {
     const y = getTerrainHeight(x, z);
     pos.setY(i, y);
 
-    const isDistrict = x > -147 && z > -172 && z < 203 && x < getCoastX(z) + 2;
+    const isDistrict = x > -206 && z > -240 && z < 284 && x < getCoastX(z) + 2;
 
     if (y < 0.15) {
       // Seabed sand
@@ -189,18 +192,18 @@ export function createTerrain(scene) {
     } else if (!isDistrict) {
       // Neighboring Saurashtra/Gujarat districts (muted)
       col.set('#b8b49c');
-    } else if (z < -96 && x > 9) {
+    } else if (z < -126 && x > 12) {
       // Velavadar / Bhal golden savannah grasslands
-      col.set('#c9b36b').lerp(new THREE.Color('#8ea052'), 0.35 + 0.2 * Math.sin(x * 0.12 + z * 0.09));
+      col.set('#c9b36b').lerp(new THREE.Color('#8ea052'), 0.35 + 0.2 * Math.sin(x * 0.08 + z * 0.06));
     } else if (y > 6.5) {
       // Shatrunjaya / rocky hills
       col.set('#8f846e').lerp(new THREE.Color('#6b7a4b'), clamp((12 - y) / 6));
-    } else if (z > 130) {
+    } else if (z > 182) {
       // Mahuva lush green belt
       col.set('#689448');
     } else {
       // Fertile Bhavnagar plains
-      const n = 0.5 + 0.5 * Math.sin(x * 0.05 + z * 0.035);
+      const n = 0.5 + 0.5 * Math.sin(x * 0.035 + z * 0.025);
       col.set('#84a356').lerp(new THREE.Color('#a4ab66'), n * 0.45);
     }
 
@@ -220,7 +223,7 @@ export function createTerrain(scene) {
   scene.add(terrainMesh);
 
   // 3. Gulf of Khambhat Animated Water Plane
-  const waterGeo = new THREE.PlaneGeometry(960, 960, 1, 1);
+  const waterGeo = new THREE.PlaneGeometry(1350, 1350, 1, 1);
   waterGeo.rotateX(-Math.PI / 2);
   const waterMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -271,8 +274,8 @@ export function createTerrain(scene) {
 
         vec3 sea = mix(vec3(0.05, 0.34, 0.42), vec3(0.02, 0.20, 0.30), smoothstep(20.0, 220.0, length(uCam - vW)));
         // Northern Gulf of Khambhat shallow tidal mudflats (brownish-tan silt)
-        float northSilt = smoothstep(5.0, -90.0, vW.z) * smoothstep(185.0, 72.0, vW.x);
-        float eastSilt = smoothstep(175.0, 218.0, vW.x) * smoothstep(110.0, -40.0, vW.z);
+        float northSilt = smoothstep(7.0, -126.0, vW.z) * smoothstep(259.0, 100.0, vW.x);
+        float eastSilt = smoothstep(245.0, 305.0, vW.x) * smoothstep(154.0, -56.0, vW.z);
         float mudMask = clamp(max(northSilt * 0.75, eastSilt * 0.65), 0.0, 0.85);
         sea = mix(sea, vec3(0.42, 0.35, 0.24), mudMask);
         sea *= mix(1.0, 0.25, uNight);
@@ -304,20 +307,20 @@ export function createTerrain(scene) {
     scene.add(mesh);
     return mesh;
   };
-  const bhavnagarShore = createShoreLine(getCoastX, -235, 228, '#e0f7ff', 0.72);
-  createShoreLine((z) => 216 + Math.sin(z * 0.025) * 14, -235, 228, '#cdeeff', 0.45);
+  const bhavnagarShore = createShoreLine(getCoastX, -330, 320, '#e0f7ff', 0.72);
+  createShoreLine((z) => 302.4 + Math.sin(z * 0.018) * 19.6, -330, 320, '#cdeeff', 0.45);
 
   // 3c. Bhavnagar District Boundary Line (separating Amreli, Botad & Ahmedabad)
   const borderPts = [
-    [getCoastX(-142), -142],
-    [15, -145],
-    [-25, -120],
-    [-55, -72],
-    [-115, -24],
-    [-125, 36],
-    [-108, 108],
-    [-68, 182],
-    [getCoastX(182), 182],
+    [getCoastX(-199), -199],
+    [21, -203],
+    [-35, -168],
+    [-77, -101],
+    [-161, -34],
+    [-175, 50],
+    [-151, 151],
+    [-95, 255],
+    [getCoastX(255), 255],
   ].map(([bx, bz]) => new THREE.Vector3(bx, getTerrainHeight(bx, bz) + 0.55, bz));
   const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
   const borderLine = new THREE.Line(
@@ -327,7 +330,7 @@ export function createTerrain(scene) {
   scene.add(borderLine);
 
   // 4. Bortalav (Gaurishankar Lake) near Bhavnagar City
-  const lakeGeo = new THREE.CircleGeometry(7.2, 24);
+  const lakeGeo = new THREE.CircleGeometry(8.6, 24);
   lakeGeo.rotateX(-Math.PI / 2);
   const lakeMat = new THREE.MeshStandardMaterial({
     color: '#25799e',
@@ -335,11 +338,11 @@ export function createTerrain(scene) {
     metalness: 0.25,
   });
   const lake = new THREE.Mesh(lakeGeo, lakeMat);
-  lake.position.set(60, 1.35, -39);
+  lake.position.set(84, 1.35, -54.6);
   scene.add(lake);
 
   // 5. Instanced Regional Trees (scattered across plains)
-  const treeCount = 650;
+  const treeCount = 900;
   const trunkGeo = new THREE.CylinderGeometry(0.14, 0.22, 1.2, 6);
   trunkGeo.translate(0, 0.6, 0);
   const crownGeo = new THREE.ConeGeometry(0.85, 1.8, 7);
@@ -365,16 +368,16 @@ export function createTerrain(scene) {
     return seed / 4294967296;
   };
 
-  for (let i = 0; i < 2400 && placed < treeCount; i++) {
-    const x = -136 + rand() * 254;
-    const z = -161 + rand() * 353;
+  for (let i = 0; i < 3200 && placed < treeCount; i++) {
+    const x = -190 + rand() * 355;
+    const z = -225 + rand() * 490;
     const coast = getCoastX(z);
-    if (x > coast - 4) continue;
+    if (x > coast - 5) continue;
 
     // Sparse in Velavadar savannah, denser in Mahuva / Victoria Park / hills
-    const inMahuva = z > 126;
-    const inPark = Math.hypot(x - 64, z + 39) < 14;
-    const inVelavadar = z < -90 && x > 9;
+    const inMahuva = z > 176;
+    const inPark = Math.hypot(x - 89.6, z + 54.6) < 18;
+    const inVelavadar = z < -126 && x > 12;
     if (inVelavadar && rand() < 0.82) continue;
     if (!inMahuva && !inPark && rand() < 0.45) continue;
 

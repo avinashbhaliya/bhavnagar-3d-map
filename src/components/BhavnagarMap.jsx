@@ -57,13 +57,13 @@ export default function BhavnagarMap({
     if (!container) return;
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2('#9dc3d8', 0.0012);
+    scene.fog = new THREE.FogExp2('#9dc3d8', 0.00085);
 
     const camera = new THREE.PerspectiveCamera(
       52,
       container.clientWidth / container.clientHeight,
       0.5,
-      2400
+      3200
     );
     camera.position.set(...OVERVIEW_CAMERA.pos);
 
@@ -89,7 +89,7 @@ export default function BhavnagarMap({
     controls.dampingFactor = 0.07;
     controls.maxPolarAngle = Math.PI * 0.46;
     controls.minDistance = 16;
-    controls.maxDistance = 560;
+    controls.maxDistance = 780;
     controls.update();
 
     // Cancel automatic camera fly-to if user grabs the controls
@@ -103,12 +103,12 @@ export default function BhavnagarMap({
     scene.add(hemi);
 
     const sun = new THREE.DirectionalLight('#fff2d6', 2.1);
-    sun.position.set(180, 240, 130);
+    sun.position.set(240, 320, 180);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.near = 20;
-    sun.shadow.camera.far = 650;
-    const d = 240;
+    sun.shadow.camera.far = 920;
+    const d = 340;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
@@ -198,7 +198,7 @@ export default function BhavnagarMap({
 
       // Project 3D pins to 2D screen coordinates with zoom-level LOD (Google Maps style)
       const camDist = camera.position.distanceTo(controls.target);
-      const isZoomedIn = camDist <= 165;
+      const isZoomedIn = camDist <= 230;
       const w = container.clientWidth;
       const h = container.clientHeight;
       for (const anchor of placeAnchors) {
@@ -226,8 +226,8 @@ export default function BhavnagarMap({
       }
 
       // Show 3D citizen houses & closest 25 @handle labels up to medium zoom
-      const showCitizenLabels = camDist <= 215;
-      citizenGroup.visible = camDist <= 240 || Boolean(highlightedCitizenRef.current);
+      const showCitizenLabels = camDist <= 265;
+      citizenGroup.visible = camDist <= 295 || Boolean(highlightedCitizenRef.current);
 
       const visibleCandidates = [];
       for (const ca of citizenAnchorsRef.current) {
@@ -468,7 +468,7 @@ export default function BhavnagarMap({
     }
 
     const startPlace = PLACES.find((p) => p.id === selectedIdRef.current && p.id !== 'nishkalank-mahadev');
-    sys.driveSystem.start(driveVehicle, startPlace?.x ?? 73.5, startPlace?.z ?? -33.1);
+    sys.driveSystem.start(driveVehicle, startPlace?.x ?? 102.9, startPlace?.z ?? -46.34);
 
     const keyMap = {
       KeyW: 'forward',
