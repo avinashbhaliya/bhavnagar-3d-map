@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { isOnRoadOrRiver } from './placementCheck.js';
 
-const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v));
-const smoothstep = (edge0, edge1, x) => {
+function clamp(v, min = 0, max = 1) {
+  return Math.min(max, Math.max(min, v));
+}
+
+function smoothstep(edge0, edge1, x) {
   const t = clamp((x - edge0) / (edge1 - edge0));
   return t * t * (3 - 2 * t);
-};
+}
 
 /**
  * Eastern coastline X coordinate as a function of Z (North to South),

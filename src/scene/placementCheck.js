@@ -88,27 +88,34 @@ function samplePolyline(pointsXZ, bypassTowns) {
   return sampled;
 }
 
-const ROAD_SEGMENTS = [
-  ...REAL_ROUTES.map((r) => samplePolyline(r.points, true)),
-  ...INTER_TALUKA_LINKS.map((pts) => samplePolyline(pts, true)),
-  samplePolyline(
-    [
-      [2.5, -116.0],
-      [12.0, -115.8],
-      [22.5, -116.2],
-      [30.5, -116.3],
-    ],
-    false
-  ),
-];
+let ROAD_SEGMENTS = null;
+let RIVER_SEGMENTS = null;
 
-const RIVER_SEGMENTS = RIVER_POLYLINES.map((pts) => samplePolyline(pts, false));
+function ensureSegments() {
+  if (ROAD_SEGMENTS && RIVER_SEGMENTS) return;
+  ROAD_SEGMENTS = [
+    ...REAL_ROUTES.map((r) => samplePolyline(r.points, true)),
+    ...INTER_TALUKA_LINKS.map((pts) => samplePolyline(pts, true)),
+    samplePolyline(
+      [
+        [2.5, -116.0],
+        [12.0, -115.8],
+        [22.5, -116.2],
+        [30.5, -116.3],
+      ],
+      false
+    ),
+  ];
+  RIVER_SEGMENTS = RIVER_POLYLINES.map((pts) => samplePolyline(pts, false));
+}
 
 export function isNearRiver(x, z, distThreshold = 2.6) {
+  ensureSegments();
   return distToSegmentsSq(x, z, RIVER_SEGMENTS) < distThreshold * distThreshold;
 }
 
 export function isOnRoadOrRiver(x, z, roadDist = 2.5, riverDist = 2.6) {
+  ensureSegments();
   if (distToSegmentsSq(x, z, ROAD_SEGMENTS) < roadDist * roadDist) return true;
   if (distToSegmentsSq(x, z, RIVER_SEGMENTS) < riverDist * riverDist) return true;
   return false;
@@ -139,6 +146,7 @@ function distToSegmentsSq(px, pz, polylines) {
  * lakes, dams, town center structures, and previously placed houses.
  */
 export function isClearForHouse(x, z, existingHouses = [], minHouseSpacing = 1.9) {
+  ensureSegments();
   // 1. Must be inland and above water
   if (x > getCoastX(z) - 3.2) return false;
   if (getTerrainHeight(x, z) < 0.7) return false;
