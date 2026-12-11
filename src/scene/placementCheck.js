@@ -17,12 +17,12 @@ export function deflectAroundTowns(x, z) {
     const dx = px - zone.x;
     const dz = pz - zone.z;
     const dist = Math.hypot(dx, dz);
-    const softR = zone.r + 3.5;
+    const softR = zone.r + 4.5;
     if (dist < softR) {
       const ang = dist > 0.01 ? Math.atan2(dz, dx) : Math.PI * 0.75;
-      const push = dist < zone.r ? zone.r : dist + (softR - dist) * 0.45;
-      px = zone.x + Math.cos(ang) * push;
-      pz = zone.z + Math.sin(ang) * push;
+      const push = dist < zone.r ? zone.r : zone.r + ((dist - zone.r) / (softR - zone.r)) * (softR - zone.r);
+      px = zone.x + Math.cos(ang) * Math.max(push, zone.r + 0.5);
+      pz = zone.z + Math.sin(ang) * Math.max(push, zone.r + 0.5);
     }
   }
   px = Math.min(px, getCoastX(pz) - 2.6);

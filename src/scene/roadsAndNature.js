@@ -164,9 +164,24 @@ export function createRoadsAndNature(scene) {
   const roadCurves = [];
   const nhCurves = [];
 
-  REAL_ROUTES.forEach((route) => {
+  const nh51Coastal = REAL_ROUTES.find((r) => r.id === 'nh51-coastal');
+  const nh51Mahuva = REAL_ROUTES.find((r) => r.id === 'nh51-mahuva');
+  const combinedRoutes = [
+    ...(nh51Coastal && nh51Mahuva
+      ? [
+          {
+            ...nh51Coastal,
+            id: 'nh51-full',
+            points: [...nh51Coastal.points.slice(0, -2), ...nh51Mahuva.points.slice(2)],
+          },
+        ]
+      : []),
+    ...REAL_ROUTES.filter((r) => r.id !== 'nh51-coastal' && r.id !== 'nh51-mahuva'),
+  ];
+
+  combinedRoutes.forEach((route) => {
     const isNH = route.kind === 'nh';
-    const segs = Math.max(70, route.points.length * 4);
+    const segs = Math.max(80, route.points.length * 4);
     const { mesh, curve } = buildTerrainRibbon(
       route.points,
       isNH ? 0.78 : 0.48,
@@ -184,25 +199,25 @@ export function createRoadsAndNature(scene) {
       group.add(stripe);
     }
 
-    // Add concrete bridge decks where a road crosses a river
+    // Add single clean concrete bridge deck where a road crosses a river
     let bridgeCooldown = 0;
-    for (let s = 0; s <= 60; s++) {
+    for (let s = 0; s <= 70; s++) {
       if (bridgeCooldown > 0) {
         bridgeCooldown--;
         continue;
       }
-      const ptOnRoad = curve.getPointAt(s / 60);
-      if (isNearRiver(ptOnRoad.x, ptOnRoad.z, 2.0)) {
-        const tan = curve.getTangentAt(s / 60);
+      const ptOnRoad = curve.getPointAt(s / 70);
+      if (isNearRiver(ptOnRoad.x, ptOnRoad.z, 1.8)) {
+        const tan = curve.getTangentAt(s / 70);
         const bridgeDeck = new THREE.Mesh(
-          new THREE.BoxGeometry(isNH ? 2.1 : 1.5, 0.35, 5.2),
+          new THREE.BoxGeometry(isNH ? 2.1 : 1.4, 0.35, 5.4),
           new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.75 })
         );
         bridgeDeck.position.set(ptOnRoad.x, Math.max(0.4, getTerrainHeight(ptOnRoad.x, ptOnRoad.z)) + 0.45, ptOnRoad.z);
         bridgeDeck.rotation.y = Math.atan2(tan.x, tan.z);
         bridgeDeck.castShadow = true;
         group.add(bridgeDeck);
-        bridgeCooldown = 8;
+        bridgeCooldown = 16;
       }
     }
   });
