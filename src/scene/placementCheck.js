@@ -51,13 +51,13 @@ export const DISTRICT_ROADS = [
     [-4, 24],
     [-16, 44],
     [-28, 36],
-    [-58, 56],
+    [-68, 56],
     [-98, 46],
     [-142, 32],
   ],
   // Palitana -> Jesar -> Mahuva
   [
-    [-58, 56],
+    [-68, 56],
     [-82, 92],
     [-98, 120],
     [-94, 174],
@@ -108,12 +108,13 @@ export const SAFARI_TRACK = [
 ];
 
 export const RIVER_POLYLINES = [
-  // Shatrunji River (1.4x)
+  // Shatrunji River (1.4x) — flows cleanly through Shetrunji Dam valley south of Shatrunjaya Hill
   [
-    [-179.2, 67.2],
-    [-109.2, 72.8],
-    [-44.8, 75.6],
-    [11.2, 92.4],
+    [-179.2, 74.0],
+    [-109.2, 76.0],
+    [-50.4, 75.6],
+    [-34.0, 86.0],
+    [11.2, 95.0],
     [61.6, 114.8],
     [126.0, 128.8],
   ],

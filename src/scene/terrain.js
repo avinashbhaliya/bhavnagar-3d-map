@@ -67,7 +67,14 @@ export function getTerrainHeight(x, z) {
 
   // Shatrunjaya Hill (Palitana) at (-36.12, 57.12)
   const dPalitana = Math.hypot(x + 36.12, z - 57.12);
-  h += 16.0 * Math.exp(-(dPalitana * dPalitana) / 520);
+  h += 16.0 * Math.exp(-(dPalitana * dPalitana) / 260);
+
+  // Shetrunji Dam & River Valley flattening (-50.4, 75.6) so river & dam stay flat below the hill
+  const dDam = Math.hypot(x + 48.0, z - 77.5);
+  if (dDam < 16) {
+    const flatBlend = 1 - smoothstep(8, 16, dDam);
+    h = h * (1 - flatBlend) + 2.35 * flatBlend;
+  }
 
   // Sihor Hills at (21.7, -26.6)
   const dSihor = Math.hypot(x - 21.7, z + 26.6);
