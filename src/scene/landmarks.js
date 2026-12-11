@@ -707,7 +707,7 @@ export function createLandmarks(scene) {
   {
     const talukas = PLACES.filter((p) => p.kind === 'taluka');
     const housesPerTaluka = 38;
-    const totalHouses = talukas.length * housesPerTaluka + 24;
+    const totalHouses = talukas.length * housesPerTaluka + 60;
 
     const wallGeo = new THREE.BoxGeometry(1, 1, 1);
     wallGeo.translate(0, 0.5, 0);
@@ -786,10 +786,10 @@ export function createLandmarks(scene) {
         [t.x - 1.4, t.z + 1.2],
       ];
       let placedForTaluka = 0;
-      const targetForTaluka = t.id === 'taluka-mahuva' ? 56 : housesPerTaluka;
-      for (let j = 0; j < 240 && placedForTaluka < targetForTaluka; j++) {
+      const targetForTaluka = t.id === 'taluka-mahuva' ? 88 : housesPerTaluka;
+      for (let j = 0; j < 360 && placedForTaluka < targetForTaluka; j++) {
         const a = rnd() * Math.PI * 2;
-        const r = 2.8 + Math.sqrt(rnd()) * (t.id === 'taluka-mahuva' ? 11.5 : 9.5);
+        const r = 2.8 + Math.sqrt(rnd()) * (t.id === 'taluka-mahuva' ? 14.5 : 9.5);
         const x = t.x + Math.cos(a) * r;
         const z = t.z + Math.sin(a) * r;
         if (!isClearForHouse(x, z, placedTownHouses, 1.85)) continue;
@@ -919,11 +919,49 @@ export function createLandmarks(scene) {
     // Lush Coconut Palm Groves along Mahuva Beach & Mahuva Town
     let pSeed = 515;
     const pRnd = () => ((pSeed = (pSeed * 1664525 + 1013904223) >>> 0) / 4294967296);
-    for (let i = 0; i < 30; i++) {
-      const pz = 154 + pRnd() * 32;
-      const px = -64 + pRnd() * 34;
+    for (let i = 0; i < 34; i++) {
+      const pz = 154 + pRnd() * 34;
+      const px = -66 + pRnd() * 36;
       addCoconutPalm(px, pz, 0.85 + pRnd() * 0.45);
     }
+
+    // Organized Coconut Vadi (Orchard Farms) around Mahuva ("Kashmir of Saurashtra")
+    const vadis = [
+      { ox: -68, oz: 152, rows: 4, cols: 6, step: 3.4 },
+      { ox: -32, oz: 148, rows: 4, cols: 5, step: 3.4 },
+    ];
+    vadis.forEach((vadi) => {
+      // Farm soil patch + small farmer hut (vadi ni ordi)
+      const vy = Math.max(0.4, getTerrainHeight(vadi.ox + 6, vadi.oz + 5));
+      const soil = new THREE.Mesh(
+        new THREE.BoxGeometry(vadi.cols * vadi.step + 2, 0.2, vadi.rows * vadi.step + 2),
+        new THREE.MeshStandardMaterial({ color: '#4d7c36', roughness: 0.92 })
+      );
+      soil.position.set(vadi.ox + (vadi.cols - 1) * vadi.step * 0.5, vy - 0.04, vadi.oz + (vadi.rows - 1) * vadi.step * 0.5);
+      beachGroup.add(soil);
+
+      const hut = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, 1.1, 1.6),
+        new THREE.MeshStandardMaterial({ color: '#f3e7d3', roughness: 0.85 })
+      );
+      hut.position.set(vadi.ox - 1.2, vy + 0.55, vadi.oz - 1.2);
+      beachGroup.add(hut);
+      const hutRoof = new THREE.Mesh(
+        new THREE.ConeGeometry(1.3, 0.7, 4),
+        new THREE.MeshStandardMaterial({ color: '#c95b3c', roughness: 0.8 })
+      );
+      hutRoof.rotation.y = Math.PI / 4;
+      hutRoof.position.set(vadi.ox - 1.2, vy + 1.4, vadi.oz - 1.2);
+      beachGroup.add(hutRoof);
+
+      for (let r = 0; r < vadi.rows; r++) {
+        for (let c = 0; c < vadi.cols; c++) {
+          const px = vadi.ox + c * vadi.step + (pRnd() - 0.5) * 0.4;
+          const pz = vadi.oz + r * vadi.step + (pRnd() - 0.5) * 0.4;
+          addCoconutPalm(px, pz, 0.95 + pRnd() * 0.35);
+        }
+      }
+    });
     // A few coconut palms along Koliyak / Ghogha coast too
     for (let i = 0; i < 8; i++) {
       const pz = 8 + i * 2.8;
