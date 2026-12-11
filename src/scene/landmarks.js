@@ -157,6 +157,34 @@ export function createLandmarks(scene) {
     }
     cityBlocks.count = count;
     root.add(cityBlocks);
+
+    // Mahuva Urban City Core (85 multi-story buildings so Mahuva feels like a big city!)
+    const mx = -63.84;
+    const mz = 238.84;
+    const mahuvaCityBlocks = new THREE.InstancedMesh(bGeo, bMat, 85);
+    mahuvaCityBlocks.castShadow = true;
+    let mCount = 0;
+    const placedMahuvaCity = [[mx, mz], [mx + 1.6, mz - 1.2], [mx - 1.4, mz + 1.2]];
+    for (let i = 0; i < 260 && mCount < 85; i++) {
+      const ang = rnd() * Math.PI * 2;
+      const rad = 3.2 + Math.sqrt(rnd()) * 11.5;
+      const bx = mx + Math.cos(ang) * rad;
+      const bz = mz + Math.sin(ang) * rad;
+      if (!isClearForHouse(bx, bz, placedMahuvaCity, 1.9)) continue;
+      const by = getTerrainHeight(bx, bz);
+
+      dummy.position.set(bx, by - 0.1, bz);
+      dummy.rotation.set(0, (rnd() - 0.5) * 0.4, 0);
+      dummy.scale.set(1.0 + rnd() * 1.2, 1.2 + rnd() * 2.2, 1.0 + rnd() * 1.2);
+      dummy.updateMatrix();
+      mahuvaCityBlocks.setMatrixAt(mCount, dummy.matrix);
+      mahuvaCityBlocks.setColorAt(mCount, col.set(palette[(rnd() * palette.length) | 0]));
+      placedMahuvaCity.push([bx, bz]);
+      occupiedCoords.push([bx, bz]);
+      mCount++;
+    }
+    mahuvaCityBlocks.count = mCount;
+    root.add(mahuvaCityBlocks);
   }
 
   // ==========================================
@@ -707,7 +735,7 @@ export function createLandmarks(scene) {
   {
     const talukas = PLACES.filter((p) => p.kind === 'taluka');
     const housesPerTaluka = 38;
-    const totalHouses = talukas.length * housesPerTaluka + 80;
+    const totalHouses = talukas.length * housesPerTaluka + 90;
 
     const wallGeo = new THREE.BoxGeometry(1, 1, 1);
     wallGeo.translate(0, 0.5, 0);
@@ -784,12 +812,13 @@ export function createLandmarks(scene) {
         [t.x, t.z],
         [t.x + 1.6, t.z - 1.2],
         [t.x - 1.4, t.z + 1.2],
+        ...(t.id === 'taluka-mahuva' ? occupiedCoords.filter(([ox, oz]) => Math.hypot(ox - t.x, oz - t.z) < 20) : []),
       ];
       let placedForTaluka = 0;
-      const targetForTaluka = t.id === 'taluka-mahuva' ? 105 : housesPerTaluka;
-      for (let j = 0; j < 480 && placedForTaluka < targetForTaluka; j++) {
+      const targetForTaluka = t.id === 'taluka-mahuva' ? 115 : housesPerTaluka;
+      for (let j = 0; j < 520 && placedForTaluka < targetForTaluka; j++) {
         const a = rnd() * Math.PI * 2;
-        const r = 2.6 + Math.sqrt(rnd()) * (t.id === 'taluka-mahuva' ? 12.8 : 9.5);
+        const r = t.id === 'taluka-mahuva' ? 6.0 + Math.sqrt(rnd()) * 14.5 : 2.8 + Math.sqrt(rnd()) * 9.5;
         const x = t.x + Math.cos(a) * r;
         const z = t.z + Math.sin(a) * r;
         if (!isClearForHouse(x, z, placedTownHouses, 1.85)) continue;
@@ -923,7 +952,7 @@ export function createLandmarks(scene) {
     for (let i = 0; i < 36; i++) {
       const pz = 224 + pRnd() * 38;
       const px = getCoastX(pz) - 3.2 - pRnd() * 7.0;
-      if (Math.hypot(px + 63.84, pz - 238.84) < 14.5) continue; // keep out of Mahuva town houses
+      if (Math.hypot(px + 63.84, pz - 238.84) < 21.5) continue; // keep out of Mahuva city & houses
       addCoconutPalm(px, pz, 0.85 + pRnd() * 0.45);
     }
 

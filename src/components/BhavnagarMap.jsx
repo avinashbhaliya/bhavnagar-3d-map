@@ -361,7 +361,8 @@ export default function BhavnagarMap({
       const idx = perTalukaCount[c.taluka] || 0;
       perTalukaCount[c.taluka] = idx + 1;
 
-      const baseR = c.taluka === 'taluka-bhavnagar' ? 23.5 : 13.8;
+      const baseR =
+        c.taluka === 'taluka-bhavnagar' ? 23.5 : c.taluka === 'taluka-mahuva' ? 21.5 : 13.8;
       let x = taluka.x + baseR;
       let z = taluka.z;
       for (let attempt = 0; attempt < 60; attempt++) {
