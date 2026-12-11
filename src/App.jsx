@@ -5,6 +5,7 @@ import { INITIAL_CITIZENS } from './data/citizens.js';
 import { supabase } from './lib/supabaseClient.js';
 import { generateStoryPoster } from './utils/shareCard.js';
 import { heliAudio } from './utils/heliAudio.js';
+import { vehicleAudio } from './utils/vehicleAudio.js';
 
 const STORAGE_KEY = 'bhavnagar_citizens_v1';
 
@@ -45,6 +46,7 @@ export default function App() {
   const [driveActive, setDriveActive] = useState(false);
   const [driveVehicle, setDriveVehicle] = useState('car');
   const [driveSpeed, setDriveSpeed] = useState(0);
+  const [driveMuted, setDriveMuted] = useState(false);
   const driveInputRef = useRef(null);
   const [storyBlobUrl, setStoryBlobUrl] = useState(null);
   const [storyBlob, setStoryBlob] = useState(null);
@@ -77,6 +79,22 @@ export default function App() {
   }, [heliActive]);
 
   useEffect(() => () => heliAudio.stop(), []);
+
+  useEffect(() => {
+    if (driveActive) {
+      vehicleAudio.start(driveVehicle);
+    } else {
+      vehicleAudio.stop();
+    }
+  }, [driveActive]);
+
+  useEffect(() => {
+    if (driveActive) {
+      vehicleAudio.setSpeed(driveSpeed, driveVehicle);
+    }
+  }, [driveSpeed, driveVehicle, driveActive]);
+
+  useEffect(() => () => vehicleAudio.stop(), []);
 
   useEffect(() => {
     if (supabase) return; // Use strict DB state when Supabase is connected
@@ -503,6 +521,18 @@ export default function App() {
             <button
               type="button"
               className="mini-add-btn"
+              onClick={() => {
+                const next = !driveMuted;
+                setDriveMuted(next);
+                vehicleAudio.setMuted(next);
+              }}
+              aria-label="Toggle vehicle sound"
+            >
+              {driveMuted ? '🔇' : '🔊'}
+            </button>
+            <button
+              type="button"
+              className="mini-add-btn"
               onClick={() => setDriveActive(false)}
             >
               ✕
@@ -537,7 +567,7 @@ export default function App() {
               onPointerLeave={() => driveInputRef.current?.('backward', false)}
               onPointerCancel={() => driveInputRef.current?.('backward', false)}
             >
-              🛑
+              ⬇️
             </button>
             <button
               type="button"
@@ -547,7 +577,7 @@ export default function App() {
               onPointerLeave={() => driveInputRef.current?.('forward', false)}
               onPointerCancel={() => driveInputRef.current?.('forward', false)}
             >
-              ⛽ {lang === 'gu' ? 'ચલાવો' : 'Go'}
+              ⬆️
             </button>
           </div>
         </div>
