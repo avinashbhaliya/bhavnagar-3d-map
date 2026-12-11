@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getCoastX, getTerrainHeight } from './terrain.js';
-import { isClearForHouse } from './placementCheck.js';
+import { isClearForHouse, isOnRoadOrRiver } from './placementCheck.js';
 import { createCityBuildingTextures, createHouseTextures } from './buildingTextures.js';
 import { PLACES } from '../data/bhavnagarData.js';
 
@@ -877,6 +877,7 @@ export function createLandmarks(scene) {
     const addCoconutPalm = (px, pz, scale = 1) => {
       const cx = getCoastX(pz);
       if (px > cx - 1.8) return;
+      if (isOnRoadOrRiver(px, pz, 2.6, 2.6)) return;
       const py = getTerrainHeight(px, pz);
       if (py < 0.35) return;
 

@@ -8,6 +8,7 @@ import {
   INTER_TALUKA_LINKS,
   RIVER_POLYLINES,
   isNearRiver,
+  isOnRoadOrRiver,
 } from './placementCheck.js';
 
 /**
@@ -383,6 +384,7 @@ export function createRoadsAndNature(scene) {
       if (Math.hypot(tx - 60, tz + 39) < 7.8) continue; // keep out of Bortalav Lake
       const ty = getTerrainHeight(tx, tz);
       if (ty < 0.8) continue;
+      if (isOnRoadOrRiver(tx, tz, 2.6, 2.8)) continue;
 
       const sc = 0.75 + rnd() * 0.85;
       dummy.position.set(tx, ty - 0.1, tz);
@@ -418,6 +420,7 @@ export function createRoadsAndNature(scene) {
     if (gx > getCoastX(gz) - 3) continue;
     const gy = getTerrainHeight(gx, gz);
     if (gy < 0.6) continue;
+    if (isOnRoadOrRiver(gx, gz, 2.4, 2.6)) continue;
     dummy.position.set(gx, gy - 0.05, gz);
     dummy.rotation.set((rnd() - 0.5) * 0.2, rnd() * Math.PI, (rnd() - 0.5) * 0.2);
     dummy.scale.set(1, 0.6 + rnd() * 0.9, 1);
@@ -463,6 +466,7 @@ export function createRoadsAndNature(scene) {
     if (ax > getCoastX(az) - 3.5) continue;
     const ay = getTerrainHeight(ax, az);
     if (ay < 0.7) continue;
+    if (isOnRoadOrRiver(ax, az, 2.8, 2.8)) continue;
 
     const sc = 0.85 + rnd() * 0.55;
     dummy.position.set(ax, ay - 0.05, az);

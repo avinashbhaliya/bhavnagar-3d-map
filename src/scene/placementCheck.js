@@ -108,6 +108,12 @@ export function isNearRiver(x, z, distThreshold = 2.6) {
   return distToSegmentsSq(x, z, RIVER_SEGMENTS) < distThreshold * distThreshold;
 }
 
+export function isOnRoadOrRiver(x, z, roadDist = 2.5, riverDist = 2.6) {
+  if (distToSegmentsSq(x, z, ROAD_SEGMENTS) < roadDist * roadDist) return true;
+  if (distToSegmentsSq(x, z, RIVER_SEGMENTS) < riverDist * riverDist) return true;
+  return false;
+}
+
 function distToSegmentsSq(px, pz, polylines) {
   let minSq = Infinity;
   for (const poly of polylines) {

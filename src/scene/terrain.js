@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isOnRoadOrRiver } from './placementCheck.js';
 
 const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v));
 const smoothstep = (edge0, edge1, x) => {
@@ -376,6 +377,7 @@ export function createTerrain(scene) {
 
     const y = getTerrainHeight(x, z);
     if (y < 1.0) continue;
+    if (isOnRoadOrRiver(x, z, 2.6, 2.8)) continue;
 
     const sc = 0.7 + rand() * 0.75;
     dummy.position.set(x, y - 0.1, z);
