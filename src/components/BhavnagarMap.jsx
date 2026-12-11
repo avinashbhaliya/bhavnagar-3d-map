@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createTerrain, getCoastX, getTerrainHeight } from '../scene/terrain.js';
 import { isClearForHouse } from '../scene/placementCheck.js';
+import { createHouseTextures } from '../scene/buildingTextures.js';
 import { createLandmarks } from '../scene/landmarks.js';
 import { createRoadsAndNature } from '../scene/roadsAndNature.js';
 import { createHelicopter } from '../scene/helicopter.js';
@@ -320,11 +321,20 @@ export default function BhavnagarMap({
     const beaconGeo = new THREE.SphereGeometry(0.24, 8, 6);
     beaconGeo.translate(0, 1.65, 0);
 
-    const houseBodyMat = new THREE.MeshStandardMaterial({ color: '#fff7ed', roughness: 0.75 });
+    const houseTex = createHouseTextures();
+    const houseBodyMat = new THREE.MeshStandardMaterial({
+      color: '#fff7ed',
+      map: houseTex.wallMap,
+      emissiveMap: houseTex.wallEmissive,
+      emissive: new THREE.Color('#ffcf70'),
+      emissiveIntensity: timeOfDay === 'night' ? 1.15 : timeOfDay === 'sunset' ? 0.5 : 0,
+      roughness: 0.78,
+    });
     const houseRoofMat = new THREE.MeshStandardMaterial({
       color: '#ec4899',
+      map: houseTex.roofMap,
       emissive: '#be185d',
-      emissiveIntensity: 0.35,
+      emissiveIntensity: 0.3,
       roughness: 0.45,
     });
     const beaconMat = new THREE.MeshStandardMaterial({
@@ -395,6 +405,15 @@ export default function BhavnagarMap({
   useEffect(() => {
     const sys = sceneSystemsRef.current;
     if (!sys.scene) return;
+    if (sys.scene) {
+      // Also update citizen house window glow if present
+      citizenGroupRef.current?.children.forEach((child) => {
+        if (child.material?.emissiveMap) {
+          child.material.emissiveIntensity =
+            timeOfDay === 'night' ? 1.15 : timeOfDay === 'sunset' ? 0.5 : 0;
+        }
+      });
+    }
     sys.terrain.setAtmosphere(timeOfDay);
     sys.landmarks.setTimeOfDay(timeOfDay);
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getTerrainHeight } from './terrain.js';
 import { isClearForHouse } from './placementCheck.js';
+import { createCityBuildingTextures, createHouseTextures } from './buildingTextures.js';
 import { PLACES } from '../data/bhavnagarData.js';
 
 function addShikhara(group, x, y, z, radius, height, mat, goldMat) {
@@ -38,12 +39,37 @@ export function createLandmarks(scene) {
   let roroFerry = null;
   let lighthouseBeam = null;
 
+  const cityTex = createCityBuildingTextures();
+  const houseTex = createHouseTextures();
+
   const marbleMat = new THREE.MeshStandardMaterial({ color: '#f5efe4', roughness: 0.55 });
   const creamStoneMat = new THREE.MeshStandardMaterial({ color: '#e6d7bd', roughness: 0.75 });
   const sandstoneMat = new THREE.MeshStandardMaterial({ color: '#d4b483', roughness: 0.8 });
   const goldMat = new THREE.MeshStandardMaterial({ color: '#f7c843', metalness: 0.75, roughness: 0.25 });
   const saffronMat = new THREE.MeshStandardMaterial({ color: '#ff7315', roughness: 0.6, side: THREE.DoubleSide });
   const concreteMat = new THREE.MeshStandardMaterial({ color: '#b5bac2', roughness: 0.85 });
+
+  const bMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: cityTex.map,
+    emissiveMap: cityTex.emissiveMap,
+    emissive: new THREE.Color('#ffcf70'),
+    emissiveIntensity: 0,
+    roughness: 0.82,
+  });
+  const wallMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: houseTex.wallMap,
+    emissiveMap: houseTex.wallEmissive,
+    emissive: new THREE.Color('#ffcf70'),
+    emissiveIntensity: 0,
+    roughness: 0.85,
+  });
+  const roofMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: houseTex.roofMap,
+    roughness: 0.8,
+  });
 
   // ==========================================
   // 1. BHAVNAGAR CITY + TAKHTESHWAR TEMPLE
@@ -93,10 +119,9 @@ export function createLandmarks(scene) {
     palace.add(pDome);
     root.add(palace);
 
-    // Urban City Blocks (InstancedMesh)
+    // Urban City Blocks (InstancedMesh with multi-story windows & doorways)
     const bGeo = new THREE.BoxGeometry(1, 1, 1);
     bGeo.translate(0, 0.5, 0);
-    const bMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 });
     const cityBlocks = new THREE.InstancedMesh(bGeo, bMat, 170);
     cityBlocks.castShadow = true;
 
@@ -686,12 +711,9 @@ export function createLandmarks(scene) {
 
     const wallGeo = new THREE.BoxGeometry(1, 1, 1);
     wallGeo.translate(0, 0.5, 0);
-    const roofGeo = new THREE.ConeGeometry(0.78, 0.48, 4);
+    const roofGeo = new THREE.ConeGeometry(0.82, 0.48, 4);
     roofGeo.rotateY(Math.PI / 4);
     roofGeo.translate(0, 1.24, 0);
-
-    const wallMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.82 });
 
     const wallMesh = new THREE.InstancedMesh(wallGeo, wallMat, totalHouses);
     const roofMesh = new THREE.InstancedMesh(roofGeo, roofMat, totalHouses);
@@ -806,6 +828,9 @@ export function createLandmarks(scene) {
       }
       goldMat.emissive.set(mode === 'night' ? '#b45309' : '#000000');
       goldMat.emissiveIntensity = mode === 'night' ? 0.55 : 0;
+      const winGlow = mode === 'night' ? 1.15 : mode === 'sunset' ? 0.5 : 0;
+      bMat.emissiveIntensity = winGlow;
+      wallMat.emissiveIntensity = winGlow;
     },
     update(time) {
       if (lighthouseBeam) {
