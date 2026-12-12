@@ -88,6 +88,7 @@ export function createDriveVehicle(scene) {
     tl.position.set(hx, 0.46, -1.36);
     carGroup.add(tl);
   }
+  carGroup.scale.setScalar(0.58);
   root.add(carGroup);
 
   // 2. Sleek Superbike (Ducati / Ninja style) + Tucked Rider Model
@@ -176,6 +177,7 @@ export function createDriveVehicle(scene) {
   visor.position.set(0, 1.29, 0.31);
   bikeGroup.add(visor);
 
+  bikeGroup.scale.setScalar(0.58);
   bikeGroup.visible = false;
   root.add(bikeGroup);
 
@@ -283,12 +285,13 @@ export function createDriveVehicle(scene) {
   const rightArmPivot = makeHumanArm(0.26, 1);
   personGroup.add(leftArmPivot, rightArmPivot);
 
+  personGroup.scale.setScalar(0.55);
   personGroup.visible = false;
   root.add(personGroup);
 
   // Soft ground contact shadow under player for crisp grounded look
   const contactShadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.42, 16),
+    new THREE.CircleGeometry(0.25, 16),
     new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.28, depthWrite: false })
   );
   contactShadow.rotation.x = -Math.PI / 2;
@@ -434,11 +437,11 @@ export function createDriveVehicle(scene) {
       // Rock-solid, jitter-free chase camera (decoupled from OrbitControls & jump bobbing)
       if (camera && controls) {
         if (isPerson && state.firstPerson) {
-          const eyePos = new THREE.Vector3(state.pos.x, state.pos.y + 1.72, state.pos.z);
+          const eyePos = new THREE.Vector3(state.pos.x, state.pos.y + 0.98, state.pos.z);
           const lookTarget = new THREE.Vector3(
-            eyePos.x + Math.sin(state.yaw) * 12,
-            eyePos.y - 0.35,
-            eyePos.z + Math.cos(state.yaw) * 12
+            eyePos.x + Math.sin(state.yaw) * 10,
+            eyePos.y - 0.2,
+            eyePos.z + Math.cos(state.yaw) * 10
           );
           if (!state.camInit) {
             state.camPos.copy(eyePos);
@@ -453,17 +456,17 @@ export function createDriveVehicle(scene) {
           controls.target.copy(state.camTarget);
           camera.lookAt(state.camTarget);
         } else {
-          const dist = isPerson ? 5.6 : 14;
-          const height = isPerson ? 2.85 : 7.5;
+          const dist = isPerson ? 3.5 : 9.0;
+          const height = isPerson ? 1.8 : 4.6;
           const desiredCam = new THREE.Vector3(
             state.pos.x - Math.sin(state.yaw) * dist,
             state.smoothY + height,
             state.pos.z - Math.cos(state.yaw) * dist
           );
           const lookAhead = new THREE.Vector3(
-            state.pos.x + Math.sin(state.yaw) * (isPerson ? 2.2 : 4),
-            state.smoothY + (isPerson ? 1.35 : 1.4),
-            state.pos.z + Math.cos(state.yaw) * (isPerson ? 2.2 : 4)
+            state.pos.x + Math.sin(state.yaw) * (isPerson ? 1.4 : 2.6),
+            state.smoothY + (isPerson ? 0.85 : 0.95),
+            state.pos.z + Math.cos(state.yaw) * (isPerson ? 1.4 : 2.6)
           );
           if (!state.camInit) {
             state.camPos.copy(desiredCam);

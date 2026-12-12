@@ -338,13 +338,13 @@ export default function BhavnagarMap({
 
     const perTalukaCount = {};
     const anchors = [];
-    const houseBodyGeo = new THREE.BoxGeometry(1.15, 0.9, 1.15);
-    houseBodyGeo.translate(0, 0.45, 0);
-    const houseRoofGeo = new THREE.ConeGeometry(0.96, 0.58, 4);
+    const houseBodyGeo = new THREE.BoxGeometry(1.65, 1.45, 1.65);
+    houseBodyGeo.translate(0, 0.725, 0);
+    const houseRoofGeo = new THREE.ConeGeometry(1.38, 0.85, 4);
     houseRoofGeo.rotateY(Math.PI / 4);
-    houseRoofGeo.translate(0, 1.18, 0);
-    const beaconGeo = new THREE.SphereGeometry(0.24, 8, 6);
-    beaconGeo.translate(0, 1.65, 0);
+    houseRoofGeo.translate(0, 1.88, 0);
+    const beaconGeo = new THREE.SphereGeometry(0.28, 8, 6);
+    beaconGeo.translate(0, 2.55, 0);
 
     const houseTex = createHouseTextures();
     const houseBodyMat = new THREE.MeshStandardMaterial({

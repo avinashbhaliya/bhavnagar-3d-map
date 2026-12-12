@@ -54,7 +54,7 @@ export function createPeople(scene) {
         rz: 1.5 + rnd() * 2.8,
         speed: 0.42 + rnd() * 0.5,
         phase: rnd() * Math.PI * 2,
-        scale: 0.92 + rnd() * 0.18,
+        scale: (0.92 + rnd() * 0.18) * 0.56,
         shirt: shirtPalette[(rnd() * shirtPalette.length) | 0],
         pant: pantPalette[(rnd() * pantPalette.length) | 0],
         skin: skinPalette[(rnd() * skinPalette.length) | 0],

@@ -147,7 +147,7 @@ export function createLandmarks(scene) {
 
       dummy.position.set(bx, by - 0.1, bz);
       dummy.rotation.set(0, (rnd() - 0.5) * 0.3, 0);
-      dummy.scale.set(1.0 + rnd() * 1.3, 0.8 + rnd() * 2.4, 1.0 + rnd() * 1.3);
+      dummy.scale.set(1.45 + rnd() * 1.7, 1.4 + rnd() * 3.4, 1.45 + rnd() * 1.7);
       dummy.updateMatrix();
       cityBlocks.setMatrixAt(count, dummy.matrix);
       cityBlocks.setColorAt(count, col.set(palette[(rnd() * palette.length) | 0]));
@@ -175,7 +175,7 @@ export function createLandmarks(scene) {
 
       dummy.position.set(bx, by - 0.1, bz);
       dummy.rotation.set(0, (rnd() - 0.5) * 0.4, 0);
-      dummy.scale.set(1.0 + rnd() * 1.2, 1.2 + rnd() * 2.2, 1.0 + rnd() * 1.2);
+      dummy.scale.set(1.45 + rnd() * 1.6, 1.8 + rnd() * 3.2, 1.45 + rnd() * 1.6);
       dummy.updateMatrix();
       mahuvaCityBlocks.setMatrixAt(mCount, dummy.matrix);
       mahuvaCityBlocks.setColorAt(mCount, col.set(palette[(rnd() * palette.length) | 0]));
@@ -923,9 +923,9 @@ export function createLandmarks(scene) {
         if (!isClearForHouse(x, z, placedTownHouses, 1.85)) continue;
         const y = getTerrainHeight(x, z);
 
-        const w = 0.85 + rnd() * 0.95;
-        const d = 0.85 + rnd() * 0.95;
-        const h = 0.75 + rnd() * 1.55;
+        const w = 1.3 + rnd() * 1.2;
+        const d = 1.3 + rnd() * 1.2;
+        const h = 1.3 + rnd() * 2.1;
 
         dummy.position.set(x, y - 0.1, z);
         dummy.rotation.set(0, (rnd() - 0.5) * 0.6, 0);
