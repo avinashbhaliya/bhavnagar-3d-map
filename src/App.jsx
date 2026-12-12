@@ -44,9 +44,15 @@ export default function App() {
   const [heliInfo, setHeliInfo] = useState(null);
   const [heliMuted, setHeliMuted] = useState(false);
   const [driveActive, setDriveActive] = useState(false);
-  const [driveVehicle, setDriveVehicle] = useState('car');
+  const [driveVehicle, setDriveVehicle] = useState('person');
   const [firstPerson, setFirstPerson] = useState(false);
   const [sprintOn, setSprintOn] = useState(false);
+  const [joyKnob, setJoyKnob] = useState({ x: 0, y: 0 });
+  const joyDragRef = useRef({ active: false, pointerId: null, cx: 0, cy: 0 });
+  const heliActiveRef = useRef(false);
+  heliActiveRef.current = heliActive;
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
   const [driveSpeed, setDriveSpeed] = useState(0);
   const [driveMuted, setDriveMuted] = useState(false);
   const driveInputRef = useRef(null);
@@ -145,6 +151,17 @@ export default function App() {
       clearInterval(pollTimer);
       supabase.removeChannel(channel);
     };
+  }, []);
+
+  // Show normal 3D map overview for 5 seconds, then auto-transition into Walk mode on a normal road
+  useEffect(() => {
+    const walkIntroTimer = setTimeout(() => {
+      if (!heliActiveRef.current && !selectedIdRef.current) {
+        setDriveVehicle('person');
+        setDriveActive(true);
+      }
+    }, 5000);
+    return () => clearTimeout(walkIntroTimer);
   }, []);
 
   // Show "Build a house in your name" prompt 10 seconds after opening (optional, skippable)
@@ -502,33 +519,33 @@ export default function App() {
         </div>
       )}
 
-      {/* Live Drive Mode HUD & Touch Controls */}
+      {/* Live Walk / Drive Mode HUD, Virtual Joystick & Action Buttons */}
       {driveActive && (
-        <div className="drive-hud">
-          <div className="drive-top-row">
-            <button
-              type="button"
-              className={`mini-info-btn ${driveVehicle === 'car' ? 'active' : ''}`}
-              onClick={() => setDriveVehicle('car')}
-            >
-              🚗 Car
-            </button>
-            <button
-              type="button"
-              className={`mini-info-btn ${driveVehicle === 'bike' ? 'active' : ''}`}
-              onClick={() => setDriveVehicle('bike')}
-            >
-              🏍️ Bike
-            </button>
-            <button
-              type="button"
-              className={`mini-info-btn ${driveVehicle === 'person' ? 'active' : ''}`}
-              onClick={() => setDriveVehicle('person')}
-            >
-              🚶 Walk
-            </button>
-            {driveVehicle === 'person' && (
-              <>
+        <>
+          <div className="drive-hud">
+            <div className="drive-top-row">
+              <button
+                type="button"
+                className={`mini-info-btn ${driveVehicle === 'person' ? 'active' : ''}`}
+                onClick={() => setDriveVehicle('person')}
+              >
+                🚶 Walk
+              </button>
+              <button
+                type="button"
+                className={`mini-info-btn ${driveVehicle === 'car' ? 'active' : ''}`}
+                onClick={() => setDriveVehicle('car')}
+              >
+                🚗 Car
+              </button>
+              <button
+                type="button"
+                className={`mini-info-btn ${driveVehicle === 'bike' ? 'active' : ''}`}
+                onClick={() => setDriveVehicle('bike')}
+              >
+                🏍️ Bike
+              </button>
+              {driveVehicle === 'person' && (
                 <button
                   type="button"
                   className={`mini-info-btn ${firstPerson ? 'active' : ''}`}
@@ -537,105 +554,121 @@ export default function App() {
                 >
                   {firstPerson ? '👁️ 1st' : '🎥 3rd'}
                 </button>
+              )}
+              {driveVehicle !== 'person' && (
                 <button
                   type="button"
-                  className={`mini-info-btn ${sprintOn ? 'active' : ''}`}
+                  className="mini-add-btn"
                   onClick={() => {
-                    const next = !sprintOn;
-                    setSprintOn(next);
-                    driveInputRef.current?.('sprint', next);
+                    const next = !driveMuted;
+                    setDriveMuted(next);
+                    vehicleAudio.setMuted(next);
                   }}
+                  aria-label="Toggle vehicle sound"
                 >
-                  🏃
+                  {driveMuted ? '🔇' : '🔊'}
                 </button>
-              </>
-            )}
-            <strong className="speed-pill">{driveSpeed} km/h</strong>
-            <button
-              type="button"
-              className="mini-add-btn"
-              onClick={() => {
-                const next = !driveMuted;
-                setDriveMuted(next);
-                vehicleAudio.setMuted(next);
-              }}
-              aria-label="Toggle vehicle sound"
-            >
-              {driveMuted ? '🔇' : '🔊'}
-            </button>
-            <button
-              type="button"
-              className="mini-add-btn"
-              onClick={() => setDriveActive(false)}
-            >
-              ✕
-            </button>
-          </div>
-          <div className="drive-controls-row">
-            <button
-              type="button"
-              className="drive-pad-btn"
-              onPointerDown={() => driveInputRef.current?.('left', true)}
-              onPointerUp={() => driveInputRef.current?.('left', false)}
-              onPointerLeave={() => driveInputRef.current?.('left', false)}
-              onPointerCancel={() => driveInputRef.current?.('left', false)}
-            >
-              ◀️
-            </button>
-            <button
-              type="button"
-              className="drive-pad-btn"
-              onPointerDown={() => driveInputRef.current?.('right', true)}
-              onPointerUp={() => driveInputRef.current?.('right', false)}
-              onPointerLeave={() => driveInputRef.current?.('right', false)}
-              onPointerCancel={() => driveInputRef.current?.('right', false)}
-            >
-              ▶️
-            </button>
-            <button
-              type="button"
-              className="drive-pad-btn brake"
-              onPointerDown={() => driveInputRef.current?.('backward', true)}
-              onPointerUp={() => driveInputRef.current?.('backward', false)}
-              onPointerLeave={() => driveInputRef.current?.('backward', false)}
-              onPointerCancel={() => driveInputRef.current?.('backward', false)}
-            >
-              ⬇️
-            </button>
-            <button
-              type="button"
-              className="drive-pad-btn gas"
-              onPointerDown={() => driveInputRef.current?.('forward', true)}
-              onPointerUp={() => driveInputRef.current?.('forward', false)}
-              onPointerLeave={() => driveInputRef.current?.('forward', false)}
-              onPointerCancel={() => driveInputRef.current?.('forward', false)}
-            >
-              ⬆️
-            </button>
-            {driveVehicle === 'person' && (
+              )}
               <button
                 type="button"
-                className="drive-pad-btn"
-                onPointerDown={() => driveInputRef.current?.('jump', true)}
-                onPointerUp={() => driveInputRef.current?.('jump', false)}
-                onPointerLeave={() => driveInputRef.current?.('jump', false)}
-                onPointerCancel={() => driveInputRef.current?.('jump', false)}
+                className="mini-add-btn"
+                onClick={() => setDriveActive(false)}
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+
+          {/* Bottom-Left Touch Virtual Joystick */}
+          <div
+            className="virtual-joystick"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const rect = e.currentTarget.getBoundingClientRect();
+              const cx = rect.left + rect.width / 2;
+              const cy = rect.top + rect.height / 2;
+              joyDragRef.current = { active: true, pointerId: e.pointerId, cx, cy };
+              const maxR = 34;
+              const dx = e.clientX - cx;
+              const dy = e.clientY - cy;
+              const dist = Math.hypot(dx, dy);
+              const clamped = dist > maxR ? maxR / dist : 1;
+              const kx = dx * clamped;
+              const ky = dy * clamped;
+              setJoyKnob({ x: kx, y: ky });
+              driveInputRef.current?.setJoystick?.(kx / maxR, -ky / maxR);
+            }}
+            onPointerMove={(e) => {
+              if (!joyDragRef.current.active || joyDragRef.current.pointerId !== e.pointerId) return;
+              const { cx, cy } = joyDragRef.current;
+              const maxR = 34;
+              const dx = e.clientX - cx;
+              const dy = e.clientY - cy;
+              const dist = Math.hypot(dx, dy);
+              const clamped = dist > maxR ? maxR / dist : 1;
+              const kx = dx * clamped;
+              const ky = dy * clamped;
+              setJoyKnob({ x: kx, y: ky });
+              driveInputRef.current?.setJoystick?.(kx / maxR, -ky / maxR);
+            }}
+            onPointerUp={(e) => {
+              if (joyDragRef.current.pointerId !== e.pointerId) return;
+              joyDragRef.current.active = false;
+              setJoyKnob({ x: 0, y: 0 });
+              driveInputRef.current?.setJoystick?.(0, 0);
+            }}
+            onPointerCancel={() => {
+              joyDragRef.current.active = false;
+              setJoyKnob({ x: 0, y: 0 });
+              driveInputRef.current?.setJoystick?.(0, 0);
+            }}
+          >
+            <div
+              className="joystick-thumb"
+              style={{ transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)` }}
+            />
+          </div>
+
+          {/* Bottom-Right Action Buttons (Run & Jump in Walk mode) */}
+          {driveVehicle === 'person' && (
+            <div className="drive-action-cluster">
+              <button
+                type="button"
+                className={`action-circle-btn ${sprintOn ? 'active' : ''}`}
+                onClick={() => {
+                  const next = !sprintOn;
+                  setSprintOn(next);
+                  driveInputRef.current?.setInput?.('sprint', next);
+                }}
+                aria-label="Toggle Sprint"
+              >
+                🏃
+              </button>
+              <button
+                type="button"
+                className="action-circle-btn jump"
+                onPointerDown={() => driveInputRef.current?.setInput?.('jump', true)}
+                onPointerUp={() => driveInputRef.current?.setInput?.('jump', false)}
+                onPointerCancel={() => driveInputRef.current?.setInput?.('jump', false)}
+                aria-label="Jump"
               >
                 ⏫
               </button>
-            )}
-          </div>
-        </div>
+            </div>
+          )}
+        </>
       )}
 
-      {/* Mobile Places Toggle Button */}
-      <button
-        type="button"
-        className="mobile-places-toggle"
-        onClick={() => setMobileListOpen((o) => !o)}
-      >
-        📍 {lang === 'gu' ? `સ્થળો (${PLACES.length})` : `Places (${PLACES.length})`}
-      </button>
+      {/* Mobile Places Toggle Button (hidden while Walk/Drive HUD is active) */}
+      {!driveActive && (
+        <button
+          type="button"
+          className="mobile-places-toggle"
+          onClick={() => setMobileListOpen((o) => !o)}
+        >
+          📍 {lang === 'gu' ? `સ્થળો (${PLACES.length})` : `Places (${PLACES.length})`}
+        </button>
+      )}
 
       {/* Left Places Drawer */}
       <aside className={`places-panel ${mobileListOpen ? 'mobile-open' : ''}`}>

@@ -244,7 +244,7 @@ export function createDriveVehicle(scene) {
   root.add(personGroup);
 
   // Input state
-  const input = { forward: false, backward: false, left: false, right: false, sprint: false, jump: false };
+  const input = { forward: false, backward: false, left: false, right: false, sprint: false, jump: false, joyX: 0, joyY: 0 };
   const state = {
     active: false,
     vehicle: 'car', // 'car' | 'bike' | 'person'
@@ -264,10 +264,11 @@ export function createDriveVehicle(scene) {
   };
 
   return {
-    start(vehicle = 'car', startX = 73.5, startZ = -33.1) {
+    start(vehicle = 'car', startX = 125.5, startZ = -28, startYaw = 2.75) {
       state.active = true;
       state.vehicle = vehicle;
       state.pos.set(startX, Math.max(0.5, getTerrainHeight(startX, startZ)), startZ);
+      state.yaw = startYaw;
       state.speed = 0;
       state.jumpY = 0;
       state.jumpVy = 0;
@@ -300,6 +301,10 @@ export function createDriveVehicle(scene) {
         input[key] = val;
       }
     },
+    setJoystick(x, y) {
+      input.joyX = Math.max(-1, Math.min(1, x));
+      input.joyY = Math.max(-1, Math.min(1, y));
+    },
     update(dt, camera, controls) {
       if (!state.active) return null;
 
@@ -307,11 +312,18 @@ export function createDriveVehicle(scene) {
       const maxSpeed = isPerson ? (input.sprint ? 18 : 10) : state.vehicle === 'bike' ? 32 : 26;
       const accel = isPerson ? 36 : state.vehicle === 'bike' ? 28 : 22;
 
-      if (input.forward) state.speed = Math.min(maxSpeed, state.speed + accel * dt);
-      else if (input.backward) state.speed = Math.max(isPerson ? -6 : -10, state.speed - accel * 1.1 * dt);
-      else state.speed *= Math.exp((isPerson ? -10 : -3.2) * dt);
+      const fwdInput = Math.max(-1, Math.min(1, (input.forward ? 1 : 0) - (input.backward ? 1 : 0) + input.joyY));
+      if (fwdInput > 0.08) {
+        const targetSpd = maxSpeed * fwdInput;
+        state.speed = state.speed < targetSpd ? Math.min(targetSpd, state.speed + accel * dt) : targetSpd;
+      } else if (fwdInput < -0.08) {
+        const revMax = (isPerson ? 6 : 10) * Math.abs(fwdInput);
+        state.speed = Math.max(-revMax, state.speed - accel * 1.1 * dt);
+      } else {
+        state.speed *= Math.exp((isPerson ? -10 : -3.2) * dt);
+      }
 
-      const steerDir = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+      const steerDir = Math.max(-1, Math.min(1, (input.left ? 1 : 0) - (input.right ? 1 : 0) - input.joyX));
       if (isPerson) {
         state.yaw += steerDir * 2.5 * dt;
       } else if (Math.abs(state.speed) > 0.3) {

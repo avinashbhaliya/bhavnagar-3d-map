@@ -482,7 +482,10 @@ export default function BhavnagarMap({
     const sys = sceneSystemsRef.current;
     if (!sys.driveSystem) return;
     if (driveInputRef) {
-      driveInputRef.current = (k, v) => sys.driveSystem.setInput(k, v);
+      driveInputRef.current = {
+        setInput: (k, v) => sys.driveSystem.setInput(k, v),
+        setJoystick: (x, y) => sys.driveSystem.setJoystick(x, y),
+      };
     }
     if (!driveActive) {
       sys.driveSystem.stop();
@@ -490,7 +493,10 @@ export default function BhavnagarMap({
     }
 
     const startPlace = PLACES.find((p) => p.id === selectedIdRef.current && p.id !== 'nishkalank-mahadev');
-    sys.driveSystem.start(driveVehicle, startPlace?.x ?? 102.9, startPlace?.z ?? -46.34);
+    const sx = startPlace ? startPlace.x : 125.5;
+    const sz = startPlace ? startPlace.z : -28.0;
+    const syaw = startPlace ? Math.PI : 2.75;
+    sys.driveSystem.start(driveVehicle, sx, sz, syaw);
 
     const keyMap = {
       KeyW: 'forward',
