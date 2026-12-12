@@ -222,6 +222,24 @@ export function getRoadSurfaceOffset(x, z) {
   return 0;
 }
 
+export function getShatrunjayaSurfaceOffset(x, z) {
+  // Summit marble courtyard
+  if (Math.hypot(x + 36.12, z - 57.12) <= 7.8) return 0.30;
+  // Walkable stone Ghat steps from (-31.32, 52.32) to (-21.72, 42.72)
+  const ax = -31.32;
+  const az = 52.32;
+  const vx = 9.6;
+  const vz = -9.6;
+  const lenSq = vx * vx + vz * vz;
+  const t = ((x - ax) * vx + (z - az) * vz) / lenSq;
+  if (t >= -0.05 && t <= 1.05) {
+    const px = ax + Math.max(0, Math.min(1, t)) * vx;
+    const pz = az + Math.max(0, Math.min(1, t)) * vz;
+    if (Math.hypot(x - px, z - pz) <= 1.55) return 0.26;
+  }
+  return 0;
+}
+
 function distToSegmentsSq(px, pz, polylines) {
   let minSq = Infinity;
   for (const poly of polylines) {

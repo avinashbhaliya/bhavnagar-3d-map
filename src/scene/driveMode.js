@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getBankTerrainHeight, getCoastX, getTerrainHeight } from './terrain.js';
-import { getRiverFlowAt, getRoadSurfaceOffset } from './placementCheck.js';
+import { getRiverFlowAt, getRoadSurfaceOffset, getShatrunjayaSurfaceOffset } from './placementCheck.js';
 
 /**
  * Lightweight 3D Arcade Drive Mode (Car or Bike) across Bhavnagar District.
@@ -521,11 +521,12 @@ export function createDriveVehicle(scene) {
         bridgeLift = (1 - bt * bt * (3 - 2 * bt)) * 0.34;
       }
       const bankH = Math.max(0.3, getBankTerrainHeight(clampedX, resolvedZ));
+      const shatrunjayaOff = getShatrunjayaSurfaceOffset(clampedX, resolvedZ);
       const baseH = roadOff > 0
         ? bankH + roadOff + bridgeLift
         : inWater
           ? Math.max(0.15, bankH - 0.68)
-          : Math.max(0.3, getTerrainHeight(clampedX, resolvedZ));
+          : Math.max(0.3, getTerrainHeight(clampedX, resolvedZ)) + shatrunjayaOff;
       const groundY = baseH;
 
       if (isPerson) {

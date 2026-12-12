@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getCoastX, getTerrainHeight } from './terrain.js';
-import { getRoadSurfaceOffset } from './placementCheck.js';
+import { getRoadSurfaceOffset, getShatrunjayaSurfaceOffset } from './placementCheck.js';
 
 /**
  * Populates towns, beaches, temples, and ports across Bhavnagar district
@@ -171,7 +171,10 @@ export function createPeople(scene) {
         }
       }
 
-      const py = Math.max(0.25, getTerrainHeight(px, pz)) + getRoadSurfaceOffset(px, pz);
+      const py =
+        Math.max(0.25, getTerrainHeight(px, pz)) +
+        getRoadSurfaceOffset(px, pz) +
+        getShatrunjayaSurfaceOffset(px, pz);
       const stride = Math.sin(t * 8.5) * 0.4;
       const bob = Math.abs(Math.sin(t * 8.5)) * 0.035;
       const sc = p.scale;

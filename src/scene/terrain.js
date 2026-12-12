@@ -271,6 +271,11 @@ export function createTerrain(scene) {
   westMainland.position.set(-1180, 2.5, 100);
   scene.add(westMainland);
 
+  const eastMainland = new THREE.Mesh(new THREE.PlaneGeometry(1400, 2800), outerLandMat);
+  eastMainland.rotation.x = -Math.PI / 2;
+  eastMainland.position.set(1250, 2.3, 100);
+  scene.add(eastMainland);
+
   // 3. Gulf of Khambhat Animated Water Plane
   const waterGeo = new THREE.PlaneGeometry(1350, 1350, 1, 1);
   waterGeo.rotateX(-Math.PI / 2);

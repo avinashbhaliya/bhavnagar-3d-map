@@ -304,19 +304,19 @@ export function createLandmarks(scene) {
       obstacles.push({ x: px + tx, z: pz + tz, r: rad * 1.1 });
     });
 
-    // Walkable Stepped Ghat with Side Parapets, Chhatri Pavilions & Taleti Gate
-    const ghatSteps = 22;
+    // Walkable Stepped Ghat with Side Parapets, Grounded Chhatri Pavilions & Taleti Gate
+    const ghatSteps = 24;
     for (let s = 0; s < ghatSteps; s++) {
       const t = s / (ghatSteps - 1);
-      const sx = px + 4.8 + t * 8.6;
-      const sz = pz - 4.8 - t * 8.6;
+      const sx = px + 4.8 + t * 9.6;
+      const sz = pz - 4.8 - t * 9.6;
       const sy = getTerrainHeight(sx, sz);
 
       const stepGroup = new THREE.Group();
       stepGroup.position.set(sx, sy + 0.06, sz);
       stepGroup.rotation.y = -Math.PI / 4;
 
-      const tread = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.36, 0.95), creamStoneMat);
+      const tread = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.38, 0.95), creamStoneMat);
       tread.receiveShadow = true;
       stepGroup.add(tread);
 
@@ -326,22 +326,22 @@ export function createLandmarks(scene) {
         stepGroup.add(parapet);
       }
 
-      // 2 Rest Pavilions (Chhatris) along the climb
-      if (s === 8 || s === 15) {
+      // 2 Grounded Rest Pavilions (Chhatris) anchored solidly into the hill slope
+      if (s === 8 || s === 16) {
         const pav = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), marbleMat);
-        pav.position.set(1.6, 1.05, 0);
+        pav.position.set(1.6, 0.95, 0);
         stepGroup.add(pav);
-        const pavBase = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.9, 6), sandstoneMat);
-        pavBase.position.set(1.6, 0.55, 0);
+        const pavBase = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 2.2, 8), sandstoneMat);
+        pavBase.position.set(1.6, -0.15, 0);
         stepGroup.add(pavBase);
       }
 
       root.add(stepGroup);
     }
 
-    // Taleti Entrance Arch at the foot of the hill
-    const tx0 = px + 13.8;
-    const tz0 = pz - 13.8;
+    // Taleti Entrance Arch cleanly at the bottom of the Ghat on flat ground
+    const tx0 = px + 14.9;
+    const tz0 = pz - 14.9;
     const ty0 = getTerrainHeight(tx0, tz0);
     const taleti = new THREE.Group();
     taleti.position.set(tx0, ty0, tz0);
