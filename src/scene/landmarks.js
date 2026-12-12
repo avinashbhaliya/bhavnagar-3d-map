@@ -198,51 +198,165 @@ export function createLandmarks(scene) {
   }
 
   // ==========================================
-  // 2. PALITANA · SHATRUNJAYA HILLS TEMPLES
+  // 2. PALITANA · SHATRUNJAYA HILLS TEMPLES (AUTHENTIC TUK & GHAT)
   // ==========================================
   {
     const px = -36.12;
     const pz = 57.12;
     const py = getTerrainHeight(px, pz);
     const palGroup = new THREE.Group();
-    palGroup.position.set(px, py - 0.5, pz);
+    palGroup.position.set(px, py - 0.2, pz);
 
-    // Fortified hilltop terrace
-    const fort = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 9.8, 1.8, 16), creamStoneMat);
-    fort.position.y = 0.5;
-    fort.castShadow = true;
-    palGroup.add(fort);
+    // Clean marble courtyard floor sitting flush on the summit plateau
+    const courtyard = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.8, 0.55, 20), marbleMat);
+    courtyard.position.y = 0.2;
+    courtyard.receiveShadow = true;
+    palGroup.add(courtyard);
 
-    // Main central Adinath Temple
-    const base = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.4, 5.2), marbleMat);
-    base.position.y = 2.5;
+    // Crenellated sandstone Fortified Tuk Wall around summit (with Ram Pol opening at NE ghat)
+    const fortR = 7.35;
+    const wallSegs = 20;
+    const gateAngle = -Math.PI / 4; // faces NE toward Palitana City & Taleti
+    for (let i = 0; i < wallSegs; i++) {
+      const a = (i / wallSegs) * Math.PI * 2;
+      const diff = Math.atan2(Math.sin(a - gateAngle), Math.cos(a - gateAngle));
+      if (Math.abs(diff) < 0.22) continue; // Ram Pol entrance opening
+
+      const wx = Math.cos(a) * fortR;
+      const wz = Math.sin(a) * fortR;
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(2.45, 1.35, 0.52), creamStoneMat);
+      seg.position.set(wx, 0.85, wz);
+      seg.rotation.y = -a + Math.PI / 2;
+      seg.castShadow = true;
+      palGroup.add(seg);
+
+      // Bastion merlon cap
+      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.36, 0.58), sandstoneMat);
+      merlon.position.set(wx, 1.65, wz);
+      merlon.rotation.y = -a + Math.PI / 2;
+      palGroup.add(merlon);
+    }
+
+    // Ram Pol Fort Entrance Gatehouse at top of the Ghat
+    const gx = Math.cos(gateAngle) * fortR;
+    const gz = Math.sin(gateAngle) * fortR;
+    const gateGroup = new THREE.Group();
+    gateGroup.position.set(gx, 0.45, gz);
+    gateGroup.rotation.y = -gateAngle + Math.PI / 2;
+    for (const pxOff of [-1.05, 1.05]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.2, 0.7), sandstoneMat);
+      pillar.position.set(pxOff, 1.0, 0);
+      gateGroup.add(pillar);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.55, 0.85), creamStoneMat);
+    lintel.position.set(0, 2.1, 0);
+    gateGroup.add(lintel);
+    const gateDome = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), marbleMat);
+    gateDome.position.set(0, 2.38, 0);
+    gateGroup.add(gateDome);
+    palGroup.add(gateGroup);
+
+    // Grand Central Adinath Temple (Plinth + Mandapa Dome + Tall Shikhara + Saffron Flag)
+    const base = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.5, 3.8), marbleMat);
+    base.position.y = 1.15;
+    base.castShadow = true;
     palGroup.add(base);
-    addShikhara(palGroup, 0, 3.7, 0, 2.0, 6.8, marbleMat, goldMat);
 
-    // Cluster of surrounding Jain temples on the summit
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const tx = Math.cos(a) * 5.6;
-      const tz = Math.sin(a) * 5.6;
-      const subBase = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4, 2.2), marbleMat);
-      subBase.position.set(tx, 1.8, tz);
+    const mandapa = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 2.0), creamStoneMat);
+    mandapa.position.set(1.6, 0.95, -1.6);
+    mandapa.rotation.y = Math.PI / 4;
+    palGroup.add(mandapa);
+    const mandapaDome = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), marbleMat);
+    mandapaDome.position.set(1.6, 1.5, -1.6);
+    palGroup.add(mandapaDome);
+
+    addShikhara(palGroup, 0, 1.9, 0, 1.65, 6.2, marbleMat, goldMat);
+
+    const tPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), goldMat);
+    tPole.position.set(0, 8.8, 0);
+    palGroup.add(tPole);
+    const tFlag = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55), saffronMat);
+    tFlag.position.set(0.55, 9.2, 0);
+    palGroup.add(tFlag);
+
+    // Clustered Ornate Jain Temples inside the Tuk (clear of central walkway)
+    const templeSpecs = [
+      [-4.2, -2.0, 1.0, 3.4, true],
+      [-4.6, 1.6, 0.95, 3.0, false],
+      [-2.2, 4.4, 1.05, 3.8, true],
+      [1.8, 4.6, 0.9, 2.9, false],
+      [4.5, 2.1, 1.0, 3.5, true],
+      [4.4, -1.5, 0.85, 2.7, false],
+      [1.5, -4.7, 0.95, 3.2, true],
+      [-1.8, -4.5, 0.9, 3.1, false],
+      [-3.1, -3.4, 0.72, 2.3, true],
+      [3.3, 3.4, 0.75, 2.4, false],
+    ];
+    templeSpecs.forEach(([tx, tz, rad, shH, isCream]) => {
+      const mat = isCream ? creamStoneMat : marbleMat;
+      const subBase = new THREE.Mesh(new THREE.BoxGeometry(rad * 2.1, 1.1, rad * 2.1), mat);
+      subBase.position.set(tx, 0.95, tz);
+      subBase.castShadow = true;
       palGroup.add(subBase);
-      addShikhara(palGroup, tx, 2.5, tz, 0.9, 3.2 + (i % 2) * 0.7, marbleMat, goldMat);
-      obstacles.push({ x: px + tx, z: pz + tz, r: 1.15 });
+      addShikhara(palGroup, tx, 1.5, tz, rad * 0.88, shH, mat, goldMat);
+      obstacles.push({ x: px + tx, z: pz + tz, r: rad * 1.1 });
+    });
+
+    // Walkable Stepped Ghat with Side Parapets, Chhatri Pavilions & Taleti Gate
+    const ghatSteps = 22;
+    for (let s = 0; s < ghatSteps; s++) {
+      const t = s / (ghatSteps - 1);
+      const sx = px + 4.8 + t * 8.6;
+      const sz = pz - 4.8 - t * 8.6;
+      const sy = getTerrainHeight(sx, sz);
+
+      const stepGroup = new THREE.Group();
+      stepGroup.position.set(sx, sy + 0.06, sz);
+      stepGroup.rotation.y = -Math.PI / 4;
+
+      const tread = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.36, 0.95), creamStoneMat);
+      tread.receiveShadow = true;
+      stepGroup.add(tread);
+
+      for (const side of [-1.2, 1.2]) {
+        const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 0.95), sandstoneMat);
+        parapet.position.set(side, 0.25, 0);
+        stepGroup.add(parapet);
+      }
+
+      // 2 Rest Pavilions (Chhatris) along the climb
+      if (s === 8 || s === 15) {
+        const pav = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), marbleMat);
+        pav.position.set(1.6, 1.05, 0);
+        stepGroup.add(pav);
+        const pavBase = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.9, 6), sandstoneMat);
+        pavBase.position.set(1.6, 0.55, 0);
+        stepGroup.add(pavBase);
+      }
+
+      root.add(stepGroup);
     }
 
-    // Walkable sloped Ghat / Stairway from Palitana City (-25.2, 44.8) up to Shatrunjaya summit
-    for (let s = 0; s < 18; s++) {
-      const t = s / 17;
-      const sx = px + 3.2 + t * 8.2;
-      const sz = pz - 3.2 - t * 8.2;
-      const sy = getTerrainHeight(sx, sz);
-      const step = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.45, 1.35), creamStoneMat);
-      step.position.set(sx, sy + 0.08, sz);
-      step.rotation.y = -Math.PI / 4;
-      step.receiveShadow = true;
-      root.add(step);
+    // Taleti Entrance Arch at the foot of the hill
+    const tx0 = px + 13.8;
+    const tz0 = pz - 13.8;
+    const ty0 = getTerrainHeight(tx0, tz0);
+    const taleti = new THREE.Group();
+    taleti.position.set(tx0, ty0, tz0);
+    taleti.rotation.y = -Math.PI / 4;
+    for (const lx of [-1.35, 1.35]) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.48, 2.0, 0.48), sandstoneMat);
+      col.position.set(lx, 1.0, 0);
+      taleti.add(col);
     }
+    const tArch = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.45, 0.6), creamStoneMat);
+    tArch.position.set(0, 2.05, 0);
+    taleti.add(tArch);
+    const tDome = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), marbleMat);
+    tDome.position.set(0, 2.28, 0);
+    taleti.add(tDome);
+    root.add(taleti);
+
     root.add(palGroup);
   }
 
