@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { getCoastX, getTerrainHeight } from './terrain.js';
-import { getRoadSurfaceOffset } from './placementCheck.js';
+import { getBankTerrainHeight, getCoastX, getTerrainHeight } from './terrain.js';
+import { getRiverFlowAt, getRoadSurfaceOffset } from './placementCheck.js';
 
 /**
  * Lightweight 3D Arcade Drive Mode (Car or Bike) across Bhavnagar District.
@@ -194,18 +194,23 @@ export function createDriveVehicle(scene) {
   const shoeMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.55 });
   const soleMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.45 });
 
-  // Smooth organic tapered torso + rounded chest/shoulders
-  const torsoGeo = new THREE.CylinderGeometry(0.195, 0.145, 0.5, 12);
-  torsoGeo.scale(1.16, 1, 0.68);
+  // Smooth sculpted LatheGeometry torso (collar -> sloped shoulders -> chest -> tapered waist, zero seams)
+  const torsoProfile = [
+    new THREE.Vector2(0.0, 0.27),
+    new THREE.Vector2(0.068, 0.27),
+    new THREE.Vector2(0.16, 0.24),
+    new THREE.Vector2(0.205, 0.18),
+    new THREE.Vector2(0.19, 0.04),
+    new THREE.Vector2(0.148, -0.14),
+    new THREE.Vector2(0.155, -0.25),
+    new THREE.Vector2(0.0, -0.25),
+  ];
+  const torsoGeo = new THREE.LatheGeometry(torsoProfile, 14);
+  torsoGeo.scale(1.14, 1, 0.7);
   const pTorso = new THREE.Mesh(torsoGeo, shirtMat);
   pTorso.position.set(0, 1.14, 0);
   pTorso.castShadow = true;
   personGroup.add(pTorso);
-
-  const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 8), shirtMat);
-  shoulderCap.scale.set(1.22, 0.45, 0.72);
-  shoulderCap.position.set(0, 1.37, 0);
-  personGroup.add(shoulderCap);
 
   // Pelvis / Shorts waist
   const pelvisGeo = new THREE.CylinderGeometry(0.155, 0.165, 0.18, 12);
@@ -300,8 +305,8 @@ export function createDriveVehicle(scene) {
     return pivot;
   };
 
-  const leftArmPivot = makeHumanArm(-0.255, -1);
-  const rightArmPivot = makeHumanArm(0.255, 1);
+  const leftArmPivot = makeHumanArm(-0.21, -1);
+  const rightArmPivot = makeHumanArm(0.21, 1);
   personGroup.add(leftArmPivot, rightArmPivot);
 
   personGroup.scale.setScalar(0.55);
@@ -459,6 +464,14 @@ export function createDriveVehicle(scene) {
       let clampedX = Math.max(-205, Math.min(maxX, nx));
       let resolvedZ = clampedZ;
 
+      // River current push when wading in river water (not on a road/bridge)
+      const preRoadOff = getRoadSurfaceOffset(clampedX, resolvedZ);
+      const riverFlow = getRiverFlowAt(clampedX, resolvedZ);
+      if (isPerson && preRoadOff === 0 && riverFlow.dist < 1.85) {
+        clampedX += riverFlow.dirX * 3.8 * dt;
+        resolvedZ += riverFlow.dirZ * 3.8 * dt;
+      }
+
       // Solid obstacle collision push-out (houses, buildings, trees, landmarks, traffic cars)
       const playerRadius = isPerson ? 0.35 : state.vehicle === 'bike' ? 0.45 : 0.72;
       let collided = false;
@@ -499,7 +512,13 @@ export function createDriveVehicle(scene) {
         state.speed *= 0.85;
       }
 
-      const groundY = Math.max(0.3, getTerrainHeight(clampedX, resolvedZ)) + getRoadSurfaceOffset(clampedX, resolvedZ);
+      const roadOff = getRoadSurfaceOffset(clampedX, resolvedZ);
+      const postFlow = getRiverFlowAt(clampedX, resolvedZ);
+      const onBridge = roadOff > 0 && postFlow.dist < 3.6;
+      const baseH = roadOff > 0
+        ? Math.max(0.3, getBankTerrainHeight(clampedX, resolvedZ)) + roadOff + (onBridge ? 0.32 : 0)
+        : Math.max(0.3, getTerrainHeight(clampedX, resolvedZ));
+      const groundY = baseH;
 
       if (isPerson) {
         state.jumpVy -= 24 * dt;

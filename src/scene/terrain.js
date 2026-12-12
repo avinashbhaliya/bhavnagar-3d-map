@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { isOnRoadOrRiver } from './placementCheck.js';
+import { getRiverFlowAt, isOnRoadOrRiver } from './placementCheck.js';
 
 function clamp(v, min = 0, max = 1) {
   return Math.min(max, Math.max(min, v));
@@ -37,7 +37,7 @@ export function getCoastX(z) {
 /**
  * Terrain height at world (x, z). Sea level is y = 0.
  */
-export function getTerrainHeight(x, z) {
+export function getBankTerrainHeight(x, z) {
   const coast = getCoastX(z);
   const eastCoast = 302.4 + Math.sin(z * 0.018) * 19.6; // Across Gulf of Khambhat (Bharuch/Dahej & Surat)
   const distToSea = coast - x;
@@ -103,6 +103,22 @@ export function getTerrainHeight(x, z) {
     h -= (1 - smoothstep(5, 13, dLake)) * 1.9;
   }
 
+  return h;
+}
+
+/**
+ * Full terrain height including carved deeper riverbeds & sloped riverbanks.
+ */
+export function getTerrainHeight(x, z) {
+  let h = getBankTerrainHeight(x, z);
+  const coast = getCoastX(z);
+  const dDam = Math.hypot(x + 52.0, z - 77.5);
+  if (x < coast - 5 && dDam >= 13) {
+    const flow = getRiverFlowAt(x, z);
+    if (flow.dist < 5.2) {
+      h -= (1 - smoothstep(1.1, 5.2, flow.dist)) * 1.15;
+    }
+  }
   return h;
 }
 
@@ -212,6 +228,15 @@ export function createTerrain(scene) {
       // Fertile Bhavnagar plains
       const n = 0.5 + 0.5 * Math.sin(x * 0.035 + z * 0.025);
       col.set('#84a356').lerp(new THREE.Color('#a4ab66'), n * 0.45);
+    }
+
+    // Sloped sandy/earthy riverbanks on both sides of rivers
+    if (y > 0.15 && isDistrict) {
+      const rDist = getRiverFlowAt(x, z).dist;
+      if (rDist < 4.8) {
+        const bankBlend = 1 - smoothstep(1.5, 4.8, rDist);
+        col.lerp(new THREE.Color('#bda775'), bankBlend * 0.85);
+      }
     }
 
     colors.push(col.r, col.g, col.b);

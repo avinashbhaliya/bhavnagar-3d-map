@@ -168,6 +168,7 @@ let RIVER_SEGMENTS = null;
 
 let NH_SEGMENTS = null;
 let DIST_SEGMENTS = null;
+let FLOW_SEGMENTS = null;
 
 function ensureSegments() {
   if (ROAD_SEGMENTS && RIVER_SEGMENTS) return;
@@ -178,6 +179,40 @@ function ensureSegments() {
   ];
   ROAD_SEGMENTS = [...NH_SEGMENTS, ...DIST_SEGMENTS];
   RIVER_SEGMENTS = RIVER_POLYLINES.map((pts) => samplePolyline(pts));
+  FLOW_SEGMENTS = [
+    samplePolyline(SHETRUNJI_UPSTREAM),
+    samplePolyline(SHETRUNJI_DOWNSTREAM),
+    RIVER_SEGMENTS[1],
+    RIVER_SEGMENTS[2],
+  ];
+}
+
+export function getRiverFlowAt(x, z) {
+  ensureSegments();
+  let minSq = Infinity;
+  let dirX = 1;
+  let dirZ = 0;
+  for (const poly of FLOW_SEGMENTS) {
+    for (let i = 0; i < poly.length - 1; i++) {
+      const [ax, az] = poly[i];
+      const [bx, bz] = poly[i + 1];
+      const vx = bx - ax;
+      const vz = bz - az;
+      const lenSq = vx * vx + vz * vz;
+      let t = lenSq > 1e-6 ? ((x - ax) * vx + (z - az) * vz) / lenSq : 0;
+      t = Math.max(0, Math.min(1, t));
+      const dx = x - (ax + t * vx);
+      const dz = z - (az + t * vz);
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minSq) {
+        minSq = dSq;
+        const len = Math.sqrt(lenSq) || 1;
+        dirX = vx / len;
+        dirZ = vz / len;
+      }
+    }
+  }
+  return { dist: Math.sqrt(minSq), dirX, dirZ };
 }
 
 export function getRoadSurfaceOffset(x, z) {

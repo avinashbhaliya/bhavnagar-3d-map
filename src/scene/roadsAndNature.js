@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { getCoastX, getTerrainHeight } from './terrain.js';
+import { getBankTerrainHeight, getCoastX, getTerrainHeight } from './terrain.js';
 import {
   HIGHWAY_CORRIDORS,
   DISTRICT_ROADS,
@@ -76,12 +76,14 @@ function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, 
       const t = s / steps;
       const x = x0 + (x1 - x0) * t;
       const z = z0 + (z1 - z0) * t;
-      const y = Math.max(0.18, getTerrainHeight(x, z)) + yOffset;
+      const h = liftBridges ? getBankTerrainHeight(x, z) : getTerrainHeight(x, z);
+      const y = (liftBridges ? Math.max(0.18, h) : h) + yOffset;
       rawPts.push(new THREE.Vector3(x, y, z));
     }
   }
   const [lx, lz] = pointsXZ[pointsXZ.length - 1];
-  rawPts.push(new THREE.Vector3(lx, Math.max(0.18, getTerrainHeight(lx, lz)) + yOffset, lz));
+  const lh = liftBridges ? getBankTerrainHeight(lx, lz) : getTerrainHeight(lx, lz);
+  rawPts.push(new THREE.Vector3(lx, (liftBridges ? Math.max(0.18, lh) : lh) + yOffset, lz));
 
   const curve = new THREE.CatmullRomCurve3(rawPts);
   const totalLen = curve.getLength();
@@ -165,28 +167,47 @@ export function createRoadsAndNature(scene) {
   const nhCurves = [];
 
   const addBridgesForCurve = (curve, isNH) => {
+    const steps = isNH ? 260 : 120;
     let bridgeCooldown = 0;
-    for (let s = 0; s <= 70; s++) {
+    const bridgeDeckMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.72 });
+    const railMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.65 });
+    for (let s = 0; s <= steps; s++) {
       if (bridgeCooldown > 0) {
         bridgeCooldown--;
         continue;
       }
-      const ptOnRoad = curve.getPointAt(s / 70);
-      if (isNearRiver(ptOnRoad.x, ptOnRoad.z, 1.8)) {
-        const tan = curve.getTangentAt(s / 70);
-        const bridgeDeck = new THREE.Mesh(
-          new THREE.BoxGeometry(isNH ? 2.1 : 1.4, 0.35, 5.4),
-          new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.75 })
-        );
-        bridgeDeck.position.set(
-          ptOnRoad.x,
-          Math.max(0.4, getTerrainHeight(ptOnRoad.x, ptOnRoad.z)) + 0.45,
-          ptOnRoad.z
-        );
-        bridgeDeck.rotation.y = Math.atan2(tan.x, tan.z);
-        bridgeDeck.castShadow = true;
-        group.add(bridgeDeck);
-        bridgeCooldown = 16;
+      const ptOnRoad = curve.getPointAt(s / steps);
+      if (isNearRiver(ptOnRoad.x, ptOnRoad.z, 2.1)) {
+        const tan = curve.getTangentAt(s / steps);
+        const bankY = Math.max(0.4, getBankTerrainHeight(ptOnRoad.x, ptOnRoad.z));
+        const w = isNH ? 2.2 : 1.5;
+        const len = 7.4;
+
+        const bridgeGroup = new THREE.Group();
+        bridgeGroup.position.set(ptOnRoad.x, bankY + 0.42, ptOnRoad.z);
+        bridgeGroup.rotation.y = Math.atan2(tan.x, tan.z);
+
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.34, len), bridgeDeckMat);
+        deck.castShadow = true;
+        deck.receiveShadow = true;
+        bridgeGroup.add(deck);
+
+        // Side railings
+        for (const rx of [-w * 0.46, w * 0.46]) {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, len), railMat);
+          rail.position.set(rx, 0.32, 0);
+          bridgeGroup.add(rail);
+        }
+
+        // Support pillars into riverbed
+        for (const pz of [-2.2, 2.2]) {
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 1.8, 0.45), railMat);
+          pillar.position.set(0, -0.9, pz);
+          bridgeGroup.add(pillar);
+        }
+
+        group.add(bridgeGroup);
+        bridgeCooldown = isNH ? 24 : 18;
       }
     }
   };
@@ -343,7 +364,7 @@ export function createRoadsAndNature(scene) {
   });
 
   // 2a. Upstream Shatrunji River flowing INTO the western tail of Shetrunji Dam
-  const shatrunjiUp = buildTerrainRibbon(SHETRUNJI_UPSTREAM, 1.85, 0.22, riverMat, 55);
+  const shatrunjiUp = buildTerrainRibbon(SHETRUNJI_UPSTREAM, 1.9, 0.65, riverMat, 55);
   group.add(shatrunjiUp.mesh);
 
   // 2b. Realistic Elongated Shetrunji Dam Reservoir & Concrete Spillway Dam
@@ -449,15 +470,15 @@ export function createRoadsAndNature(scene) {
   }
 
   // 2c. Downstream Shatrunji River flowing gently ("dhimu dhimu") from Dam -> Talaja -> Gulf
-  const shatrunjiDown = buildTerrainRibbon(SHETRUNJI_DOWNSTREAM, 1.45, 0.22, slowRiverMat, 85);
+  const shatrunjiDown = buildTerrainRibbon(SHETRUNJI_DOWNSTREAM, 1.55, 0.65, slowRiverMat, 85);
   group.add(shatrunjiDown.mesh);
 
   // Kalubhar River (Umrala -> Vallabhipur -> Gulf of Khambhat)
-  const kalubhar = buildTerrainRibbon(RIVER_POLYLINES[1], 1.3, 0.22, riverMat, 80);
+  const kalubhar = buildTerrainRibbon(RIVER_POLYLINES[1], 1.4, 0.65, riverMat, 80);
   group.add(kalubhar.mesh);
 
   // Ghelo River (Northern Bhal border, cleanly north of Velavadar sanctuary -> Gulf)
-  const ghelo = buildTerrainRibbon(RIVER_POLYLINES[2], 1.15, 0.22, riverMat, 70);
+  const ghelo = buildTerrainRibbon(RIVER_POLYLINES[2], 1.25, 0.65, riverMat, 70);
   group.add(ghelo.mesh);
 
   // ==========================================

@@ -70,11 +70,25 @@ export function createPeople(scene) {
     }
   }
 
-  // Organic rounded geometries shared across Male & Female instanced meshes
-  const maleTorsoGeo = new THREE.CylinderGeometry(0.195, 0.145, 0.5, 10);
-  maleTorsoGeo.scale(1.16, 1, 0.68);
-  const femaleTorsoGeo = new THREE.CylinderGeometry(0.155, 0.125, 0.42, 10);
-  femaleTorsoGeo.scale(1.1, 1, 0.66);
+  // Smooth sculpted LatheGeometry torsos (natural sloped shoulders -> tapered waist, no blocky rims)
+  const makeTorsoGeo = (shoulderR, waistR, h) => {
+    const half = h * 0.5;
+    const pts = [
+      new THREE.Vector2(0, half),
+      new THREE.Vector2(0.06, half),
+      new THREE.Vector2(shoulderR * 0.8, half - 0.03),
+      new THREE.Vector2(shoulderR, half - 0.09),
+      new THREE.Vector2(shoulderR * 0.9, 0),
+      new THREE.Vector2(waistR, -half + 0.06),
+      new THREE.Vector2(waistR * 1.04, -half),
+      new THREE.Vector2(0, -half),
+    ];
+    const g = new THREE.LatheGeometry(pts, 12);
+    g.scale(1.14, 1, 0.68);
+    return g;
+  };
+  const maleTorsoGeo = makeTorsoGeo(0.195, 0.145, 0.52);
+  const femaleTorsoGeo = makeTorsoGeo(0.16, 0.125, 0.44);
   const skirtGeo = new THREE.CylinderGeometry(0.135, 0.23, 0.42, 10);
   skirtGeo.scale(1.1, 1, 0.85);
   const hipGeo = new THREE.CylinderGeometry(0.15, 0.155, 0.18, 10);
@@ -212,8 +226,8 @@ export function createPeople(scene) {
       dummy.updateMatrix();
       rightLegs.setMatrixAt(i, dummy.matrix);
 
-      // Arms
-      const armOffset = (isFemale ? 0.2 : 0.235) * sc;
+      // Arms tucked smoothly into sloped shoulders
+      const armOffset = (isFemale ? 0.175 : 0.205) * sc;
       const armX = cosY * armOffset;
       const armZ = -sinY * armOffset;
       dummy.position.set(px + armX, py + (1.02 + bob) * sc, pz + armZ);
