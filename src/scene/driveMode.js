@@ -322,7 +322,16 @@ export function createDriveVehicle(scene) {
     personGroup.visible = state.vehicle === 'person' && !state.firstPerson;
   };
 
+  let staticObstacles = [];
+  let dynamicObstacles = [];
+
   return {
+    setStaticObstacles(list) {
+      staticObstacles = Array.isArray(list) ? list : [];
+    },
+    setDynamicObstacles(list) {
+      dynamicObstacles = Array.isArray(list) ? list : [];
+    },
     start(vehicle = 'car', startX = 144.15, startZ = 11.24, startYaw = -0.08) {
       state.active = true;
       state.vehicle = vehicle;
@@ -399,8 +408,37 @@ export function createDriveVehicle(scene) {
       // Keep inside district bounds & out of deep water
       const clampedZ = Math.max(-230, Math.min(265, nz));
       const maxX = getCoastX(clampedZ) - 1.5;
-      const clampedX = Math.max(-205, Math.min(maxX, nx));
-      const groundY = Math.max(0.3, getTerrainHeight(clampedX, clampedZ));
+      let clampedX = Math.max(-205, Math.min(maxX, nx));
+      let resolvedZ = clampedZ;
+
+      // Solid obstacle collision push-out (houses, buildings, trees, landmarks)
+      const playerRadius = isPerson ? 0.35 : state.vehicle === 'bike' ? 0.45 : 0.72;
+      let collided = false;
+      const resolveAgainst = (list) => {
+        for (let i = 0; i < list.length; i++) {
+          const ob = list[i];
+          const dx = clampedX - ob.x;
+          const dz = resolvedZ - ob.z;
+          const minDist = ob.r + playerRadius;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < minDist * minDist) {
+            const d = Math.sqrt(d2) || 0.001;
+            const push = minDist - d;
+            clampedX += (dx / d) * push;
+            resolvedZ += (dz / d) * push;
+            collided = true;
+          }
+        }
+      };
+      for (let pass = 0; pass < 2; pass++) {
+        resolveAgainst(staticObstacles);
+        resolveAgainst(dynamicObstacles);
+      }
+      if (collided) {
+        state.speed *= 0.85;
+      }
+
+      const groundY = Math.max(0.3, getTerrainHeight(clampedX, resolvedZ));
 
       if (isPerson) {
         state.jumpVy -= 24 * dt;
@@ -415,7 +453,7 @@ export function createDriveVehicle(scene) {
       }
 
       const ny = groundY + state.jumpY;
-      state.pos.set(clampedX, ny, clampedZ);
+      state.pos.set(clampedX, ny, resolvedZ);
       state.smoothY += (groundY - state.smoothY) * (1 - Math.exp(-dt * 6));
       contactShadow.position.y = -state.jumpY + 0.04;
       contactShadow.scale.setScalar(Math.max(0.55, 1 - state.jumpY * 0.15));

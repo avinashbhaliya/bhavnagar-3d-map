@@ -368,6 +368,7 @@ export function createTerrain(scene) {
 
   const dummy = new THREE.Object3D();
   const cColor = new THREE.Color();
+  const obstacles = [];
   let placed = 0;
   let seed = 1337;
   const rand = () => {
@@ -401,6 +402,7 @@ export function createTerrain(scene) {
     crowns.setMatrixAt(placed, dummy.matrix);
     cColor.setHSL(0.28 + rand() * 0.06, 0.48, 0.28 + rand() * 0.14);
     crowns.setColorAt(placed, cColor);
+    obstacles.push({ x, z, r: 0.55 * sc });
     placed++;
   }
   trunks.count = placed;
@@ -408,6 +410,7 @@ export function createTerrain(scene) {
   scene.add(trunks, crowns);
 
   return {
+    obstacles,
     setAtmosphere(mode) {
       const isNight = mode === 'night' ? 1 : 0;
       const isSunset = mode === 'sunset' ? 1 : 0;

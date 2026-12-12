@@ -132,6 +132,7 @@ function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, 
 export function createRoadsAndNature(scene) {
   const group = new THREE.Group();
   scene.add(group);
+  const obstacles = [];
 
   // ==========================================
   // 1. REAL ROAD NETWORK (OSM / OSRM Routes)
@@ -440,6 +441,11 @@ export function createRoadsAndNature(scene) {
 
     damGroup.add(wallGroup);
     group.add(damGroup);
+
+    // Dam wall colliders so player/vehicles cannot drive through the concrete dam
+    for (let dz = -6.5; dz <= 6.5; dz += 2.6) {
+      obstacles.push({ x: -39.4 - Math.sin(-0.14) * dz, z: 77.8 + Math.cos(-0.14) * dz, r: 1.35 });
+    }
   }
 
   // 2c. Downstream Shatrunji River flowing gently ("dhimu dhimu") from Dam -> Talaja -> Gulf
@@ -510,6 +516,7 @@ export function createRoadsAndNature(scene) {
       crowns.setMatrixAt(tIdx, dummy.matrix);
       tCol.set(zone.color).offsetHSL((rnd() - 0.5) * 0.04, 0, (rnd() - 0.5) * 0.08);
       crowns.setColorAt(tIdx, tCol);
+      obstacles.push({ x: tx, z: tz, r: 0.55 * sc });
       tIdx++;
     }
   });
@@ -591,6 +598,7 @@ export function createRoadsAndNature(scene) {
     acTrunks.setMatrixAt(aIdx, dummy.matrix);
     acCanopies.setMatrixAt(aIdx, dummy.matrix);
     acTops.setMatrixAt(aIdx, dummy.matrix);
+    obstacles.push({ x: ax, z: az, r: 0.55 * sc });
     aIdx++;
   }
   acTrunks.count = aIdx;
@@ -604,6 +612,7 @@ export function createRoadsAndNature(scene) {
   const carDummy = new THREE.Object3D();
 
   return {
+    obstacles,
     update(time) {
       riverMat.uniforms.uTime.value = time;
       slowRiverMat.uniforms.uTime.value = time;

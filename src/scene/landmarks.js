@@ -36,6 +36,14 @@ export function createLandmarks(scene) {
   scene.add(root);
   const animatedAnimals = [];
   const occupiedCoords = [];
+  const obstacles = [
+    { x: 102.9, z: -46.34, r: 3.1 },  // Takhteshwar Temple
+    { x: 91.0, z: -42.0, r: 3.0 },    // Nilambag Palace
+    { x: -36.12, z: 57.12, r: 8.6 },  // Shatrunjaya Fortified Terrace
+    { x: 154.26, z: -12.74, r: 2.5 }, // Ghogha Terminal
+    { x: 167.26, z: -14.34, r: 0.9 }, // Ghogha Lighthouse
+    { x: 46.76, z: -162.82, r: 1.5 }, // Velavadar Watchtower
+  ];
   let roroFerry = null;
   let lighthouseBeam = null;
 
@@ -153,6 +161,7 @@ export function createLandmarks(scene) {
       cityBlocks.setColorAt(count, col.set(palette[(rnd() * palette.length) | 0]));
       placedCityHouses.push([bx, bz]);
       occupiedCoords.push([bx, bz]);
+      obstacles.push({ x: bx, z: bz, r: 1.15 });
       count++;
     }
     cityBlocks.count = count;
@@ -181,6 +190,7 @@ export function createLandmarks(scene) {
       mahuvaCityBlocks.setColorAt(mCount, col.set(palette[(rnd() * palette.length) | 0]));
       placedMahuvaCity.push([bx, bz]);
       occupiedCoords.push([bx, bz]);
+      obstacles.push({ x: bx, z: bz, r: 1.15 });
       mCount++;
     }
     mahuvaCityBlocks.count = mCount;
@@ -938,6 +948,7 @@ export function createLandmarks(scene) {
         roofMesh.setColorAt(idx, rCol.set(roofPalette[(rnd() * roofPalette.length) | 0]));
         placedTownHouses.push([x, z]);
         occupiedCoords.push([x, z]);
+        obstacles.push({ x, z, r: 1.1 });
         placedForTaluka++;
         idx++;
       }
@@ -1105,6 +1116,7 @@ export function createLandmarks(scene) {
   return {
     root,
     occupiedCoords,
+    obstacles,
     getFerryPosition(out) {
       if (!roroFerry) return false;
       out.copy(roroFerry.mesh.position);

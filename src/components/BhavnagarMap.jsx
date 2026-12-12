@@ -126,6 +126,11 @@ export default function BhavnagarMap({
     const people = createPeople(scene);
     const helicopter = createHelicopter(scene);
     const driveSystem = createDriveVehicle(scene);
+    driveSystem.setStaticObstacles([
+      ...(terrain.obstacles || []),
+      ...(landmarks.obstacles || []),
+      ...(roadsAndNature.obstacles || []),
+    ]);
 
     sceneSystemsRef.current = { scene, renderer, hemi, sun, terrain, landmarks, helicopter, driveSystem };
 
@@ -338,6 +343,7 @@ export default function BhavnagarMap({
 
     const perTalukaCount = {};
     const anchors = [];
+    const citizenObstacles = [];
     const houseBodyGeo = new THREE.BoxGeometry(1.65, 1.45, 1.65);
     houseBodyGeo.translate(0, 0.725, 0);
     const houseRoofGeo = new THREE.ConeGeometry(1.38, 0.85, 4);
@@ -401,6 +407,7 @@ export default function BhavnagarMap({
         }
       }
       placedCitizenCoords.push([x, z]);
+      citizenObstacles.push({ x, z, r: 1.1 });
       const y = Math.max(0.4, getTerrainHeight(x, z));
 
       dummy.position.set(x, y, z);
@@ -425,6 +432,7 @@ export default function BhavnagarMap({
     beaconInst.count = placed;
     group.add(bodyInst, roofInst, beaconInst);
     citizenAnchorsRef.current = anchors;
+    sceneSystemsRef.current.driveSystem?.setDynamicObstacles(citizenObstacles);
   }, [citizens]);
 
   // Apply Day / Sunset / Night atmosphere
