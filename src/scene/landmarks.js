@@ -46,6 +46,7 @@ export function createLandmarks(scene) {
   ];
   let roroFerry = null;
   let lighthouseBeam = null;
+  let nishDarshan = null;
 
   const cityTex = createCityBuildingTextures();
   const houseTex = createHouseTextures();
@@ -409,6 +410,31 @@ export function createLandmarks(scene) {
       pillar.position.set(-i * 2.4, 0.12, 0);
       nishGroup.add(pillar);
     }
+
+    // Darshan Aarti Glow & Floating Flower Petals
+    const aartiLight = new THREE.PointLight('#ffb703', 0, 14, 1.6);
+    aartiLight.position.set(0, 2.2, 0);
+    nishGroup.add(aartiLight);
+
+    const petalColors = ['#f97316', '#facc15', '#ec4899', '#fb7185'];
+    const petalGeo = new THREE.BoxGeometry(0.16, 0.04, 0.16);
+    const petals = [];
+    for (let p = 0; p < 24; p++) {
+      const pm = new THREE.Mesh(
+        petalGeo,
+        new THREE.MeshBasicMaterial({ color: petalColors[p % petalColors.length], transparent: true, opacity: 0.9 })
+      );
+      pm.visible = false;
+      nishGroup.add(pm);
+      petals.push({
+        mesh: pm,
+        ang: (p / 24) * Math.PI * 2,
+        rad: 0.6 + (p % 5) * 0.65,
+        phase: (p / 24) * 3.5,
+        speed: 0.75 + (p % 3) * 0.25,
+      });
+    }
+    nishDarshan = { active: false, burstTimer: 0, light: aartiLight, petals };
 
     root.add(nishGroup);
   }
@@ -1251,6 +1277,15 @@ export function createLandmarks(scene) {
       out.y += 8.6;
       return true;
     },
+    setDarshanActive(active) {
+      if (!nishDarshan) return;
+      nishDarshan.active = Boolean(active);
+      if (active) nishDarshan.burstTimer = 4.0;
+    },
+    triggerPetalShower() {
+      if (!nishDarshan) return;
+      nishDarshan.burstTimer = 4.0;
+    },
     setTimeOfDay(mode) {
       if (lighthouseBeam) {
         lighthouseBeam.mat.opacity = mode === 'night' ? 0.36 : mode === 'sunset' ? 0.24 : 0.08;
@@ -1264,6 +1299,26 @@ export function createLandmarks(scene) {
     update(time) {
       if (lighthouseBeam) {
         lighthouseBeam.pivot.rotation.y = time * 0.9;
+      }
+      if (nishDarshan) {
+        const showPetals = nishDarshan.active || nishDarshan.burstTimer > 0;
+        if (nishDarshan.burstTimer > 0) nishDarshan.burstTimer = Math.max(0, nishDarshan.burstTimer - 0.016);
+        const targetGlow = nishDarshan.active ? 3.2 + Math.sin(time * 6) * 0.5 : 0;
+        nishDarshan.light.intensity += (targetGlow - nishDarshan.light.intensity) * 0.1;
+        for (const pt of nishDarshan.petals) {
+          pt.mesh.visible = showPetals;
+          if (showPetals) {
+            const cycle = (time * pt.speed + pt.phase) % 2.6;
+            const y = 3.2 - cycle * 1.05;
+            const sway = Math.sin(time * 2.4 + pt.phase) * 0.35;
+            pt.mesh.position.set(
+              Math.cos(pt.ang + time * 0.35) * pt.rad + sway,
+              Math.max(0.45, y),
+              Math.sin(pt.ang + time * 0.35) * pt.rad
+            );
+            pt.mesh.rotation.set(time * 2.2 + pt.phase, time * 1.7, 0);
+          }
+        }
       }
       for (const a of animatedAnimals) {
         const t = time * a.speed + a.phase;

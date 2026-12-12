@@ -23,10 +23,15 @@ export default function BhavnagarMap({
   driveActive = false,
   driveVehicle = 'car',
   firstPerson = false,
+  darshanActive = false,
+  darshanWalkTrigger = 0,
+  petalBurst = 0,
   driveInputRef = null,
   captureRef = null,
   onHeliProgress,
   onDriveSpeed,
+  onTideChange,
+  onDarshanArrive,
   onSelectPlace,
   onSelectCitizen,
 }) {
@@ -45,6 +50,10 @@ export default function BhavnagarMap({
   onHeliProgressRef.current = onHeliProgress;
   const onDriveSpeedRef = useRef(onDriveSpeed);
   onDriveSpeedRef.current = onDriveSpeed;
+  const onTideChangeRef = useRef(onTideChange);
+  onTideChangeRef.current = onTideChange;
+  const onDarshanArriveRef = useRef(onDarshanArrive);
+  onDarshanArriveRef.current = onDarshanArrive;
   const flyStateRef = useRef({
     active: false,
     progress: 0,
@@ -200,6 +209,9 @@ export default function BhavnagarMap({
         controls.update();
       }
       terrain.update(elapsed, camera.position);
+      if (onTideChangeRef.current && Math.floor(elapsed * 2) !== Math.floor((elapsed - dt) * 2)) {
+        onTideChangeRef.current(terrain.getTideLevel());
+      }
       landmarks.update(elapsed);
       roadsAndNature.update(elapsed);
       people.update(elapsed);
@@ -552,6 +564,30 @@ export default function BhavnagarMap({
       sys.driveSystem.setFirstPerson(firstPerson);
     }
   }, [driveVehicle, firstPerson, driveActive]);
+
+  // Nishkalank Mahadev Darshan auto-walk + Aarti glow & petals
+  useEffect(() => {
+    const sys = sceneSystemsRef.current;
+    if (!sys.landmarks) return;
+    sys.landmarks.setDarshanActive(darshanActive);
+    if (!darshanActive && sys.driveSystem) {
+      sys.driveSystem.stopDarshanWalk();
+    }
+  }, [darshanActive]);
+
+  useEffect(() => {
+    const sys = sceneSystemsRef.current;
+    if (!darshanWalkTrigger || !sys.driveSystem) return;
+    sys.driveSystem.startDarshanWalk(() => {
+      onDarshanArriveRef.current?.();
+    });
+  }, [darshanWalkTrigger]);
+
+  useEffect(() => {
+    if (petalBurst > 0) {
+      sceneSystemsRef.current.landmarks?.triggerPetalShower();
+    }
+  }, [petalBurst]);
 
   // Trigger camera fly-to whenever selectedId, highlightedCitizen, or flyCounter changes
   useEffect(() => {

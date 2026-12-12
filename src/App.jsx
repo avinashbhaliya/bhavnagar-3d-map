@@ -6,6 +6,7 @@ import { supabase } from './lib/supabaseClient.js';
 import { generateStoryPoster } from './utils/shareCard.js';
 import { heliAudio } from './utils/heliAudio.js';
 import { vehicleAudio } from './utils/vehicleAudio.js';
+import { darshanAudio } from './utils/darshanAudio.js';
 
 const STORAGE_KEY = 'bhavnagar_citizens_v1';
 
@@ -56,6 +57,22 @@ export default function App() {
   selectedIdRef.current = selectedId;
   const [driveSpeed, setDriveSpeed] = useState(0);
   const [outsideDistrict, setOutsideDistrict] = useState(false);
+  const [nearNishkalank, setNearNishkalank] = useState(false);
+  const [darshanActive, setDarshanActive] = useState(false);
+  const [darshanArrived, setDarshanArrived] = useState(false);
+  const [darshanWalkTrigger, setDarshanWalkTrigger] = useState(0);
+  const [petalBurst, setPetalBurst] = useState(0);
+  const [tideLevel, setTideLevel] = useState(0.3);
+
+  const startNishkalankDarshan = () => {
+    setHeliActive(false);
+    setDetailExpanded(false);
+    setDriveVehicle('person');
+    setDriveActive(true);
+    setDarshanArrived(false);
+    setDarshanActive(true);
+    setDarshanWalkTrigger((c) => c + 1);
+  };
   const [driveMuted, setDriveMuted] = useState(false);
   const driveInputRef = useRef(null);
   const [storyBlobUrl, setStoryBlobUrl] = useState(null);
@@ -361,15 +378,24 @@ export default function App() {
         driveActive={driveActive}
         driveVehicle={driveVehicle}
         firstPerson={firstPerson}
+        darshanActive={darshanActive}
+        darshanWalkTrigger={darshanWalkTrigger}
+        petalBurst={petalBurst}
         driveInputRef={driveInputRef}
         captureRef={captureRef}
         onHeliProgress={setHeliInfo}
+        onTideChange={setTideLevel}
+        onDarshanArrive={() => {
+          setDarshanArrived(true);
+          darshanAudio.playOmChime();
+        }}
         onDriveSpeed={(info) => {
           if (typeof info === 'number') {
             setDriveSpeed(info);
           } else if (info) {
             setDriveSpeed(info.kmh);
             setOutsideDistrict(Boolean(info.outsideDistrict));
+            setNearNishkalank(Boolean(info.nearNishkalank));
           }
         }}
         onSelectPlace={handleSelectPlace}
@@ -529,7 +555,7 @@ export default function App() {
       )}
 
       {/* Live Walk / Drive Mode HUD, Virtual Joystick & Action Buttons */}
-      {driveActive && (
+      {driveActive && !darshanActive && (
         <>
           {outsideDistrict && (
             <div className="under-dev-banner">
@@ -537,6 +563,15 @@ export default function App() {
                 ? 'અંડર ડેવલપમેન્ટ · ભાવનગર જિલ્લાની બહાર (અમરેલી / બોટાદ / અમદાવાદ ટૂંક સમયમાં!)'
                 : 'Under Development · Outside Bhavnagar District (Coming Soon!)'}
             </div>
+          )}
+          {nearNishkalank && !darshanActive && (
+            <button
+              type="button"
+              className="darshan-float-btn"
+              onClick={startNishkalankDarshan}
+            >
+              🙏 {lang === 'gu' ? 'નિષ્કલંક મહાદેવ દર્શન કરો' : 'Take Nishkalank Darshan'}
+            </button>
           )}
           <div className="drive-hud">
             <div className="drive-top-row">
@@ -760,8 +795,50 @@ export default function App() {
         </div>
       </aside>
 
+      {/* Nishkalank Mahadev Interactive Darshan Card */}
+      {darshanActive && (
+        <div className="darshan-card">
+          <div className="darshan-head">
+            <div>
+              <strong>
+                🕉️{' '}
+                {darshanArrived
+                  ? (lang === 'gu' ? 'હર હર મહાદેવ · દર્શન પૂર્ણ 🙏' : 'Har Har Mahadev · Darshan Complete 🙏')
+                  : (lang === 'gu' ? 'શ્રી નિષ્કલંક મહાદેવ તરફ ચાલી રહ્યા છીએ...' : 'Walking to Shri Nishkalank Mahadev...')}
+              </strong>
+              <span className="darshan-tide">
+                {tideLevel >= 0.58
+                  ? (lang === 'gu' ? '🌊 ભરતી · શિવલિંગ જળમગ્ન (ધજા દર્શન)' : '🌊 High Tide · Shivlings Submerged (Dhaja Darshan)')
+                  : (lang === 'gu' ? '🌊 ઓટ · ૫ સ્વયંભૂ શિવલિંગ દર્શન ખુલ્લા છે' : '🌊 Low Tide · 5 Swayambhu Shivlings Open')}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="mini-add-btn"
+              onClick={() => {
+                setDarshanActive(false);
+                setDarshanArrived(false);
+              }}
+            >
+              ✕
+            </button>
+          </div>
+          <div className="darshan-actions">
+            <button type="button" className="mini-info-btn active" onClick={() => darshanAudio.ringBell()}>
+              🔔 {lang === 'gu' ? 'ઘંટ વગાડો' : 'Ring Bell'}
+            </button>
+            <button type="button" className="mini-info-btn active" onClick={() => setPetalBurst((b) => b + 1)}>
+              🌸 {lang === 'gu' ? 'પુષ્પ અર્પણ' : 'Offer Flowers'}
+            </button>
+            <button type="button" className="mini-add-btn" onClick={() => darshanAudio.playOmChime()}>
+              🕉️ {lang === 'gu' ? 'ઓમ નાદ' : 'Om Chime'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Selected Place: Compact Bar by default (doesn't block 3D map), expandable via Info */}
-      {selectedPlace && !detailExpanded && (
+      {selectedPlace && !detailExpanded && !darshanActive && (
         <div className="compact-place-bar">
           <div className="compact-place-title">
             <span>{selectedPlace.icon}</span>
@@ -771,6 +848,15 @@ export default function App() {
             )}
           </div>
           <div className="compact-place-actions">
+            {selectedPlace.id === 'nishkalank-mahadev' && (
+              <button
+                type="button"
+                className="mini-info-btn active"
+                onClick={startNishkalankDarshan}
+              >
+                🙏 {lang === 'gu' ? 'દર્શન કરો' : 'Darshan'}
+              </button>
+            )}
             {selectedPlace.kind === 'taluka' && (
               <button
                 type="button"

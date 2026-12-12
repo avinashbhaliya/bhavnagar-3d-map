@@ -497,8 +497,13 @@ export function createTerrain(scene) {
   crowns.count = placed;
   scene.add(trunks, crowns);
 
+  let currentTideLevel = 0.5;
+
   return {
     obstacles,
+    getTideLevel() {
+      return currentTideLevel;
+    },
     setAtmosphere(mode) {
       const isNight = mode === 'night' ? 1 : 0;
       const isSunset = mode === 'sunset' ? 1 : 0;
@@ -511,7 +516,9 @@ export function createTerrain(scene) {
       waterMat.uniforms.uTime.value = time;
       waterMat.uniforms.uCam.value.copy(cameraPos);
       // Nishkalank Mahadev tide cycle (low tide reveals causeway & 5 Shivlings; high tide submerges Shivlings leaving only Dhaja!)
-      const tideOffset = Math.sin(time * 0.42) * 0.34 + 0.33;
+      const tideWave = Math.sin(time * 0.42);
+      currentTideLevel = tideWave * 0.5 + 0.5;
+      const tideOffset = tideWave * 0.34 + 0.33;
       waterMesh.position.y = 0.05 + tideOffset;
       bhavnagarShore.position.y = tideOffset;
       bhavnagarShore.material.opacity = 0.55 + 0.22 * Math.sin(time * 2.2);

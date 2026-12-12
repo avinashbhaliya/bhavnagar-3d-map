@@ -342,6 +342,8 @@ export function createDriveVehicle(scene) {
     hitCooldown: 0,
     knockVx: 0,
     knockVz: 0,
+    darshanPhase: 'none', // 'none' | 'walking' | 'praying'
+    onDarshanArrive: null,
   };
 
   const syncVisibility = () => {
@@ -391,6 +393,27 @@ export function createDriveVehicle(scene) {
       state.firstPerson = Boolean(fp);
       syncVisibility();
     },
+    startDarshanWalk(onArrive) {
+      state.active = true;
+      state.vehicle = 'person';
+      state.firstPerson = false;
+      // Start at the Koliyak shore/causeway entrance if far away
+      if (Math.hypot(state.pos.x - 150, state.pos.z - 25.76) > 22) {
+        const sy = Math.max(0.3, getTerrainHeight(147.5, 25.76));
+        state.pos.set(147.5, sy, 25.76);
+        state.smoothY = sy;
+        state.camInit = false;
+      }
+      state.darshanPhase = 'walking';
+      state.onDarshanArrive = onArrive || null;
+      state.speed = 0;
+      syncVisibility();
+      root.visible = true;
+    },
+    stopDarshanWalk() {
+      state.darshanPhase = 'none';
+      state.onDarshanArrive = null;
+    },
     stop() {
       state.active = false;
       state.speed = 0;
@@ -434,6 +457,36 @@ export function createDriveVehicle(scene) {
         state.knockVx *= Math.exp(-3.2 * dt);
         state.knockVz *= Math.exp(-3.2 * dt);
         state.speed = 0;
+      } else if (isPerson && state.darshanPhase !== 'none') {
+        const hasManualInput =
+          input.forward || input.backward || input.left || input.right ||
+          Math.abs(input.joyX) > 0.25 || Math.abs(input.joyY) > 0.25;
+        if (hasManualInput) {
+          state.darshanPhase = 'none';
+        } else if (state.darshanPhase === 'walking') {
+          const tx = 158.8;
+          const tz = 25.76;
+          const dx = tx - state.pos.x;
+          const dz = tz - state.pos.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.45) {
+            state.darshanPhase = 'praying';
+            state.speed = 0;
+            state.yaw = Math.PI / 2; // Face east toward the 5 Shivlings
+            if (state.onDarshanArrive) {
+              state.onDarshanArrive();
+              state.onDarshanArrive = null;
+            }
+          } else {
+            state.yaw = Math.atan2(dx, dz);
+            state.speed = 5.5;
+            nx += (dx / dist) * state.speed * dt;
+            nz += (dz / dist) * state.speed * dt;
+          }
+        } else if (state.darshanPhase === 'praying') {
+          state.speed = 0;
+          state.yaw = Math.PI / 2;
+        }
       } else {
         const fwdInput = Math.max(-1, Math.min(1, (input.forward ? 1 : 0) - (input.backward ? 1 : 0) + input.joyY));
         if (fwdInput > 0.08) {
@@ -458,9 +511,10 @@ export function createDriveVehicle(scene) {
         nz += Math.cos(state.yaw) * state.speed * dt;
       }
 
-      // Keep inside district bounds & out of deep water
+      // Keep inside district bounds & out of deep water (allow walking onto Nishkalank Mahadev causeway!)
       const clampedZ = Math.max(-230, Math.min(265, nz));
-      const maxX = getCoastX(clampedZ) - 1.5;
+      const onNishkalankCauseway = isPerson && clampedZ >= 21 && clampedZ <= 30;
+      const maxX = onNishkalankCauseway ? 166.5 : getCoastX(clampedZ) - 1.5;
       let clampedX = Math.max(-205, Math.min(maxX, nx));
       let resolvedZ = clampedZ;
 
@@ -522,11 +576,14 @@ export function createDriveVehicle(scene) {
       }
       const bankH = Math.max(0.3, getBankTerrainHeight(clampedX, resolvedZ));
       const shatrunjayaOff = getShatrunjayaSurfaceOffset(clampedX, resolvedZ);
+      const onCausewayDeck = onNishkalankCauseway && clampedX > getCoastX(resolvedZ) - 2.0;
       const baseH = roadOff > 0
         ? bankH + roadOff + bridgeLift
-        : inWater
-          ? Math.max(0.15, bankH - 0.68)
-          : Math.max(0.3, getTerrainHeight(clampedX, resolvedZ)) + shatrunjayaOff;
+        : onCausewayDeck
+          ? 0.42
+          : inWater
+            ? Math.max(0.15, bankH - 0.68)
+            : Math.max(0.3, getTerrainHeight(clampedX, resolvedZ)) + shatrunjayaOff;
       const groundY = baseH;
 
       if (isPerson) {
@@ -573,6 +630,17 @@ export function createDriveVehicle(scene) {
           rightArmPivot.rotation.x = -1.45 - Math.sin(state.walkPhase) * 0.85;
           leftArmPivot.rotation.z = -0.32;
           rightArmPivot.rotation.z = 0.32;
+        } else if (state.darshanPhase === 'praying') {
+          // Folded hands Namaste prayer pose + gentle respectful bow
+          personGroup.rotation.x = 0.16;
+          personGroup.position.y = 0;
+          leftLegPivot.rotation.x = 0;
+          rightLegPivot.rotation.x = 0;
+          leftArmPivot.rotation.x = -1.15;
+          rightArmPivot.rotation.x = -1.15;
+          leftArmPivot.rotation.z = 0.36;
+          rightArmPivot.rotation.z = -0.36;
+          pTorso.rotation.y = 0;
         } else {
           personGroup.rotation.x = 0;
           const moveRatio = Math.min(1, Math.abs(state.speed) / 8);
@@ -640,7 +708,8 @@ export function createDriveVehicle(scene) {
 
       return {
         kmh: Math.round(Math.abs(state.speed) * (isPerson ? 1.2 : 3.5)),
-        outsideDistrict: !isInsideBhavnagarDistrict(clampedX, resolvedZ),
+        outsideDistrict: !isInsideBhavnagarDistrict(clampedX, resolvedZ) && !onCausewayDeck,
+        nearNishkalank: Math.hypot(clampedX - 162.54, resolvedZ - 25.76) < 22,
       };
     },
   };
