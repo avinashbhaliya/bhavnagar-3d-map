@@ -65,9 +65,10 @@ export function getBankTerrainHeight(x, z) {
   // Gentle natural undulation
   h += (Math.sin(x * 0.027 + z * 0.019) * 0.65 + Math.cos(x * 0.015 - z * 0.028) * 0.85) * shore;
 
-  // Shatrunjaya Hill (Palitana) at (-36.12, 57.12)
+  // Shatrunjaya Hill (Palitana) at (-36.12, 57.12) — broad summit plateau supporting temple terrace
   const dPalitana = Math.hypot(x + 36.12, z - 57.12);
-  h += 16.0 * Math.exp(-(dPalitana * dPalitana) / 260);
+  const dPalEff = Math.max(0, dPalitana - 6.0);
+  h += 16.0 * Math.exp(-(dPalEff * dPalEff) / 220);
 
   // Shetrunji Dam & Reservoir Valley flattening (-52.0, 77.5) so elongated reservoir & dam stay flat below the hill
   const dDam = Math.hypot(x + 52.0, z - 77.5);
@@ -447,8 +448,8 @@ export function createTerrain(scene) {
     update(time, cameraPos) {
       waterMat.uniforms.uTime.value = time;
       waterMat.uniforms.uCam.value.copy(cameraPos);
-      // Gentle Nishkalank Mahadev tide cycle (low tide reveals causeway, high tide covers it)
-      const tideOffset = Math.sin(time * 0.35) * 0.38 + 0.08;
+      // Nishkalank Mahadev tide cycle (low tide reveals causeway & 5 Shivlings; high tide submerges Shivlings leaving only Dhaja!)
+      const tideOffset = Math.sin(time * 0.42) * 0.34 + 0.33;
       waterMesh.position.y = 0.05 + tideOffset;
       bhavnagarShore.position.y = tideOffset;
       bhavnagarShore.material.opacity = 0.55 + 0.22 * Math.sin(time * 2.2);

@@ -212,13 +212,13 @@ export function createRoadsAndNature(scene) {
         deck.receiveShadow = true;
         bridgeGroup.add(deck);
 
-        // Sloped approach ramps on both ends connecting flush to road surface
-        const drop = deckTopY - roadY;
+        // Sloped approach ramps on both ends tucking cleanly into road surface (zero floating gap)
+        const drop = deckTopY - roadY + 0.18;
         const rampAngle = Math.atan2(drop, rampLen);
         const rampHyp = Math.hypot(rampLen, drop);
         for (const dir of [-1, 1]) {
           const ramp = new THREE.Mesh(new THREE.BoxGeometry(w, 0.2, rampHyp), bridgeDeckMat);
-          ramp.position.set(0, -0.12 - drop * 0.5, dir * (deckLen * 0.5 + rampLen * 0.5));
+          ramp.position.set(0, -0.14 - drop * 0.5, dir * (deckLen * 0.5 + rampLen * 0.5 - 0.1));
           ramp.rotation.x = dir * rampAngle;
           ramp.castShadow = true;
           bridgeGroup.add(ramp);

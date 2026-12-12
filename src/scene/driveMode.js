@@ -562,16 +562,16 @@ export function createDriveVehicle(scene) {
           leftArmPivot.rotation.z = -0.08;
           rightArmPivot.rotation.z = 0.08;
         } else if (inWater) {
-          // Actively swimming / struggling while swept downstream by river current!
+          // ~70-degree horizontal swimming/swept-in-current pose!
           state.walkPhase += dt * 11.5;
-          personGroup.rotation.x = 0.42 + Math.sin(state.walkPhase * 0.7) * 0.1;
-          personGroup.position.y = Math.sin(state.walkPhase) * 0.06;
+          personGroup.rotation.x = 1.22 + Math.sin(state.walkPhase * 0.65) * 0.08;
+          personGroup.position.y = 0.42 + Math.sin(state.walkPhase) * 0.05;
           leftLegPivot.rotation.x = Math.sin(state.walkPhase) * 0.65;
           rightLegPivot.rotation.x = -Math.sin(state.walkPhase) * 0.65;
-          leftArmPivot.rotation.x = -1.55 + Math.sin(state.walkPhase) * 0.75;
-          rightArmPivot.rotation.x = -1.55 - Math.sin(state.walkPhase) * 0.75;
-          leftArmPivot.rotation.z = -0.35;
-          rightArmPivot.rotation.z = 0.35;
+          leftArmPivot.rotation.x = -1.45 + Math.sin(state.walkPhase) * 0.85;
+          rightArmPivot.rotation.x = -1.45 - Math.sin(state.walkPhase) * 0.85;
+          leftArmPivot.rotation.z = -0.32;
+          rightArmPivot.rotation.z = 0.32;
         } else {
           personGroup.rotation.x = 0;
           const moveRatio = Math.min(1, Math.abs(state.speed) / 8);

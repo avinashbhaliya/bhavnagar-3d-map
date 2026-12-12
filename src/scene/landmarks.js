@@ -39,7 +39,7 @@ export function createLandmarks(scene) {
   const obstacles = [
     { x: 102.9, z: -46.34, r: 3.1 },  // Takhteshwar Temple
     { x: 91.0, z: -42.0, r: 3.0 },    // Nilambag Palace
-    { x: -36.12, z: 57.12, r: 8.6 },  // Shatrunjaya Fortified Terrace
+    { x: -36.12, z: 57.12, r: 2.9 },  // Shatrunjaya Central Adinath Temple (terrace & ghat remain walkable!)
     { x: 154.26, z: -12.74, r: 2.5 }, // Ghogha Terminal
     { x: 167.26, z: -14.34, r: 0.9 }, // Ghogha Lighthouse
     { x: 46.76, z: -162.82, r: 1.5 }, // Velavadar Watchtower
@@ -228,15 +228,19 @@ export function createLandmarks(scene) {
       subBase.position.set(tx, 1.8, tz);
       palGroup.add(subBase);
       addShikhara(palGroup, tx, 2.5, tz, 0.9, 3.2 + (i % 2) * 0.7, marbleMat, goldMat);
+      obstacles.push({ x: px + tx, z: pz + tz, r: 1.15 });
     }
 
-    // Sacred stairway leading down the eastern slope
-    for (let s = 0; s < 10; s++) {
-      const sx = px + 8 + s * 1.1;
-      const sz = pz + s * 0.4;
+    // Walkable sloped Ghat / Stairway from Palitana City (-25.2, 44.8) up to Shatrunjaya summit
+    for (let s = 0; s < 18; s++) {
+      const t = s / 17;
+      const sx = px + 3.2 + t * 8.2;
+      const sz = pz - 3.2 - t * 8.2;
       const sy = getTerrainHeight(sx, sz);
-      const step = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 2.2), creamStoneMat);
-      step.position.set(sx, sy + 0.15, sz);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.45, 1.35), creamStoneMat);
+      step.position.set(sx, sy + 0.08, sz);
+      step.rotation.y = -Math.PI / 4;
+      step.receiveShadow = true;
       root.add(step);
     }
     root.add(palGroup);
@@ -251,13 +255,13 @@ export function createLandmarks(scene) {
     const nishGroup = new THREE.Group();
     nishGroup.position.set(nx, 0, nz);
 
-    // Raised stone platform in the Gulf of Khambhat
-    const platform = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.8, 1.2, 8), creamStoneMat);
-    platform.position.y = 0.5;
+    // Lower stone platform so high tide submerges Shivlings leaving only the tall Dhaja visible!
+    const platform = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.8, 0.7, 8), creamStoneMat);
+    platform.position.y = 0.02;
     platform.castShadow = true;
     nishGroup.add(platform);
 
-    // 5 Swayambhu Shivlings
+    // 5 Swayambhu Shivlings (visible at low tide, submerged at high tide)
     const lingMat = new THREE.MeshStandardMaterial({ color: '#2b2d33', roughness: 0.45 });
     const offsets = [
       [0, 0],
@@ -267,26 +271,26 @@ export function createLandmarks(scene) {
       [1.6, 1.2],
     ];
     offsets.forEach(([ox, oz]) => {
-      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.35, 10), marbleMat);
-      ped.position.set(ox, 1.25, oz);
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.22, 10), marbleMat);
+      ped.position.set(ox, 0.38, oz);
       nishGroup.add(ped);
-      const ling = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.35, 4, 8), lingMat);
-      ling.position.set(ox, 1.55, oz);
+      const ling = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.22, 4, 8), lingMat);
+      ling.position.set(ox, 0.52, oz);
       nishGroup.add(ling);
     });
 
-    // Tall Flag Pole & Saffron Dhwaja
+    // Tall Flag Pole & Saffron Dhwaja (always rises proudly above high tide!)
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6.5, 8), goldMat);
-    pole.position.set(0, 4.2, -2.5);
+    pole.position.set(0, 3.4, -2.5);
     nishGroup.add(pole);
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.1), saffronMat);
-    flag.position.set(1.2, 6.8, -2.5);
+    flag.position.set(1.2, 6.0, -2.5);
     nishGroup.add(flag);
 
     // Stone causeway toward Koliyak shore
     for (let i = 1; i <= 5; i++) {
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 1.6), creamStoneMat);
-      pillar.position.set(-i * 2.4, 0.25, 0);
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 1.6), creamStoneMat);
+      pillar.position.set(-i * 2.4, 0.12, 0);
       nishGroup.add(pillar);
     }
 
