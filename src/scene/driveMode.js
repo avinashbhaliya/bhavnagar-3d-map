@@ -179,66 +179,109 @@ export function createDriveVehicle(scene) {
   bikeGroup.visible = false;
   root.add(bikeGroup);
 
-  // 3. Articulated 3D Person Explorer Avatar (for walking across Bhavnagar)
+  // 3. Realistic Low-Poly Human Explorer Avatar (proportioned torso, neck, hair, arms, shorts, legs & shoes)
   const personGroup = new THREE.Group();
-  const shirtMat = new THREE.MeshStandardMaterial({ color: '#0ea5e9', roughness: 0.7 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.85 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: '#d2996c', roughness: 0.7 });
-  const packMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.75 });
-  const shoeMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.6 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: '#3b82f6', roughness: 0.68 });
+  const sleeveMat = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.7 });
+  const shortsMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.82 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#c68642', roughness: 0.65 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.85 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.6 });
+  const soleMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.5 });
 
-  const pTorso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.24), shirtMat);
-  pTorso.position.set(0, 0.96, 0);
+  // Tapered athletic torso (broad shoulders -> narrower waist)
+  const torsoGeo = new THREE.CylinderGeometry(0.21, 0.16, 0.54, 10);
+  torsoGeo.scale(1.15, 1, 0.68);
+  const pTorso = new THREE.Mesh(torsoGeo, shirtMat);
+  pTorso.position.set(0, 1.14, 0);
   pTorso.castShadow = true;
   personGroup.add(pTorso);
 
-  const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.4, 0.16), packMat);
-  backpack.position.set(0, 0.98, -0.18);
-  backpack.castShadow = true;
-  personGroup.add(backpack);
+  // Pelvis / Shorts waist
+  const pelvisGeo = new THREE.CylinderGeometry(0.165, 0.17, 0.18, 10);
+  pelvisGeo.scale(1.1, 1, 0.72);
+  const pPelvis = new THREE.Mesh(pelvisGeo, shortsMat);
+  pPelvis.position.set(0, 0.82, 0);
+  personGroup.add(pPelvis);
 
-  const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 10), skinMat);
-  pHead.position.set(0, 1.44, 0);
+  // Neck + Sculpted oval Head + Hair
+  const pNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.14, 8), skinMat);
+  pNeck.position.set(0, 1.46, 0);
+  personGroup.add(pNeck);
+
+  const pHeadGeo = new THREE.SphereGeometry(0.135, 12, 10);
+  pHeadGeo.scale(0.88, 1.08, 0.94);
+  const pHead = new THREE.Mesh(pHeadGeo, skinMat);
+  pHead.position.set(0, 1.62, 0.01);
   pHead.castShadow = true;
   personGroup.add(pHead);
 
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.09, 10), packMat);
-  cap.position.set(0, 1.56, 0.01);
-  personGroup.add(cap);
-  const brim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 0.16), packMat);
-  brim.position.set(0, 1.52, 0.16);
-  personGroup.add(brim);
+  const pHairGeo = new THREE.SphereGeometry(0.142, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58);
+  pHairGeo.scale(0.9, 1.05, 0.98);
+  const pHair = new THREE.Mesh(pHairGeo, hairMat);
+  pHair.position.set(0, 1.64, -0.01);
+  pHair.rotation.x = -0.22;
+  personGroup.add(pHair);
 
-  const makeLimb = (w, h, d, mat, yOffset) => {
+  const backHair = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.12, 0.09), hairMat);
+  backHair.position.set(0, 1.57, -0.09);
+  personGroup.add(backHair);
+
+  // Articulated Legs (shorts thigh + bare calf + sneaker with white sole)
+  const makeHumanLeg = (xOff) => {
     const pivot = new THREE.Group();
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    mesh.position.y = yOffset;
-    mesh.castShadow = true;
-    pivot.add(mesh);
+    pivot.position.set(xOff, 0.78, 0);
+
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.072, 0.34, 8), shortsMat);
+    thigh.position.y = -0.17;
+    thigh.castShadow = true;
+    pivot.add(thigh);
+
+    const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.044, 0.38, 8), skinMat);
+    calf.position.y = -0.52;
+    calf.castShadow = true;
+    pivot.add(calf);
+
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.2), shoeMat);
+    shoe.position.set(0, -0.73, 0.035);
+    pivot.add(shoe);
+
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.025, 0.21), soleMat);
+    sole.position.set(0, -0.765, 0.035);
+    pivot.add(sole);
+
     return pivot;
   };
 
-  const leftLegPivot = makeLimb(0.15, 0.56, 0.16, pantsMat, -0.28);
-  leftLegPivot.position.set(-0.11, 0.68, 0);
-  const lShoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.22), shoeMat);
-  lShoe.position.set(0, -0.58, 0.03);
-  leftLegPivot.add(lShoe);
-  personGroup.add(leftLegPivot);
+  const leftLegPivot = makeHumanLeg(-0.1);
+  const rightLegPivot = makeHumanLeg(0.1);
+  personGroup.add(leftLegPivot, rightLegPivot);
 
-  const rightLegPivot = makeLimb(0.15, 0.56, 0.16, pantsMat, -0.28);
-  rightLegPivot.position.set(0.11, 0.68, 0);
-  const rShoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.22), shoeMat);
-  rShoe.position.set(0, -0.58, 0.03);
-  rightLegPivot.add(rShoe);
-  personGroup.add(rightLegPivot);
+  // Articulated Arms (short sleeve + tapered skin arm + hand)
+  const makeHumanArm = (xOff, side) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(xOff, 1.36, 0);
+    pivot.rotation.z = side * 0.08;
 
-  const leftArmPivot = makeLimb(0.12, 0.46, 0.12, shirtMat, -0.23);
-  leftArmPivot.position.set(-0.28, 1.2, 0);
-  personGroup.add(leftArmPivot);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.062, 0.18, 8), sleeveMat);
+    sleeve.position.y = -0.09;
+    pivot.add(sleeve);
 
-  const rightArmPivot = makeLimb(0.12, 0.46, 0.12, shirtMat, -0.23);
-  rightArmPivot.position.set(0.28, 1.2, 0);
-  personGroup.add(rightArmPivot);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.038, 0.44, 8), skinMat);
+    arm.position.y = -0.36;
+    arm.castShadow = true;
+    pivot.add(arm);
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 6), skinMat);
+    hand.position.y = -0.6;
+    pivot.add(hand);
+
+    return pivot;
+  };
+
+  const leftArmPivot = makeHumanArm(-0.26, -1);
+  const rightArmPivot = makeHumanArm(0.26, 1);
+  personGroup.add(leftArmPivot, rightArmPivot);
 
   personGroup.visible = false;
   root.add(personGroup);
@@ -377,12 +420,12 @@ export function createDriveVehicle(scene) {
           const lookTarget = eyePos.clone().add(new THREE.Vector3(Math.sin(state.yaw) * 10, -0.35, Math.cos(state.yaw) * 10));
           controls.target.lerp(lookTarget, 1 - Math.exp(-dt * 14));
         } else {
-          const dist = isPerson ? 8.5 : 14;
-          const height = isPerson ? 4.4 : 7.5;
+          const dist = isPerson ? 5.6 : 14;
+          const height = isPerson ? 2.85 : 7.5;
           const back = new THREE.Vector3(-Math.sin(state.yaw) * dist, height, -Math.cos(state.yaw) * dist);
           const desiredCam = state.pos.clone().add(back);
           camera.position.lerp(desiredCam, 1 - Math.exp(-dt * 5.5));
-          const lookAhead = state.pos.clone().add(new THREE.Vector3(Math.sin(state.yaw) * (isPerson ? 2.5 : 4), 1.4, Math.cos(state.yaw) * (isPerson ? 2.5 : 4)));
+          const lookAhead = state.pos.clone().add(new THREE.Vector3(Math.sin(state.yaw) * (isPerson ? 2.2 : 4), isPerson ? 1.35 : 1.4, Math.cos(state.yaw) * (isPerson ? 2.2 : 4)));
           controls.target.lerp(lookAhead, 1 - Math.exp(-dt * 7));
         }
       }
