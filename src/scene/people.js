@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getCoastX, getTerrainHeight } from './terrain.js';
+import { getRoadSurfaceOffset } from './placementCheck.js';
 
 /**
  * Populates towns, beaches, temples, and ports across Bhavnagar district
@@ -107,18 +108,39 @@ export function createPeople(scene) {
   group.add(torsos, hips, heads, hairs, leftLegs, rightLegs, leftArms, rightArms);
 
   const dummy = new THREE.Object3D();
+  let obstacles = [];
 
   return {
+    setObstacles(list) {
+      obstacles = Array.isArray(list) ? list : [];
+    },
     update(time) {
       for (let i = 0; i < count; i++) {
         const p = people[i];
         const t = time * p.speed + p.phase;
-        const px = p.baseX + Math.sin(t) * p.rx;
-        const pz = p.baseZ + Math.cos(t * 0.85) * p.rz;
+        let px = p.baseX + Math.sin(t) * p.rx;
+        let pz = p.baseZ + Math.cos(t * 0.85) * p.rz;
         const dx = Math.cos(t) * p.rx * p.speed;
         const dz = -Math.sin(t * 0.85) * p.rz * p.speed * 0.85;
         const yaw = Math.atan2(dx, dz);
-        const py = Math.max(0.25, getTerrainHeight(px, pz));
+
+        // Push NPCs out of houses, trees & landmarks
+        const npcR = 0.28;
+        for (let k = 0; k < obstacles.length; k++) {
+          const ob = obstacles[k];
+          const ox = px - ob.x;
+          const oz = pz - ob.z;
+          const minDist = ob.r + npcR;
+          const d2 = ox * ox + oz * oz;
+          if (d2 < minDist * minDist) {
+            const d = Math.sqrt(d2) || 0.001;
+            const push = minDist - d;
+            px += (ox / d) * push;
+            pz += (oz / d) * push;
+          }
+        }
+
+        const py = Math.max(0.25, getTerrainHeight(px, pz)) + getRoadSurfaceOffset(px, pz);
         const stride = Math.sin(t * 8.5) * 0.42;
         const bob = Math.abs(Math.sin(t * 8.5)) * 0.04;
         const sc = p.scale;

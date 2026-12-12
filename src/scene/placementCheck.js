@@ -166,14 +166,25 @@ function samplePolyline(pointsXZ) {
 let ROAD_SEGMENTS = null;
 let RIVER_SEGMENTS = null;
 
+let NH_SEGMENTS = null;
+let DIST_SEGMENTS = null;
+
 function ensureSegments() {
   if (ROAD_SEGMENTS && RIVER_SEGMENTS) return;
-  ROAD_SEGMENTS = [
-    ...HIGHWAY_CORRIDORS.map((r) => samplePolyline(r.points)),
+  NH_SEGMENTS = HIGHWAY_CORRIDORS.map((r) => samplePolyline(r.points));
+  DIST_SEGMENTS = [
     ...DISTRICT_ROADS.map((pts) => samplePolyline(pts)),
     samplePolyline(SAFARI_TRACK),
   ];
+  ROAD_SEGMENTS = [...NH_SEGMENTS, ...DIST_SEGMENTS];
   RIVER_SEGMENTS = RIVER_POLYLINES.map((pts) => samplePolyline(pts));
+}
+
+export function getRoadSurfaceOffset(x, z) {
+  ensureSegments();
+  if (distToSegmentsSq(x, z, NH_SEGMENTS) < 0.95 * 0.95) return 0.36;
+  if (distToSegmentsSq(x, z, DIST_SEGMENTS) < 0.65 * 0.65) return 0.26;
+  return 0;
 }
 
 function distToSegmentsSq(px, pz, polylines) {

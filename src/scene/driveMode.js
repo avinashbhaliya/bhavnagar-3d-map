@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getCoastX, getTerrainHeight } from './terrain.js';
+import { getRoadSurfaceOffset } from './placementCheck.js';
 
 /**
  * Lightweight 3D Arcade Drive Mode (Car or Bike) across Bhavnagar District.
@@ -324,6 +325,7 @@ export function createDriveVehicle(scene) {
 
   let staticObstacles = [];
   let dynamicObstacles = [];
+  let trafficObstacles = [];
 
   return {
     setStaticObstacles(list) {
@@ -331,6 +333,9 @@ export function createDriveVehicle(scene) {
     },
     setDynamicObstacles(list) {
       dynamicObstacles = Array.isArray(list) ? list : [];
+    },
+    setTrafficObstacles(list) {
+      trafficObstacles = Array.isArray(list) ? list : [];
     },
     start(vehicle = 'car', startX = 144.15, startZ = 11.24, startYaw = -0.08) {
       state.active = true;
@@ -433,12 +438,13 @@ export function createDriveVehicle(scene) {
       for (let pass = 0; pass < 2; pass++) {
         resolveAgainst(staticObstacles);
         resolveAgainst(dynamicObstacles);
+        resolveAgainst(trafficObstacles);
       }
       if (collided) {
         state.speed *= 0.85;
       }
 
-      const groundY = Math.max(0.3, getTerrainHeight(clampedX, resolvedZ));
+      const groundY = Math.max(0.3, getTerrainHeight(clampedX, resolvedZ)) + getRoadSurfaceOffset(clampedX, resolvedZ);
 
       if (isPerson) {
         state.jumpVy -= 24 * dt;

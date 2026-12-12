@@ -126,11 +126,14 @@ export default function BhavnagarMap({
     const people = createPeople(scene);
     const helicopter = createHelicopter(scene);
     const driveSystem = createDriveVehicle(scene);
-    driveSystem.setStaticObstacles([
+    const allStaticObstacles = [
       ...(terrain.obstacles || []),
       ...(landmarks.obstacles || []),
       ...(roadsAndNature.obstacles || []),
-    ]);
+    ];
+    driveSystem.setStaticObstacles(allStaticObstacles);
+    driveSystem.setTrafficObstacles(roadsAndNature.trafficColliders || []);
+    people.setObstacles(allStaticObstacles);
 
     sceneSystemsRef.current = { scene, renderer, hemi, sun, terrain, landmarks, helicopter, driveSystem };
 

@@ -606,13 +606,15 @@ export function createRoadsAndNature(scene) {
   acTops.count = aIdx;
   group.add(acTrunks, acCanopies, acTops);
 
-  // Animation helper for moving highway vehicles
+  // Animation helper for moving highway vehicles + live traffic colliders
   const tmpPos = new THREE.Vector3();
   const tmpTan = new THREE.Vector3();
   const carDummy = new THREE.Object3D();
+  const trafficColliders = Array.from({ length: carCount }, () => ({ x: 0, z: 0, r: 0.95 }));
 
   return {
     obstacles,
+    trafficColliders,
     update(time) {
       riverMat.uniforms.uTime.value = time;
       slowRiverMat.uniforms.uTime.value = time;
@@ -629,6 +631,8 @@ export function createRoadsAndNature(scene) {
         carDummy.lookAt(tmpPos.x + tmpTan.x * dir, tmpPos.y + 0.06, tmpPos.z + tmpTan.z * dir);
         carDummy.updateMatrix();
         cars.setMatrixAt(i, carDummy.matrix);
+        trafficColliders[i].x = tmpPos.x;
+        trafficColliders[i].z = tmpPos.z;
       }
       cars.instanceMatrix.needsUpdate = true;
     },
