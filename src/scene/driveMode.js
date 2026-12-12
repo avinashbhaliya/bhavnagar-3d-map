@@ -182,108 +182,126 @@ export function createDriveVehicle(scene) {
   bikeGroup.visible = false;
   root.add(bikeGroup);
 
-  // 3. Realistic Low-Poly Human Explorer Avatar (proportioned torso, neck, hair, arms, shorts, legs & shoes)
+  // 3. Organic Low-Poly Human Explorer Avatar (smooth capsules, rounded shoulders, face/eyes, sneakers)
   const personGroup = new THREE.Group();
-  const shirtMat = new THREE.MeshStandardMaterial({ color: '#3b82f6', roughness: 0.68 });
-  const sleeveMat = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.7 });
-  const shortsMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.82 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: '#c68642', roughness: 0.65 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.65 });
+  const sleeveMat = new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.68 });
+  const shortsMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.8 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#c68642', roughness: 0.62 });
   const hairMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.85 });
-  const shoeMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.6 });
-  const soleMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.5 });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: '#0f172a' });
+  const smileMat = new THREE.MeshBasicMaterial({ color: '#7c2d12' });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.55 });
+  const soleMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.45 });
 
-  // Tapered athletic torso (broad shoulders -> narrower waist)
-  const torsoGeo = new THREE.CylinderGeometry(0.21, 0.16, 0.54, 10);
-  torsoGeo.scale(1.15, 1, 0.68);
+  // Smooth organic tapered torso + rounded chest/shoulders
+  const torsoGeo = new THREE.CylinderGeometry(0.195, 0.145, 0.5, 12);
+  torsoGeo.scale(1.16, 1, 0.68);
   const pTorso = new THREE.Mesh(torsoGeo, shirtMat);
   pTorso.position.set(0, 1.14, 0);
   pTorso.castShadow = true;
   personGroup.add(pTorso);
 
+  const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 8), shirtMat);
+  shoulderCap.scale.set(1.22, 0.45, 0.72);
+  shoulderCap.position.set(0, 1.37, 0);
+  personGroup.add(shoulderCap);
+
   // Pelvis / Shorts waist
-  const pelvisGeo = new THREE.CylinderGeometry(0.165, 0.17, 0.18, 10);
-  pelvisGeo.scale(1.1, 1, 0.72);
+  const pelvisGeo = new THREE.CylinderGeometry(0.155, 0.165, 0.18, 12);
+  pelvisGeo.scale(1.12, 1, 0.72);
   const pPelvis = new THREE.Mesh(pelvisGeo, shortsMat);
-  pPelvis.position.set(0, 0.82, 0);
+  pPelvis.position.set(0, 0.83, 0);
   personGroup.add(pPelvis);
 
-  // Neck + Sculpted oval Head + Hair
-  const pNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.14, 8), skinMat);
+  // Neck + Sculpted oval Head + Eyes + Smile + Natural Hair
+  const pNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.065, 0.14, 10), skinMat);
   pNeck.position.set(0, 1.46, 0);
   personGroup.add(pNeck);
 
-  const pHeadGeo = new THREE.SphereGeometry(0.135, 12, 10);
+  const pHeadGeo = new THREE.SphereGeometry(0.138, 14, 12);
   pHeadGeo.scale(0.88, 1.08, 0.94);
   const pHead = new THREE.Mesh(pHeadGeo, skinMat);
   pHead.position.set(0, 1.62, 0.01);
   pHead.castShadow = true;
   personGroup.add(pHead);
 
-  const pHairGeo = new THREE.SphereGeometry(0.142, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58);
+  for (const ex of [-0.044, 0.044]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), eyeMat);
+    eye.position.set(ex, 1.64, 0.125);
+    personGroup.add(eye);
+  }
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.012, 0.015), smileMat);
+  mouth.position.set(0, 1.565, 0.125);
+  personGroup.add(mouth);
+
+  const pHairGeo = new THREE.SphereGeometry(0.145, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.58);
   pHairGeo.scale(0.9, 1.05, 0.98);
   const pHair = new THREE.Mesh(pHairGeo, hairMat);
-  pHair.position.set(0, 1.64, -0.01);
+  pHair.position.set(0, 1.645, -0.01);
   pHair.rotation.x = -0.22;
   personGroup.add(pHair);
 
-  const backHair = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.12, 0.09), hairMat);
-  backHair.position.set(0, 1.57, -0.09);
+  const backHair = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.09, 4, 8), hairMat);
+  backHair.scale.set(1.3, 1, 0.65);
+  backHair.position.set(0, 1.57, -0.085);
   personGroup.add(backHair);
 
-  // Articulated Legs (shorts thigh + bare calf + sneaker with white sole)
+  // Articulated Organic Legs (capsule thigh + capsule calf + rounded sneaker)
   const makeHumanLeg = (xOff) => {
     const pivot = new THREE.Group();
     pivot.position.set(xOff, 0.78, 0);
 
-    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.072, 0.34, 8), shortsMat);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.074, 0.22, 5, 8), shortsMat);
     thigh.position.y = -0.17;
     thigh.castShadow = true;
     pivot.add(thigh);
 
-    const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.044, 0.38, 8), skinMat);
-    calf.position.y = -0.52;
+    const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.28, 5, 8), skinMat);
+    calf.position.y = -0.5;
     calf.castShadow = true;
     pivot.add(calf);
 
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.2), shoeMat);
-    shoe.position.set(0, -0.73, 0.035);
+    const shoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.1, 4, 8), shoeMat);
+    shoe.rotation.x = Math.PI / 2;
+    shoe.position.set(0, -0.72, 0.035);
     pivot.add(shoe);
 
-    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.025, 0.21), soleMat);
-    sole.position.set(0, -0.765, 0.035);
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.19), soleMat);
+    sole.position.set(0, -0.76, 0.035);
     pivot.add(sole);
 
     return pivot;
   };
 
-  const leftLegPivot = makeHumanLeg(-0.1);
-  const rightLegPivot = makeHumanLeg(0.1);
+  const leftLegPivot = makeHumanLeg(-0.098);
+  const rightLegPivot = makeHumanLeg(0.098);
   personGroup.add(leftLegPivot, rightLegPivot);
 
-  // Articulated Arms (short sleeve + tapered skin arm + hand)
+  // Articulated Organic Arms (capsule sleeve + forearm + rounded hand)
   const makeHumanArm = (xOff, side) => {
     const pivot = new THREE.Group();
-    pivot.position.set(xOff, 1.36, 0);
+    pivot.position.set(xOff, 1.35, 0);
     pivot.rotation.z = side * 0.08;
 
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.062, 0.18, 8), sleeveMat);
-    sleeve.position.y = -0.09;
+    const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.1, 4, 8), sleeveMat);
+    sleeve.position.y = -0.08;
     pivot.add(sleeve);
 
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.038, 0.44, 8), skinMat);
-    arm.position.y = -0.36;
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.34, 5, 8), skinMat);
+    arm.position.y = -0.34;
     arm.castShadow = true;
     pivot.add(arm);
 
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 6), skinMat);
-    hand.position.y = -0.6;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), skinMat);
+    hand.position.y = -0.56;
     pivot.add(hand);
 
     return pivot;
   };
 
-  const leftArmPivot = makeHumanArm(-0.26, -1);
-  const rightArmPivot = makeHumanArm(0.26, 1);
+  const leftArmPivot = makeHumanArm(-0.255, -1);
+  const rightArmPivot = makeHumanArm(0.255, 1);
   personGroup.add(leftArmPivot, rightArmPivot);
 
   personGroup.scale.setScalar(0.55);
@@ -315,6 +333,10 @@ export function createDriveVehicle(scene) {
     camPos: new THREE.Vector3(),
     camTarget: new THREE.Vector3(),
     camInit: false,
+    hitTimer: 0,
+    hitCooldown: 0,
+    knockVx: 0,
+    knockVz: 0,
   };
 
   const syncVisibility = () => {
@@ -348,6 +370,11 @@ export function createDriveVehicle(scene) {
       state.speed = 0;
       state.jumpY = 0;
       state.jumpVy = 0;
+      state.hitTimer = 0;
+      state.hitCooldown = 0;
+      state.knockVx = 0;
+      state.knockVz = 0;
+      personGroup.rotation.set(0, 0, 0);
       syncVisibility();
       root.visible = true;
     },
@@ -385,30 +412,46 @@ export function createDriveVehicle(scene) {
       if (!state.active) return null;
 
       const isPerson = state.vehicle === 'person';
+      if (state.hitCooldown > 0) state.hitCooldown = Math.max(0, state.hitCooldown - dt);
+
       const maxSpeed = isPerson ? (input.sprint ? 18 : 10) : state.vehicle === 'bike' ? 32 : 26;
       const accel = isPerson ? 36 : state.vehicle === 'bike' ? 28 : 22;
 
-      const fwdInput = Math.max(-1, Math.min(1, (input.forward ? 1 : 0) - (input.backward ? 1 : 0) + input.joyY));
-      if (fwdInput > 0.08) {
-        const targetSpd = maxSpeed * fwdInput;
-        state.speed = state.speed < targetSpd ? Math.min(targetSpd, state.speed + accel * dt) : targetSpd;
-      } else if (fwdInput < -0.08) {
-        const revMax = (isPerson ? 6 : 10) * Math.abs(fwdInput);
-        state.speed = Math.max(-revMax, state.speed - accel * 1.1 * dt);
+      let nx = state.pos.x;
+      let nz = state.pos.z;
+      let steerDir = 0;
+
+      if (isPerson && state.hitTimer > 0) {
+        // Flying/fallen knockback state after getting hit by a car
+        state.hitTimer = Math.max(0, state.hitTimer - dt);
+        nx += state.knockVx * dt;
+        nz += state.knockVz * dt;
+        state.knockVx *= Math.exp(-3.2 * dt);
+        state.knockVz *= Math.exp(-3.2 * dt);
+        state.speed = 0;
       } else {
-        state.speed *= Math.exp((isPerson ? -10 : -3.2) * dt);
-      }
+        const fwdInput = Math.max(-1, Math.min(1, (input.forward ? 1 : 0) - (input.backward ? 1 : 0) + input.joyY));
+        if (fwdInput > 0.08) {
+          const targetSpd = maxSpeed * fwdInput;
+          state.speed = state.speed < targetSpd ? Math.min(targetSpd, state.speed + accel * dt) : targetSpd;
+        } else if (fwdInput < -0.08) {
+          const revMax = (isPerson ? 6 : 10) * Math.abs(fwdInput);
+          state.speed = Math.max(-revMax, state.speed - accel * 1.1 * dt);
+        } else {
+          state.speed *= Math.exp((isPerson ? -10 : -3.2) * dt);
+        }
 
-      const steerDir = Math.max(-1, Math.min(1, (input.left ? 1 : 0) - (input.right ? 1 : 0) - input.joyX));
-      if (isPerson) {
-        state.yaw += steerDir * 2.5 * dt;
-      } else if (Math.abs(state.speed) > 0.3) {
-        const turnRate = (state.vehicle === 'bike' ? 2.4 : 1.9) * Math.sign(state.speed);
-        state.yaw += steerDir * turnRate * dt;
-      }
+        steerDir = Math.max(-1, Math.min(1, (input.left ? 1 : 0) - (input.right ? 1 : 0) - input.joyX));
+        if (isPerson) {
+          state.yaw += steerDir * 2.5 * dt;
+        } else if (Math.abs(state.speed) > 0.3) {
+          const turnRate = (state.vehicle === 'bike' ? 2.4 : 1.9) * Math.sign(state.speed);
+          state.yaw += steerDir * turnRate * dt;
+        }
 
-      const nx = state.pos.x + Math.sin(state.yaw) * state.speed * dt;
-      const nz = state.pos.z + Math.cos(state.yaw) * state.speed * dt;
+        nx += Math.sin(state.yaw) * state.speed * dt;
+        nz += Math.cos(state.yaw) * state.speed * dt;
+      }
 
       // Keep inside district bounds & out of deep water
       const clampedZ = Math.max(-230, Math.min(265, nz));
@@ -416,10 +459,10 @@ export function createDriveVehicle(scene) {
       let clampedX = Math.max(-205, Math.min(maxX, nx));
       let resolvedZ = clampedZ;
 
-      // Solid obstacle collision push-out (houses, buildings, trees, landmarks)
+      // Solid obstacle collision push-out (houses, buildings, trees, landmarks, traffic cars)
       const playerRadius = isPerson ? 0.35 : state.vehicle === 'bike' ? 0.45 : 0.72;
       let collided = false;
-      const resolveAgainst = (list) => {
+      const resolveAgainst = (list, isTraffic = false) => {
         for (let i = 0; i < list.length; i++) {
           const ob = list[i];
           const dx = clampedX - ob.x;
@@ -428,17 +471,29 @@ export function createDriveVehicle(scene) {
           const d2 = dx * dx + dz * dz;
           if (d2 < minDist * minDist) {
             const d = Math.sqrt(d2) || 0.001;
+            const nxDir = dx / d;
+            const nzDir = dz / d;
             const push = minDist - d;
-            clampedX += (dx / d) * push;
-            resolvedZ += (dz / d) * push;
+            clampedX += nxDir * push;
+            resolvedZ += nzDir * push;
             collided = true;
+
+            // Launch player away in an arc when hit by a moving traffic car!
+            if (isTraffic && isPerson && state.hitTimer <= 0 && state.hitCooldown <= 0) {
+              state.hitTimer = 1.65;
+              state.hitCooldown = 2.4;
+              state.knockVx = nxDir * 11.5;
+              state.knockVz = nzDir * 11.5;
+              state.jumpVy = 7.8;
+              state.jumpY = Math.max(0.05, state.jumpY);
+            }
           }
         }
       };
       for (let pass = 0; pass < 2; pass++) {
         resolveAgainst(staticObstacles);
         resolveAgainst(dynamicObstacles);
-        resolveAgainst(trafficObstacles);
+        resolveAgainst(trafficObstacles, true);
       }
       if (collided) {
         state.speed *= 0.85;
@@ -466,16 +521,28 @@ export function createDriveVehicle(scene) {
       root.position.copy(state.pos);
       root.rotation.set(0, state.yaw, state.vehicle === 'bike' ? steerDir * -0.22 * Math.min(1, Math.abs(state.speed) / 15) : 0);
 
-      // Animate walking limbs for person mode
+      // Animate walking limbs OR fall-and-stand-up pose when hit by a car
       if (isPerson) {
-        const moveRatio = Math.min(1, Math.abs(state.speed) / 8);
-        state.walkPhase += dt * (4 + Math.abs(state.speed) * 0.85);
-        const swing = Math.sin(state.walkPhase) * 0.65 * moveRatio;
-        leftLegPivot.rotation.x = swing;
-        rightLegPivot.rotation.x = -swing;
-        leftArmPivot.rotation.x = -swing * 0.8;
-        rightArmPivot.rotation.x = swing * 0.8;
-        personGroup.position.y = Math.abs(Math.sin(state.walkPhase)) * 0.045 * moveRatio;
+        if (state.hitTimer > 0) {
+          // 1.65s -> 0.55s: fallen flat on ground; 0.55s -> 0: smoothly stand back up
+          const standRatio = state.hitTimer > 0.55 ? 1 : state.hitTimer / 0.55;
+          personGroup.rotation.x = -Math.PI * 0.48 * standRatio;
+          personGroup.position.y = 0.14 * standRatio;
+          leftLegPivot.rotation.x = 0.25 * standRatio;
+          rightLegPivot.rotation.x = -0.2 * standRatio;
+          leftArmPivot.rotation.x = -0.9 * standRatio;
+          rightArmPivot.rotation.x = -0.7 * standRatio;
+        } else {
+          personGroup.rotation.x = 0;
+          const moveRatio = Math.min(1, Math.abs(state.speed) / 8);
+          state.walkPhase += dt * (4 + Math.abs(state.speed) * 0.85);
+          const swing = Math.sin(state.walkPhase) * 0.65 * moveRatio;
+          leftLegPivot.rotation.x = swing;
+          rightLegPivot.rotation.x = -swing;
+          leftArmPivot.rotation.x = -swing * 0.8;
+          rightArmPivot.rotation.x = swing * 0.8;
+          personGroup.position.y = Math.abs(Math.sin(state.walkPhase)) * 0.045 * moveRatio;
+        }
       }
 
       // Rock-solid, jitter-free chase camera (decoupled from OrbitControls & jump bobbing)
