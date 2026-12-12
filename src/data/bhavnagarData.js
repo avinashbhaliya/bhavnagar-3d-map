@@ -87,8 +87,8 @@ export const NEIGHBOR_DISTRICTS = [
     kind: 'sea',
     x: 227,
     z: 50,
-    en: 'Gulf of Khambhat · Sea Level (0 m)',
-    gu: 'ખંભાતનો અખાત · સમુદ્ર સપાટી (0 m)',
+    en: 'Gulf of Khambhat',
+    gu: 'ખંભાતનો અખાત',
   },
   {
     id: 'hwy-nh51',
