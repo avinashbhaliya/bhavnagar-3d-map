@@ -81,7 +81,7 @@ export default function BhavnagarMap({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.12;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
@@ -101,14 +101,16 @@ export default function BhavnagarMap({
     };
     controls.addEventListener('start', stopFly);
 
-    // Lighting
-    const hemi = new THREE.HemisphereLight('#dff2ff', '#7b6d52', 1.05);
+    // Lighting (crisp shadow bias + vibrant daylight contrast)
+    const hemi = new THREE.HemisphereLight('#e0f2fe', '#6b7d4c', 1.12);
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight('#fff2d6', 2.1);
+    const sun = new THREE.DirectionalLight('#fff5df', 2.25);
     sun.position.set(240, 320, 180);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0005;
+    sun.shadow.normalBias = 0.03;
     sun.shadow.camera.near = 20;
     sun.shadow.camera.far = 920;
     const d = 340;
@@ -179,7 +181,16 @@ export default function BhavnagarMap({
         if (fs.progress >= 1) fs.active = false;
       }
 
-      controls.update();
+      if (driveSystem.isActive()) {
+        controls.enabled = false;
+        const dInfo = driveSystem.update(dt, camera, controls);
+        if (dInfo && onDriveSpeedRef.current && Math.floor(elapsed * 5) !== Math.floor((elapsed - dt) * 5)) {
+          onDriveSpeedRef.current(dInfo.kmh);
+        }
+      } else {
+        controls.enabled = true;
+        controls.update();
+      }
       terrain.update(elapsed, camera.position);
       landmarks.update(elapsed);
       roadsAndNature.update(elapsed);
@@ -189,13 +200,6 @@ export default function BhavnagarMap({
         const info = helicopter.update(dt, elapsed, camera, controls);
         if (info && onHeliProgressRef.current && Math.floor(elapsed * 4) !== Math.floor((elapsed - dt) * 4)) {
           onHeliProgressRef.current(info);
-        }
-      }
-
-      if (driveSystem.isActive()) {
-        const dInfo = driveSystem.update(dt, camera, controls);
-        if (dInfo && onDriveSpeedRef.current && Math.floor(elapsed * 5) !== Math.floor((elapsed - dt) * 5)) {
-          onDriveSpeedRef.current(dInfo.kmh);
         }
       }
 

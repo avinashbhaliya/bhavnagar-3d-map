@@ -286,18 +286,31 @@ export function createDriveVehicle(scene) {
   personGroup.visible = false;
   root.add(personGroup);
 
+  // Soft ground contact shadow under player for crisp grounded look
+  const contactShadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.42, 16),
+    new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.28, depthWrite: false })
+  );
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = 0.03;
+  root.add(contactShadow);
+
   // Input state
   const input = { forward: false, backward: false, left: false, right: false, sprint: false, jump: false, joyX: 0, joyY: 0 };
   const state = {
     active: false,
     vehicle: 'car', // 'car' | 'bike' | 'person'
     firstPerson: false,
-    pos: new THREE.Vector3(102.9, 4, -46.34),
-    yaw: Math.PI,
+    pos: new THREE.Vector3(125.5, 4, -28),
+    yaw: 2.75,
     speed: 0,
     jumpY: 0,
     jumpVy: 0,
     walkPhase: 0,
+    smoothY: 2.4,
+    camPos: new THREE.Vector3(),
+    camTarget: new THREE.Vector3(),
+    camInit: false,
   };
 
   const syncVisibility = () => {
@@ -310,7 +323,10 @@ export function createDriveVehicle(scene) {
     start(vehicle = 'car', startX = 125.5, startZ = -28, startYaw = 2.75) {
       state.active = true;
       state.vehicle = vehicle;
-      state.pos.set(startX, Math.max(0.5, getTerrainHeight(startX, startZ)), startZ);
+      const gy = Math.max(0.5, getTerrainHeight(startX, startZ));
+      state.pos.set(startX, gy, startZ);
+      state.smoothY = gy;
+      state.camInit = false;
       state.yaw = startYaw;
       state.speed = 0;
       state.jumpY = 0;
@@ -397,6 +413,9 @@ export function createDriveVehicle(scene) {
 
       const ny = groundY + state.jumpY;
       state.pos.set(clampedX, ny, clampedZ);
+      state.smoothY += (groundY - state.smoothY) * (1 - Math.exp(-dt * 6));
+      contactShadow.position.y = -state.jumpY + 0.04;
+      contactShadow.scale.setScalar(Math.max(0.55, 1 - state.jumpY * 0.15));
       root.position.copy(state.pos);
       root.rotation.set(0, state.yaw, state.vehicle === 'bike' ? steerDir * -0.22 * Math.min(1, Math.abs(state.speed) / 15) : 0);
 
@@ -409,24 +428,55 @@ export function createDriveVehicle(scene) {
         rightLegPivot.rotation.x = -swing;
         leftArmPivot.rotation.x = -swing * 0.8;
         rightArmPivot.rotation.x = swing * 0.8;
-        personGroup.position.y = Math.abs(Math.sin(state.walkPhase)) * 0.06 * moveRatio;
+        personGroup.position.y = Math.abs(Math.sin(state.walkPhase)) * 0.045 * moveRatio;
       }
 
-      // Smooth chase camera (or 1st-person eye-level camera in Walk mode)
+      // Rock-solid, jitter-free chase camera (decoupled from OrbitControls & jump bobbing)
       if (camera && controls) {
         if (isPerson && state.firstPerson) {
-          const eyePos = state.pos.clone().add(new THREE.Vector3(0, 1.75, 0));
-          camera.position.lerp(eyePos, 1 - Math.exp(-dt * 14));
-          const lookTarget = eyePos.clone().add(new THREE.Vector3(Math.sin(state.yaw) * 10, -0.35, Math.cos(state.yaw) * 10));
-          controls.target.lerp(lookTarget, 1 - Math.exp(-dt * 14));
+          const eyePos = new THREE.Vector3(state.pos.x, state.pos.y + 1.72, state.pos.z);
+          const lookTarget = new THREE.Vector3(
+            eyePos.x + Math.sin(state.yaw) * 12,
+            eyePos.y - 0.35,
+            eyePos.z + Math.cos(state.yaw) * 12
+          );
+          if (!state.camInit) {
+            state.camPos.copy(eyePos);
+            state.camTarget.copy(lookTarget);
+            state.camInit = true;
+          } else {
+            const alpha = 1 - Math.exp(-dt * 14);
+            state.camPos.lerp(eyePos, alpha);
+            state.camTarget.lerp(lookTarget, alpha);
+          }
+          camera.position.copy(state.camPos);
+          controls.target.copy(state.camTarget);
+          camera.lookAt(state.camTarget);
         } else {
           const dist = isPerson ? 5.6 : 14;
           const height = isPerson ? 2.85 : 7.5;
-          const back = new THREE.Vector3(-Math.sin(state.yaw) * dist, height, -Math.cos(state.yaw) * dist);
-          const desiredCam = state.pos.clone().add(back);
-          camera.position.lerp(desiredCam, 1 - Math.exp(-dt * 5.5));
-          const lookAhead = state.pos.clone().add(new THREE.Vector3(Math.sin(state.yaw) * (isPerson ? 2.2 : 4), isPerson ? 1.35 : 1.4, Math.cos(state.yaw) * (isPerson ? 2.2 : 4)));
-          controls.target.lerp(lookAhead, 1 - Math.exp(-dt * 7));
+          const desiredCam = new THREE.Vector3(
+            state.pos.x - Math.sin(state.yaw) * dist,
+            state.smoothY + height,
+            state.pos.z - Math.cos(state.yaw) * dist
+          );
+          const lookAhead = new THREE.Vector3(
+            state.pos.x + Math.sin(state.yaw) * (isPerson ? 2.2 : 4),
+            state.smoothY + (isPerson ? 1.35 : 1.4),
+            state.pos.z + Math.cos(state.yaw) * (isPerson ? 2.2 : 4)
+          );
+          if (!state.camInit) {
+            state.camPos.copy(desiredCam);
+            state.camTarget.copy(lookAhead);
+            state.camInit = true;
+          } else {
+            const alpha = 1 - Math.exp(-dt * 7.5);
+            state.camPos.lerp(desiredCam, alpha);
+            state.camTarget.lerp(lookAhead, alpha);
+          }
+          camera.position.copy(state.camPos);
+          controls.target.copy(state.camTarget);
+          camera.lookAt(state.camTarget);
         }
       }
 
