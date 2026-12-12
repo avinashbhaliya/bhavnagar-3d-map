@@ -446,8 +446,15 @@ export function createLandmarks(scene) {
     const roseMat = new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.55 });
     const biliMat = new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.48, side: THREE.DoubleSide });
     const flowerGeo = new THREE.SphereGeometry(0.082, 7, 6);
-    const leafGeo = new THREE.CircleGeometry(0.18, 7);
-    leafGeo.scale(0.85, 1.35, 1);
+
+    // Authentic pointed-oval Bilipatra leaf shape (1 large center + 2 smaller side leaves + stem)
+    const leafShape = new THREE.Shape();
+    leafShape.moveTo(0, 0);
+    leafShape.quadraticCurveTo(0.11, 0.14, 0, 0.34);
+    leafShape.quadraticCurveTo(-0.11, 0.14, 0, 0);
+    const leafGeo = new THREE.ShapeGeometry(leafShape, 8);
+    leafGeo.rotateX(-Math.PI / 2);
+    const stemGeo = new THREE.BoxGeometry(0.026, 0.014, 0.22);
 
     offsets.forEach(([ox, oz]) => {
       // Beaded marigold & rose garland draped around the Shivling
@@ -464,17 +471,28 @@ export function createLandmarks(scene) {
       nishGroup.add(harGroup);
       garlands.push(harGroup);
 
-      // Larger 3-leaf Bilipatra resting prominently atop the Shivling
+      // Authentic 3-leaf Bilipatra resting atop the Shivling
       const biliGroup = new THREE.Group();
       biliGroup.position.set(ox, 0.78, oz);
-      for (let b = 0; b < 3; b++) {
-        const ba = (b / 3) * Math.PI * 2;
-        const leaf = new THREE.Mesh(leafGeo, biliMat);
-        leaf.rotation.x = -Math.PI / 2;
-        leaf.rotation.z = -ba;
-        leaf.position.set(Math.cos(ba) * 0.16, 0.01 * b, Math.sin(ba) * 0.16);
-        biliGroup.add(leaf);
+      biliGroup.rotation.y = Math.PI / 2;
+
+      const centerLeaf = new THREE.Mesh(leafGeo, biliMat);
+      centerLeaf.scale.set(1.15, 1, 1.15);
+      centerLeaf.position.set(0, 0.01, -0.02);
+      biliGroup.add(centerLeaf);
+
+      for (const side of [-1, 1]) {
+        const sideLeaf = new THREE.Mesh(leafGeo, biliMat);
+        sideLeaf.scale.set(0.82, 1, 0.82);
+        sideLeaf.rotation.y = side * 1.12;
+        sideLeaf.position.set(side * 0.02, 0.005, 0.04);
+        biliGroup.add(sideLeaf);
       }
+
+      const stem = new THREE.Mesh(stemGeo, biliMat);
+      stem.position.set(0, 0, 0.14);
+      biliGroup.add(stem);
+
       biliGroup.visible = false;
       nishGroup.add(biliGroup);
       bilipatras.push(biliGroup);

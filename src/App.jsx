@@ -745,7 +745,7 @@ export default function App() {
             </div>
           )}
 
-          {/* Bottom-Right Walk Controls (Forward, Run & Jump — no joystick blocking screen) */}
+          {/* Bottom-Right Walk Controls (Forward, Turn Left/Right, Run & Jump) */}
           {driveVehicle === 'person' && (
             <div className="drive-action-cluster">
               <button
@@ -759,28 +759,54 @@ export default function App() {
               >
                 ⬆️
               </button>
-              <button
-                type="button"
-                className={`action-circle-btn ${sprintOn ? 'active' : ''}`}
-                onClick={() => {
-                  const next = !sprintOn;
-                  setSprintOn(next);
-                  driveInputRef.current?.setInput?.('sprint', next);
-                }}
-                aria-label="Toggle Sprint"
-              >
-                🏃
-              </button>
-              <button
-                type="button"
-                className="action-circle-btn"
-                onPointerDown={() => driveInputRef.current?.setInput?.('jump', true)}
-                onPointerUp={() => driveInputRef.current?.setInput?.('jump', false)}
-                onPointerCancel={() => driveInputRef.current?.setInput?.('jump', false)}
-                aria-label="Jump"
-              >
-                ⏫
-              </button>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  className="action-circle-btn"
+                  onPointerDown={() => driveInputRef.current?.setInput?.('left', true)}
+                  onPointerUp={() => driveInputRef.current?.setInput?.('left', false)}
+                  onPointerLeave={() => driveInputRef.current?.setInput?.('left', false)}
+                  onPointerCancel={() => driveInputRef.current?.setInput?.('left', false)}
+                  aria-label="Turn Left"
+                >
+                  ◀️
+                </button>
+                <button
+                  type="button"
+                  className="action-circle-btn"
+                  onPointerDown={() => driveInputRef.current?.setInput?.('right', true)}
+                  onPointerUp={() => driveInputRef.current?.setInput?.('right', false)}
+                  onPointerLeave={() => driveInputRef.current?.setInput?.('right', false)}
+                  onPointerCancel={() => driveInputRef.current?.setInput?.('right', false)}
+                  aria-label="Turn Right"
+                >
+                  ▶️
+                </button>
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  type="button"
+                  className={`action-circle-btn ${sprintOn ? 'active' : ''}`}
+                  onClick={() => {
+                    const next = !sprintOn;
+                    setSprintOn(next);
+                    driveInputRef.current?.setInput?.('sprint', next);
+                  }}
+                  aria-label="Toggle Sprint"
+                >
+                  🏃
+                </button>
+                <button
+                  type="button"
+                  className="action-circle-btn"
+                  onPointerDown={() => driveInputRef.current?.setInput?.('jump', true)}
+                  onPointerUp={() => driveInputRef.current?.setInput?.('jump', false)}
+                  onPointerCancel={() => driveInputRef.current?.setInput?.('jump', false)}
+                  aria-label="Jump"
+                >
+                  ⏫
+                </button>
+              </div>
             </div>
           )}
         </>

@@ -384,10 +384,11 @@ export function createDriveVehicle(scene) {
       personGroup.rotation.set(0, 0, 0);
       syncVisibility();
       root.visible = true;
-      if (vehicle === 'person' && !state.firstPerson && camera && controls) {
-        const dist = 3.8;
-        const height = 1.95;
-        controls.target.set(startX, gy + 0.85, startZ);
+      if (!state.firstPerson && camera && controls) {
+        const isP = vehicle === 'person';
+        const dist = isP ? 3.8 : 9.0;
+        const height = isP ? 1.95 : 4.6;
+        controls.target.set(startX, gy + (isP ? 0.85 : 0.95), startZ);
         camera.position.set(
           startX - Math.sin(startYaw) * dist,
           gy + height,
@@ -533,15 +534,6 @@ export function createDriveVehicle(scene) {
 
         steerDir = Math.max(-1, Math.min(1, (input.left ? 1 : 0) - (input.right ? 1 : 0) - input.joyX));
         if (isPerson) {
-          if (!state.firstPerson && camera && controls && fwdInput > 0.08) {
-            const camDirX = controls.target.x - camera.position.x;
-            const camDirZ = controls.target.z - camera.position.z;
-            if (Math.hypot(camDirX, camDirZ) > 0.01) {
-              const targetYaw = Math.atan2(camDirX, camDirZ);
-              const diff = Math.atan2(Math.sin(targetYaw - state.yaw), Math.cos(targetYaw - state.yaw));
-              state.yaw += diff * Math.min(1, dt * 10);
-            }
-          }
           state.yaw += steerDir * 2.5 * dt;
         } else if (Math.abs(state.speed) > 0.3) {
           const turnRate = (state.vehicle === 'bike' ? 2.4 : 1.9) * Math.sign(state.speed);
@@ -705,29 +697,24 @@ export function createDriveVehicle(scene) {
       }
 
       // Camera handling:
-      // - Seated Darshan: 3/4 side angle clearly showing folded hands & Shivlings
-      // - Normal 3rd-person Walk: free OrbitControls touch-look around player!
-      // - 1st-person Walk & Car/Bike: chase / eye-level camera
+      // - Seated Darshan: directly behind seated character facing the 5 Shivlings
+      // - Walk, Car & Bike (3rd-person): free 360° OrbitControls look around player/vehicle!
+      // - 1st-person Walk: eye-level camera
       if (camera && controls) {
         if (isPerson && state.darshanPhase === 'praying') {
-          const isNarrow = camera.aspect < 0.75;
-          const desiredCam = new THREE.Vector3(
-            isNarrow ? 159.2 : 159.6,
-            isNarrow ? 3.8 : 2.8,
-            isNarrow ? 39.2 : 33.5
-          );
-          const lookAt = new THREE.Vector3(160.4, 0.85, 25.76);
+          const desiredCam = new THREE.Vector3(154.6, 2.55, 25.76);
+          const lookAt = new THREE.Vector3(162.2, 0.95, 25.76);
           const alpha = 1 - Math.exp(-dt * 4.5);
           state.camPos.lerp(desiredCam, alpha);
           state.camTarget.lerp(lookAt, alpha);
           camera.position.copy(state.camPos);
           controls.target.copy(state.camTarget);
           camera.lookAt(state.camTarget);
-        } else if (isPerson && state.darshanPhase === 'none' && !state.firstPerson) {
+        } else if (!state.firstPerson && state.darshanPhase === 'none') {
           camera.position.x += dX;
           camera.position.y += dY;
           camera.position.z += dZ;
-          controls.target.set(state.pos.x, state.smoothY + 0.85, state.pos.z);
+          controls.target.set(state.pos.x, state.smoothY + (isPerson ? 0.85 : 0.95), state.pos.z);
           state.camPos.copy(camera.position);
           state.camTarget.copy(controls.target);
         } else if (isPerson && state.firstPerson) {
@@ -781,7 +768,7 @@ export function createDriveVehicle(scene) {
         kmh: Math.round(Math.abs(state.speed) * (isPerson ? 1.2 : 3.5)),
         outsideDistrict: !isInsideBhavnagarDistrict(clampedX, resolvedZ) && !onCausewayDeck,
         nearNishkalank: Math.hypot(clampedX - 162.54, resolvedZ - 25.76) < 22,
-        freeOrbitWalk: isPerson && !state.firstPerson && state.darshanPhase === 'none',
+        freeOrbitWalk: !state.firstPerson && state.darshanPhase === 'none',
       };
     },
   };
