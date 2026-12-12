@@ -55,6 +55,7 @@ export default function App() {
   const selectedIdRef = useRef(selectedId);
   selectedIdRef.current = selectedId;
   const [driveSpeed, setDriveSpeed] = useState(0);
+  const [outsideDistrict, setOutsideDistrict] = useState(false);
   const [driveMuted, setDriveMuted] = useState(false);
   const driveInputRef = useRef(null);
   const [storyBlobUrl, setStoryBlobUrl] = useState(null);
@@ -363,7 +364,14 @@ export default function App() {
         driveInputRef={driveInputRef}
         captureRef={captureRef}
         onHeliProgress={setHeliInfo}
-        onDriveSpeed={setDriveSpeed}
+        onDriveSpeed={(info) => {
+          if (typeof info === 'number') {
+            setDriveSpeed(info);
+          } else if (info) {
+            setDriveSpeed(info.kmh);
+            setOutsideDistrict(Boolean(info.outsideDistrict));
+          }
+        }}
         onSelectPlace={handleSelectPlace}
         onSelectCitizen={(c) => {
           setAutoTour(false);
@@ -523,6 +531,13 @@ export default function App() {
       {/* Live Walk / Drive Mode HUD, Virtual Joystick & Action Buttons */}
       {driveActive && (
         <>
+          {outsideDistrict && (
+            <div className="under-dev-banner">
+              🚧 {lang === 'gu'
+                ? 'અંડર ડેવલપમેન્ટ · ભાવનગર જિલ્લાની બહાર (અમરેલી / બોટાદ / અમદાવાદ ટૂંક સમયમાં!)'
+                : 'Under Development · Outside Bhavnagar District (Coming Soon!)'}
+            </div>
+          )}
           <div className="drive-hud">
             <div className="drive-top-row">
               <div className="mode-picker-wrap">

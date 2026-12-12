@@ -193,7 +193,7 @@ export default function BhavnagarMap({
         controls.enabled = false;
         const dInfo = driveSystem.update(dt, camera, controls);
         if (dInfo && onDriveSpeedRef.current && Math.floor(elapsed * 5) !== Math.floor((elapsed - dt) * 5)) {
-          onDriveSpeedRef.current(dInfo.kmh);
+          onDriveSpeedRef.current(dInfo);
         }
       } else {
         controls.enabled = true;

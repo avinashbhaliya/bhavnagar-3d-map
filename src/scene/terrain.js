@@ -34,6 +34,35 @@ export function getCoastX(z) {
   return cx * WORLD_SCALE;
 }
 
+const BORDER_POLY = [
+  [105, -199],
+  [21, -203],
+  [-35, -168],
+  [-77, -101],
+  [-161, -34],
+  [-175, 50],
+  [-151, 151],
+  [-95, 255],
+  [-75, 255],
+];
+
+/**
+ * Returns true if (x, z) is inside Bhavnagar District's yellow boundary line.
+ */
+export function isInsideBhavnagarDistrict(x, z) {
+  if (z < -203 || z > 256 || x > getCoastX(z) + 2) return false;
+  for (let i = 1; i < BORDER_POLY.length - 1; i++) {
+    const [x0, z0] = BORDER_POLY[i];
+    const [x1, z1] = BORDER_POLY[i + 1];
+    if (z >= z0 && z <= z1) {
+      const t = (z - z0) / (z1 - z0 || 1);
+      const minX = x0 + t * (x1 - x0);
+      return x >= minX;
+    }
+  }
+  return x >= -95;
+}
+
 /**
  * Terrain height at world (x, z). Sea level is y = 0.
  */
@@ -205,7 +234,7 @@ export function createTerrain(scene) {
     const y = getTerrainHeight(x, z);
     pos.setY(i, y);
 
-    const isDistrict = x > -206 && z > -240 && z < 284 && x < getCoastX(z) + 2;
+    const isDistrict = isInsideBhavnagarDistrict(x, z);
 
     if (y < 0.15) {
       // Seabed sand
@@ -364,7 +393,7 @@ export function createTerrain(scene) {
   const bhavnagarShore = createShoreLine(getCoastX, -330, 320, '#e0f7ff', 0.72);
   createShoreLine((z) => 302.4 + Math.sin(z * 0.018) * 19.6, -330, 320, '#cdeeff', 0.45);
 
-  // 3c. Bhavnagar District Boundary Line (separating Amreli, Botad & Ahmedabad)
+  // 3c. Bhavnagar District Boundary Line & Border Posts (separating Under-Development neighbors)
   const borderPts = [
     [getCoastX(-199), -199],
     [21, -203],
@@ -379,9 +408,18 @@ export function createTerrain(scene) {
   const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
   const borderLine = new THREE.Line(
     borderGeo,
-    new THREE.LineBasicMaterial({ color: '#ffcf5a', transparent: true, opacity: 0.78 })
+    new THREE.LineBasicMaterial({ color: '#ffcf5a', transparent: true, opacity: 0.85 })
   );
   scene.add(borderLine);
+
+  const postMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.5 });
+  const postGeo = new THREE.CylinderGeometry(0.18, 0.22, 1.4, 6);
+  for (let i = 1; i < borderPts.length - 1; i++) {
+    const bp = borderPts[i];
+    const post = new THREE.Mesh(postGeo, postMat);
+    post.position.set(bp.x, bp.y + 0.2, bp.z);
+    scene.add(post);
+  }
 
   // 4. Bortalav (Gaurishankar Lake) near Bhavnagar City
   const lakeGeo = new THREE.CircleGeometry(8.6, 24);

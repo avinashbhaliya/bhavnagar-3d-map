@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getBankTerrainHeight, getCoastX, getTerrainHeight } from './terrain.js';
+import { getBankTerrainHeight, getCoastX, getTerrainHeight, isInsideBhavnagarDistrict } from './terrain.js';
 import { getRiverFlowAt, getRoadSurfaceOffset, getShatrunjayaSurfaceOffset } from './placementCheck.js';
 
 /**
@@ -640,6 +640,7 @@ export function createDriveVehicle(scene) {
 
       return {
         kmh: Math.round(Math.abs(state.speed) * (isPerson ? 1.2 : 3.5)),
+        outsideDistrict: !isInsideBhavnagarDistrict(clampedX, resolvedZ),
       };
     },
   };
