@@ -45,6 +45,7 @@ export default function App() {
   const [heliMuted, setHeliMuted] = useState(false);
   const [driveActive, setDriveActive] = useState(false);
   const [driveVehicle, setDriveVehicle] = useState('person');
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [firstPerson, setFirstPerson] = useState(false);
   const [sprintOn, setSprintOn] = useState(false);
   const [joyKnob, setJoyKnob] = useState({ x: 0, y: 0 });
@@ -524,27 +525,49 @@ export default function App() {
         <>
           <div className="drive-hud">
             <div className="drive-top-row">
-              <button
-                type="button"
-                className={`mini-info-btn ${driveVehicle === 'person' ? 'active' : ''}`}
-                onClick={() => setDriveVehicle('person')}
-              >
-                🚶 Walk
-              </button>
-              <button
-                type="button"
-                className={`mini-info-btn ${driveVehicle === 'car' ? 'active' : ''}`}
-                onClick={() => setDriveVehicle('car')}
-              >
-                🚗 Car
-              </button>
-              <button
-                type="button"
-                className={`mini-info-btn ${driveVehicle === 'bike' ? 'active' : ''}`}
-                onClick={() => setDriveVehicle('bike')}
-              >
-                🏍️ Bike
-              </button>
+              <div className="mode-picker-wrap">
+                {modeMenuOpen && (
+                  <div className="mode-picker-menu">
+                    <button
+                      type="button"
+                      className={`mode-option-btn ${driveVehicle === 'person' ? 'active' : ''}`}
+                      onClick={() => {
+                        setDriveVehicle('person');
+                        setModeMenuOpen(false);
+                      }}
+                    >
+                      🚶 Walk
+                    </button>
+                    <button
+                      type="button"
+                      className={`mode-option-btn ${driveVehicle === 'car' ? 'active' : ''}`}
+                      onClick={() => {
+                        setDriveVehicle('car');
+                        setModeMenuOpen(false);
+                      }}
+                    >
+                      🚗 Car
+                    </button>
+                    <button
+                      type="button"
+                      className={`mode-option-btn ${driveVehicle === 'bike' ? 'active' : ''}`}
+                      onClick={() => {
+                        setDriveVehicle('bike');
+                        setModeMenuOpen(false);
+                      }}
+                    >
+                      🏍️ Bike
+                    </button>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="mini-info-btn active"
+                  onClick={() => setModeMenuOpen((o) => !o)}
+                >
+                  {driveVehicle === 'person' ? '🚶 Walk' : driveVehicle === 'car' ? '🚗 Car' : '🏍️ Bike'} ▾
+                </button>
+              </div>
               {driveVehicle === 'person' && (
                 <button
                   type="button"
@@ -572,7 +595,10 @@ export default function App() {
               <button
                 type="button"
                 className="mini-add-btn"
-                onClick={() => setDriveActive(false)}
+                onClick={() => {
+                  setModeMenuOpen(false);
+                  setDriveActive(false);
+                }}
               >
                 ✕
               </button>
