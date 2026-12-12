@@ -255,6 +255,22 @@ export function createTerrain(scene) {
   terrainMesh.receiveShadow = true;
   scene.add(terrainMesh);
 
+  // Seamless outer mainland Gujarat extensions (North & West behind Ahmedabad, Botad, Amreli)
+  const outerLandMat = new THREE.MeshStandardMaterial({
+    color: '#b8b49c',
+    roughness: 0.95,
+    metalness: 0.0,
+  });
+  const northMainland = new THREE.Mesh(new THREE.PlaneGeometry(2800, 1400), outerLandMat);
+  northMainland.rotation.x = -Math.PI / 2;
+  northMainland.position.set(100, 2.3, -1170);
+  scene.add(northMainland);
+
+  const westMainland = new THREE.Mesh(new THREE.PlaneGeometry(1400, 2800), outerLandMat);
+  westMainland.rotation.x = -Math.PI / 2;
+  westMainland.position.set(-1180, 2.5, 100);
+  scene.add(westMainland);
+
   // 3. Gulf of Khambhat Animated Water Plane
   const waterGeo = new THREE.PlaneGeometry(1350, 1350, 1, 1);
   waterGeo.rotateX(-Math.PI / 2);
