@@ -497,9 +497,9 @@ export default function BhavnagarMap({
     }
 
     const startPlace = PLACES.find((p) => p.id === selectedIdRef.current && p.id !== 'nishkalank-mahadev');
-    const sx = startPlace ? startPlace.x : 125.5;
-    const sz = startPlace ? startPlace.z : -28.0;
-    const syaw = startPlace ? Math.PI : 2.75;
+    const sx = startPlace ? startPlace.x : 144.15;
+    const sz = startPlace ? startPlace.z : 11.24;
+    const syaw = startPlace ? Math.PI : -0.08;
     sys.driveSystem.start(driveVehicle, sx, sz, syaw);
 
     const keyMap = {

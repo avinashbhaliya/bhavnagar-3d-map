@@ -304,8 +304,8 @@ export function createDriveVehicle(scene) {
     active: false,
     vehicle: 'car', // 'car' | 'bike' | 'person'
     firstPerson: false,
-    pos: new THREE.Vector3(125.5, 4, -28),
-    yaw: 2.75,
+    pos: new THREE.Vector3(144.15, 1.5, 11.24),
+    yaw: -0.08,
     speed: 0,
     jumpY: 0,
     jumpVy: 0,
@@ -323,7 +323,7 @@ export function createDriveVehicle(scene) {
   };
 
   return {
-    start(vehicle = 'car', startX = 125.5, startZ = -28, startYaw = 2.75) {
+    start(vehicle = 'car', startX = 144.15, startZ = 11.24, startYaw = -0.08) {
       state.active = true;
       state.vehicle = vehicle;
       const gy = Math.max(0.5, getTerrainHeight(startX, startZ));
