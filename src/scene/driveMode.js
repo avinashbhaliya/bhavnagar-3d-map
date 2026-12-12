@@ -514,10 +514,18 @@ export function createDriveVehicle(scene) {
 
       const roadOff = getRoadSurfaceOffset(clampedX, resolvedZ);
       const postFlow = getRiverFlowAt(clampedX, resolvedZ);
-      const onBridge = roadOff > 0 && postFlow.dist < 3.6;
+      const inWater = isPerson && roadOff === 0 && postFlow.dist < 1.85;
+      let bridgeLift = 0;
+      if (roadOff > 0 && postFlow.dist < 4.4) {
+        const bt = Math.max(0, Math.min(1, (postFlow.dist - 1.2) / 3.2));
+        bridgeLift = (1 - bt * bt * (3 - 2 * bt)) * 0.34;
+      }
+      const bankH = Math.max(0.3, getBankTerrainHeight(clampedX, resolvedZ));
       const baseH = roadOff > 0
-        ? Math.max(0.3, getBankTerrainHeight(clampedX, resolvedZ)) + roadOff + (onBridge ? 0.32 : 0)
-        : Math.max(0.3, getTerrainHeight(clampedX, resolvedZ));
+        ? bankH + roadOff + bridgeLift
+        : inWater
+          ? Math.max(0.15, bankH - 0.68)
+          : Math.max(0.3, getTerrainHeight(clampedX, resolvedZ));
       const groundY = baseH;
 
       if (isPerson) {
@@ -540,7 +548,7 @@ export function createDriveVehicle(scene) {
       root.position.copy(state.pos);
       root.rotation.set(0, state.yaw, state.vehicle === 'bike' ? steerDir * -0.22 * Math.min(1, Math.abs(state.speed) / 15) : 0);
 
-      // Animate walking limbs OR fall-and-stand-up pose when hit by a car
+      // Animate walking limbs, swimming-in-current action, OR fall-and-stand-up pose
       if (isPerson) {
         if (state.hitTimer > 0) {
           // 1.65s -> 0.55s: fallen flat on ground; 0.55s -> 0: smoothly stand back up
@@ -551,16 +559,32 @@ export function createDriveVehicle(scene) {
           rightLegPivot.rotation.x = -0.2 * standRatio;
           leftArmPivot.rotation.x = -0.9 * standRatio;
           rightArmPivot.rotation.x = -0.7 * standRatio;
+          leftArmPivot.rotation.z = -0.08;
+          rightArmPivot.rotation.z = 0.08;
+        } else if (inWater) {
+          // Actively swimming / struggling while swept downstream by river current!
+          state.walkPhase += dt * 11.5;
+          personGroup.rotation.x = 0.42 + Math.sin(state.walkPhase * 0.7) * 0.1;
+          personGroup.position.y = Math.sin(state.walkPhase) * 0.06;
+          leftLegPivot.rotation.x = Math.sin(state.walkPhase) * 0.65;
+          rightLegPivot.rotation.x = -Math.sin(state.walkPhase) * 0.65;
+          leftArmPivot.rotation.x = -1.55 + Math.sin(state.walkPhase) * 0.75;
+          rightArmPivot.rotation.x = -1.55 - Math.sin(state.walkPhase) * 0.75;
+          leftArmPivot.rotation.z = -0.35;
+          rightArmPivot.rotation.z = 0.35;
         } else {
           personGroup.rotation.x = 0;
           const moveRatio = Math.min(1, Math.abs(state.speed) / 8);
-          state.walkPhase += dt * (4 + Math.abs(state.speed) * 0.85);
-          const swing = Math.sin(state.walkPhase) * 0.65 * moveRatio;
+          state.walkPhase += dt * (4 + Math.abs(state.speed) * 0.9);
+          const swing = Math.sin(state.walkPhase) * 0.72 * moveRatio;
           leftLegPivot.rotation.x = swing;
           rightLegPivot.rotation.x = -swing;
-          leftArmPivot.rotation.x = -swing * 0.8;
-          rightArmPivot.rotation.x = swing * 0.8;
-          personGroup.position.y = Math.abs(Math.sin(state.walkPhase)) * 0.045 * moveRatio;
+          leftArmPivot.rotation.x = -swing * 0.85;
+          rightArmPivot.rotation.x = swing * 0.85;
+          leftArmPivot.rotation.z = -0.08;
+          rightArmPivot.rotation.z = 0.08;
+          pTorso.rotation.y = Math.sin(state.walkPhase) * 0.06 * moveRatio;
+          personGroup.position.y = Math.abs(Math.sin(state.walkPhase)) * 0.05 * moveRatio;
         }
       }
 

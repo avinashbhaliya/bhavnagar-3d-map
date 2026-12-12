@@ -115,8 +115,8 @@ export function getTerrainHeight(x, z) {
   const dDam = Math.hypot(x + 52.0, z - 77.5);
   if (x < coast - 5 && dDam >= 13) {
     const flow = getRiverFlowAt(x, z);
-    if (flow.dist < 5.2) {
-      h -= (1 - smoothstep(1.1, 5.2, flow.dist)) * 1.15;
+    if (flow.dist < 5.6) {
+      h -= (1 - smoothstep(0.9, 5.6, flow.dist)) * 1.35;
     }
   }
   return h;

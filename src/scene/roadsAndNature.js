@@ -8,6 +8,7 @@ import {
   RIVER_POLYLINES,
   SHETRUNJI_UPSTREAM,
   SHETRUNJI_DOWNSTREAM,
+  getRiverFlowAt,
   isNearRiver,
   isOnRoadOrRiver,
 } from './placementCheck.js';
@@ -63,27 +64,42 @@ function createCarGeometry() {
   return mergeGeometries(parts, false);
 }
 
+function sampleBridgeLift(x, z) {
+  const rDist = getRiverFlowAt(x, z).dist;
+  if (rDist >= 4.4) return 0;
+  const t = Math.max(0, Math.min(1, (rDist - 1.2) / 3.2));
+  const smooth = 1 - t * t * (3 - 2 * t);
+  return smooth * 0.34;
+}
+
 /**
  * Samples terrain height along a 2D [x, z] polyline and builds a flat terrain-hugging ribbon mesh.
  */
-function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, liftBridges = false) {
+function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, mode = 'terrain') {
   const rawPts = [];
+  const getH = (x, z) => {
+    if (mode === 'road') {
+      return Math.max(0.18, getBankTerrainHeight(x, z)) + sampleBridgeLift(x, z) + yOffset;
+    }
+    if (mode === 'river') {
+      const bankH = getBankTerrainHeight(x, z);
+      return Math.max(0.04, bankH + yOffset);
+    }
+    return Math.max(0.18, getTerrainHeight(x, z)) + yOffset;
+  };
   for (let i = 0; i < pointsXZ.length - 1; i++) {
     const [x0, z0] = pointsXZ[i];
     const [x1, z1] = pointsXZ[i + 1];
-    const steps = Math.max(4, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 8));
+    const steps = Math.max(4, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 5));
     for (let s = 0; s < steps; s++) {
       const t = s / steps;
       const x = x0 + (x1 - x0) * t;
       const z = z0 + (z1 - z0) * t;
-      const h = liftBridges ? getBankTerrainHeight(x, z) : getTerrainHeight(x, z);
-      const y = (liftBridges ? Math.max(0.18, h) : h) + yOffset;
-      rawPts.push(new THREE.Vector3(x, y, z));
+      rawPts.push(new THREE.Vector3(x, getH(x, z), z));
     }
   }
   const [lx, lz] = pointsXZ[pointsXZ.length - 1];
-  const lh = liftBridges ? getBankTerrainHeight(lx, lz) : getTerrainHeight(lx, lz);
-  rawPts.push(new THREE.Vector3(lx, (liftBridges ? Math.max(0.18, lh) : lh) + yOffset, lz));
+  rawPts.push(new THREE.Vector3(lx, getH(lx, lz), lz));
 
   const curve = new THREE.CatmullRomCurve3(rawPts);
   const totalLen = curve.getLength();
@@ -104,9 +120,8 @@ function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, 
     const rxPos = pt.x + right.x;
     const rzPos = pt.z + right.z;
 
-    const bridgeLift = liftBridges && isNearRiver(pt.x, pt.z, 2.8) ? 0.55 : 0;
-    const ly = Math.max(0.16, getTerrainHeight(lxPos, lzPos)) + yOffset + bridgeLift;
-    const ry = Math.max(0.16, getTerrainHeight(rxPos, rzPos)) + yOffset + bridgeLift;
+    const ly = getH(lxPos, lzPos);
+    const ry = getH(rxPos, rzPos);
 
     positions.push(lxPos, ly, lzPos, rxPos, ry, rzPos);
     uvs.push(0, t * (totalLen * 0.12), 1, t * (totalLen * 0.12));
@@ -177,33 +192,52 @@ export function createRoadsAndNature(scene) {
         continue;
       }
       const ptOnRoad = curve.getPointAt(s / steps);
-      if (isNearRiver(ptOnRoad.x, ptOnRoad.z, 2.1)) {
+      if (isNearRiver(ptOnRoad.x, ptOnRoad.z, 2.0)) {
         const tan = curve.getTangentAt(s / steps);
         const bankY = Math.max(0.4, getBankTerrainHeight(ptOnRoad.x, ptOnRoad.z));
-        const w = isNH ? 2.2 : 1.5;
-        const len = 7.4;
+        const w = isNH ? 2.15 : 1.45;
+        const deckLen = 5.4;
+        const rampLen = 2.8;
+        const deckTopY = bankY + 0.56;
+        const roadY = bankY + (isNH ? 0.28 : 0.23);
 
         const bridgeGroup = new THREE.Group();
-        bridgeGroup.position.set(ptOnRoad.x, bankY + 0.42, ptOnRoad.z);
+        bridgeGroup.position.set(ptOnRoad.x, deckTopY, ptOnRoad.z);
         bridgeGroup.rotation.y = Math.atan2(tan.x, tan.z);
 
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.34, len), bridgeDeckMat);
+        // Main horizontal bridge slab (underneath the lifted road ribbon)
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.24, deckLen), bridgeDeckMat);
+        deck.position.y = -0.14;
         deck.castShadow = true;
         deck.receiveShadow = true;
         bridgeGroup.add(deck);
 
-        // Side railings
-        for (const rx of [-w * 0.46, w * 0.46]) {
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, len), railMat);
-          rail.position.set(rx, 0.32, 0);
+        // Sloped approach ramps on both ends connecting flush to road surface
+        const drop = deckTopY - roadY;
+        const rampAngle = Math.atan2(drop, rampLen);
+        const rampHyp = Math.hypot(rampLen, drop);
+        for (const dir of [-1, 1]) {
+          const ramp = new THREE.Mesh(new THREE.BoxGeometry(w, 0.2, rampHyp), bridgeDeckMat);
+          ramp.position.set(0, -0.12 - drop * 0.5, dir * (deckLen * 0.5 + rampLen * 0.5));
+          ramp.rotation.x = dir * rampAngle;
+          ramp.castShadow = true;
+          bridgeGroup.add(ramp);
+        }
+
+        // Side railings (clear of the road lanes)
+        for (const rx of [-w * 0.48, w * 0.48]) {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, deckLen), railMat);
+          rail.position.set(rx, 0.16, 0);
           bridgeGroup.add(rail);
         }
 
-        // Support pillars into riverbed
-        for (const pz of [-2.2, 2.2]) {
-          const pillar = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 1.8, 0.45), railMat);
-          pillar.position.set(0, -0.9, pz);
-          bridgeGroup.add(pillar);
+        // Side support piers down into riverbed (outer edges so they never block road)
+        for (const pz of [-1.9, 1.9]) {
+          for (const px of [-w * 0.42, w * 0.42]) {
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.7, 0.32), railMat);
+            pillar.position.set(px, -0.95, pz);
+            bridgeGroup.add(pillar);
+          }
         }
 
         group.add(bridgeGroup);
@@ -214,18 +248,18 @@ export function createRoadsAndNature(scene) {
 
   HIGHWAY_CORRIDORS.forEach((route) => {
     const segs = 140;
-    const { mesh, curve } = buildTerrainRibbon(route.points, 0.78, 0.28, nhMat, segs, true);
+    const { mesh, curve } = buildTerrainRibbon(route.points, 0.78, 0.28, nhMat, segs, 'road');
     group.add(mesh);
     roadCurves.push(curve);
     nhCurves.push(curve);
 
-    const { mesh: stripe } = buildTerrainRibbon(route.points, 0.13, 0.34, centerLineMat, segs, true);
+    const { mesh: stripe } = buildTerrainRibbon(route.points, 0.13, 0.34, centerLineMat, segs, 'road');
     group.add(stripe);
     addBridgesForCurve(curve, true);
   });
 
   DISTRICT_ROADS.forEach((pts) => {
-    const { mesh, curve } = buildTerrainRibbon(pts, 0.48, 0.23, shMat, 65, true);
+    const { mesh, curve } = buildTerrainRibbon(pts, 0.48, 0.23, shMat, 65, 'road');
     group.add(mesh);
     roadCurves.push(curve);
     addBridgesForCurve(curve, false);
@@ -281,6 +315,7 @@ export function createRoadsAndNature(scene) {
   // ==========================================
   const riverMat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
+    transparent: true,
     uniforms: { uTime: { value: 0 } },
     vertexShader: `
       varying vec2 vUv;
@@ -297,19 +332,20 @@ export function createRoadsAndNature(scene) {
         float ripple1 = sin(flow * 4.5 + sin(vUv.x * 9.0) * 1.4);
         float ripple2 = sin(flow * 8.2 - vUv.x * 12.0 + uTime * 0.7);
         float streak = smoothstep(0.45, 0.98, (ripple1 * 0.6 + ripple2 * 0.4) * 0.5 + 0.5);
-        float bank = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
-        vec3 deep = vec3(0.09, 0.44, 0.62);
-        vec3 shallow = vec3(0.18, 0.60, 0.76);
-        vec3 foam = vec3(0.78, 0.95, 1.0);
+        float bank = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
+        vec3 deep = vec3(0.08, 0.39, 0.55);
+        vec3 shallow = vec3(0.18, 0.56, 0.70);
+        vec3 foam = vec3(0.82, 0.96, 1.0);
         vec3 col = mix(shallow, deep, bank);
-        col = mix(col, foam, streak * 0.42 * bank);
-        gl_FragColor = vec4(col, 1.0);
+        col = mix(col, foam, streak * 0.38 * bank);
+        gl_FragColor = vec4(col, 0.72 + 0.22 * bank);
       }
     `,
   });
   // Gentle slow-flowing downstream water shader ("dhimu dhimu") after the dam
   const slowRiverMat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
+    transparent: true,
     uniforms: { uTime: { value: 0 } },
     vertexShader: `
       varying vec2 vUv;
@@ -327,12 +363,12 @@ export function createRoadsAndNature(scene) {
         float ripple2 = sin(flow * 6.5 - vUv.x * 10.0 + uTime * 0.3);
         float streak = smoothstep(0.55, 0.99, (ripple1 * 0.6 + ripple2 * 0.4) * 0.5 + 0.5);
         float bank = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
-        vec3 deep = vec3(0.08, 0.42, 0.60);
-        vec3 shallow = vec3(0.16, 0.57, 0.74);
-        vec3 foam = vec3(0.75, 0.93, 1.0);
+        vec3 deep = vec3(0.08, 0.39, 0.55);
+        vec3 shallow = vec3(0.16, 0.54, 0.68);
+        vec3 foam = vec3(0.78, 0.94, 1.0);
         vec3 col = mix(shallow, deep, bank);
         col = mix(col, foam, streak * 0.28 * bank);
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col, 0.72 + 0.22 * bank);
       }
     `,
   });
@@ -364,7 +400,7 @@ export function createRoadsAndNature(scene) {
   });
 
   // 2a. Upstream Shatrunji River flowing INTO the western tail of Shetrunji Dam
-  const shatrunjiUp = buildTerrainRibbon(SHETRUNJI_UPSTREAM, 1.9, 0.65, riverMat, 55);
+  const shatrunjiUp = buildTerrainRibbon(SHETRUNJI_UPSTREAM, 2.0, -0.36, riverMat, 55, 'river');
   group.add(shatrunjiUp.mesh);
 
   // 2b. Realistic Elongated Shetrunji Dam Reservoir & Concrete Spillway Dam
@@ -470,15 +506,15 @@ export function createRoadsAndNature(scene) {
   }
 
   // 2c. Downstream Shatrunji River flowing gently ("dhimu dhimu") from Dam -> Talaja -> Gulf
-  const shatrunjiDown = buildTerrainRibbon(SHETRUNJI_DOWNSTREAM, 1.55, 0.65, slowRiverMat, 85);
+  const shatrunjiDown = buildTerrainRibbon(SHETRUNJI_DOWNSTREAM, 1.7, -0.36, slowRiverMat, 85, 'river');
   group.add(shatrunjiDown.mesh);
 
   // Kalubhar River (Umrala -> Vallabhipur -> Gulf of Khambhat)
-  const kalubhar = buildTerrainRibbon(RIVER_POLYLINES[1], 1.4, 0.65, riverMat, 80);
+  const kalubhar = buildTerrainRibbon(RIVER_POLYLINES[1], 1.55, -0.36, riverMat, 80, 'river');
   group.add(kalubhar.mesh);
 
   // Ghelo River (Northern Bhal border, cleanly north of Velavadar sanctuary -> Gulf)
-  const ghelo = buildTerrainRibbon(RIVER_POLYLINES[2], 1.25, 0.65, riverMat, 70);
+  const ghelo = buildTerrainRibbon(RIVER_POLYLINES[2], 1.4, -0.36, riverMat, 70, 'river');
   group.add(ghelo.mesh);
 
   // ==========================================
