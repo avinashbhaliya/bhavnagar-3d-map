@@ -229,6 +229,7 @@ export function createLandmarks(scene) {
       seg.rotation.y = -a + Math.PI / 2;
       seg.castShadow = true;
       palGroup.add(seg);
+      obstacles.push({ x: px + wx, z: pz + wz, r: 0.72 });
 
       // Bastion merlon cap
       const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.36, 0.58), sandstoneMat);
@@ -269,6 +270,7 @@ export function createLandmarks(scene) {
     const mandapaDome = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), marbleMat);
     mandapaDome.position.set(1.6, 1.5, -1.6);
     palGroup.add(mandapaDome);
+    obstacles.push({ x: px + 1.6, z: pz - 1.6, r: 1.55 });
 
     addShikhara(palGroup, 0, 1.9, 0, 1.65, 6.2, marbleMat, goldMat);
 
@@ -989,11 +991,15 @@ export function createLandmarks(scene) {
     const tankAccentMat = new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.6 });
 
     talukas.forEach((t) => {
+      // Shift Palitana town center onto flat Taleti land away from Shatrunjaya hill & ghat
+      const cx = t.id === 'taluka-palitana' ? -18.5 : t.x;
+      const cz = t.id === 'taluka-palitana' ? 35.5 : t.z;
+
       // Town center: overhead water tank + small town temple/tower
-      const ty = getTerrainHeight(t.x, t.z);
+      const ty = getTerrainHeight(cx, cz);
       if (ty >= 0.4) {
         const centerGroup = new THREE.Group();
-        centerGroup.position.set(t.x, ty, t.z);
+        centerGroup.position.set(cx, ty, cz);
 
         // Overhead village/town water tank
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 2.2, 6), waterTankMat);
@@ -1002,12 +1008,14 @@ export function createLandmarks(scene) {
         const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.7, 0.9, 8), tankAccentMat);
         bowl.position.set(1.6, 2.5, -1.2);
         centerGroup.add(bowl);
+        obstacles.push({ x: cx + 1.6, z: cz - 1.2, r: 0.85 });
 
         // Local town temple spire / clock tower
         const base = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, 1.6), creamStoneMat);
         base.position.set(-1.4, 0.65, 1.2);
         centerGroup.add(base);
         addShikhara(centerGroup, -1.4, 1.3, 1.2, 0.72, 2.2, marbleMat, goldMat);
+        obstacles.push({ x: cx - 1.4, z: cz + 1.2, r: 1.15 });
 
         // Special regional touches
         if (t.id === 'taluka-sihor') {
@@ -1034,20 +1042,22 @@ export function createLandmarks(scene) {
         root.add(centerGroup);
       }
 
-      // Houses & multi-story makan around the taluka (never on rivers, roads, or other houses)
+      // Houses & multi-story makan around the taluka (never on rivers, roads, hill slopes, or other houses)
       const placedTownHouses = [
-        [t.x, t.z],
-        [t.x + 1.6, t.z - 1.2],
-        [t.x - 1.4, t.z + 1.2],
-        ...(t.id === 'taluka-mahuva' ? occupiedCoords.filter(([ox, oz]) => Math.hypot(ox - t.x, oz - t.z) < 20) : []),
+        [cx, cz],
+        [cx + 1.6, cz - 1.2],
+        [cx - 1.4, cz + 1.2],
+        ...(t.id === 'taluka-mahuva' ? occupiedCoords.filter(([ox, oz]) => Math.hypot(ox - cx, oz - cz) < 20) : []),
       ];
       let placedForTaluka = 0;
       const targetForTaluka = t.id === 'taluka-mahuva' ? 115 : housesPerTaluka;
       for (let j = 0; j < 520 && placedForTaluka < targetForTaluka; j++) {
         const a = rnd() * Math.PI * 2;
         const r = t.id === 'taluka-mahuva' ? 6.0 + Math.sqrt(rnd()) * 14.5 : 2.8 + Math.sqrt(rnd()) * 9.5;
-        const x = t.x + Math.cos(a) * r;
-        const z = t.z + Math.sin(a) * r;
+        const x = cx + Math.cos(a) * r;
+        const z = cz + Math.sin(a) * r;
+        if (Math.hypot(x + 36.12, z - 57.12) < 19.0) continue; // keep all houses off Shatrunjaya hill & ghat
+        if (Math.hypot(x + 25.2, z - 44.8) < 5.0) continue; // keep Taleti entrance clear
         if (!isClearForHouse(x, z, placedTownHouses, 1.85)) continue;
         const y = getTerrainHeight(x, z);
 

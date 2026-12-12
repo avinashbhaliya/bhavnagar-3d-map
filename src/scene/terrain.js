@@ -418,6 +418,9 @@ export function createTerrain(scene) {
     const y = getTerrainHeight(x, z);
     if (y < 1.0) continue;
     if (isOnRoadOrRiver(x, z, 2.6, 2.8)) continue;
+    // Keep Shatrunjaya summit fort & ghat steps completely clear of trees
+    if (Math.hypot(x + 36.12, z - 57.12) < 10.5) continue;
+    if (Math.hypot(x + 26.8, z - 47.8) < 6.5) continue;
 
     const sc = 0.7 + rand() * 0.75;
     dummy.position.set(x, y - 0.1, z);

@@ -560,6 +560,8 @@ export function createRoadsAndNature(scene) {
       const tz = zone.z + Math.sin(a) * dist;
       if (tx > getCoastX(tz) - 3) continue;
       if (Math.hypot(tx - 84, tz + 54.6) < 9.5) continue; // keep out of Bortalav Lake
+      if (Math.hypot(tx + 36.12, tz - 57.12) < 10.2) continue; // keep out of Shatrunjaya Temple Fort
+      if (Math.hypot(tx + 26.8, tz - 47.8) < 6.2) continue; // keep Shatrunjaya Ghat & Taleti clear
       const ty = getTerrainHeight(tx, tz);
       if (ty < 0.8) continue;
       if (isOnRoadOrRiver(tx, tz, 2.6, 2.8)) continue;

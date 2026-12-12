@@ -14,8 +14,9 @@ export function createPeople(scene) {
     { x: 144.0, z: 14.0, r: 7, count: 6 },     // Koliyak / Nishkalank road & shore
     { x: 121.0, z: -32.0, r: 9, count: 8 },    // Bhavnagar Coastal Road
     { x: 102.9, z: -46.34, r: 14, count: 18 }, // Bhavnagar City & Takhteshwar
-    { x: -36.12, z: 57.12, r: 12, count: 8 },  // Shatrunjaya Hill pilgrims
-    { x: -25.2, z: 44.8, r: 10, count: 8 },    // Palitana town
+    { x: -36.12, z: 57.12, r: 5.5, count: 6 },  // Shatrunjaya summit temple courtyard pilgrims
+    { x: -26.8, z: 47.8, r: 1.2, count: 6, isGhat: true }, // Shatrunjaya Ghat staircase pilgrims
+    { x: -18.5, z: 35.5, r: 9, count: 8 },    // Palitana Taleti town
     { x: -63.84, z: 238.84, r: 13, count: 14 }, // Mahuva City
     { x: -56.0, z: 249.0, r: 8, count: 8 },    // Mahuva Bhavani Beach
     { x: 51.1, z: 128.94, r: 10, count: 8 },   // Talaja
@@ -51,11 +52,12 @@ export function createPeople(scene) {
       const isFemale = idxCounter % 2 === 1;
       idxCounter++;
       const person = {
-        baseX: bx,
-        baseZ: bz,
-        rx: 1.5 + rnd() * 2.8,
-        rz: 1.5 + rnd() * 2.8,
-        speed: 0.4 + rnd() * 0.48,
+        baseX: hub.isGhat ? -26.8 : bx,
+        baseZ: hub.isGhat ? 47.8 : bz,
+        rx: hub.isGhat ? 4.2 : 1.5 + rnd() * 2.8,
+        rz: hub.isGhat ? -4.2 : 1.5 + rnd() * 2.8,
+        isGhat: Boolean(hub.isGhat),
+        speed: hub.isGhat ? 0.28 + rnd() * 0.14 : 0.4 + rnd() * 0.48,
         phase: rnd() * Math.PI * 2,
         scale: (0.9 + rnd() * 0.16) * (isFemale ? 0.54 : 0.57),
         top: isFemale
@@ -149,9 +151,9 @@ export function createPeople(scene) {
       const p = list[i];
       const t = time * p.speed + p.phase;
       let px = p.baseX + Math.sin(t) * p.rx;
-      let pz = p.baseZ + Math.cos(t * 0.85) * p.rz;
+      let pz = p.baseZ + (p.isGhat ? Math.sin(t) * p.rz : Math.cos(t * 0.85) * p.rz);
       const dx = Math.cos(t) * p.rx * p.speed;
-      const dz = -Math.sin(t * 0.85) * p.rz * p.speed * 0.85;
+      const dz = p.isGhat ? Math.cos(t) * p.rz * p.speed : -Math.sin(t * 0.85) * p.rz * p.speed * 0.85;
       const yaw = Math.atan2(dx, dz);
 
       const npcR = 0.28;
