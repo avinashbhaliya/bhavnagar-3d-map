@@ -8,6 +8,7 @@ import { createLandmarks } from '../scene/landmarks.js';
 import { createRoadsAndNature } from '../scene/roadsAndNature.js';
 import { createHelicopter } from '../scene/helicopter.js';
 import { createDriveVehicle } from '../scene/driveMode.js';
+import { createPeople } from '../scene/people.js';
 import { OVERVIEW_CAMERA, PLACES, NEIGHBOR_DISTRICTS } from '../data/bhavnagarData.js';
 import { getCitizenOffset } from '../data/citizens.js';
 
@@ -21,6 +22,7 @@ export default function BhavnagarMap({
   heliActive = false,
   driveActive = false,
   driveVehicle = 'car',
+  firstPerson = false,
   driveInputRef = null,
   captureRef = null,
   onHeliProgress,
@@ -119,6 +121,7 @@ export default function BhavnagarMap({
     const terrain = createTerrain(scene);
     const landmarks = createLandmarks(scene);
     const roadsAndNature = createRoadsAndNature(scene);
+    const people = createPeople(scene);
     const helicopter = createHelicopter(scene);
     const driveSystem = createDriveVehicle(scene);
 
@@ -180,6 +183,7 @@ export default function BhavnagarMap({
       terrain.update(elapsed, camera.position);
       landmarks.update(elapsed);
       roadsAndNature.update(elapsed);
+      people.update(elapsed);
 
       if (helicopter.isFlying()) {
         const info = helicopter.update(dt, elapsed, camera, controls);
@@ -497,6 +501,9 @@ export default function BhavnagarMap({
       ArrowLeft: 'left',
       KeyD: 'right',
       ArrowRight: 'right',
+      ShiftLeft: 'sprint',
+      ShiftRight: 'sprint',
+      Space: 'jump',
     };
     const onDown = (e) => {
       if (keyMap[e.code]) {
@@ -521,8 +528,9 @@ export default function BhavnagarMap({
     const sys = sceneSystemsRef.current;
     if (sys.driveSystem && driveActive) {
       sys.driveSystem.setVehicle(driveVehicle);
+      sys.driveSystem.setFirstPerson(firstPerson);
     }
-  }, [driveVehicle, driveActive]);
+  }, [driveVehicle, firstPerson, driveActive]);
 
   // Trigger camera fly-to whenever selectedId, highlightedCitizen, or flyCounter changes
   useEffect(() => {

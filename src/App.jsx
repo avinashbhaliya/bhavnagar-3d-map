@@ -45,6 +45,8 @@ export default function App() {
   const [heliMuted, setHeliMuted] = useState(false);
   const [driveActive, setDriveActive] = useState(false);
   const [driveVehicle, setDriveVehicle] = useState('car');
+  const [firstPerson, setFirstPerson] = useState(false);
+  const [sprintOn, setSprintOn] = useState(false);
   const [driveSpeed, setDriveSpeed] = useState(0);
   const [driveMuted, setDriveMuted] = useState(false);
   const driveInputRef = useRef(null);
@@ -81,15 +83,15 @@ export default function App() {
   useEffect(() => () => heliAudio.stop(), []);
 
   useEffect(() => {
-    if (driveActive) {
+    if (driveActive && driveVehicle !== 'person') {
       vehicleAudio.start(driveVehicle);
     } else {
       vehicleAudio.stop();
     }
-  }, [driveActive]);
+  }, [driveActive, driveVehicle]);
 
   useEffect(() => {
-    if (driveActive) {
+    if (driveActive && driveVehicle !== 'person') {
       vehicleAudio.setSpeed(driveSpeed, driveVehicle);
     }
   }, [driveSpeed, driveVehicle, driveActive]);
@@ -339,6 +341,7 @@ export default function App() {
         heliActive={heliActive}
         driveActive={driveActive}
         driveVehicle={driveVehicle}
+        firstPerson={firstPerson}
         driveInputRef={driveInputRef}
         captureRef={captureRef}
         onHeliProgress={setHeliInfo}
@@ -517,6 +520,36 @@ export default function App() {
             >
               🏍️ Bike
             </button>
+            <button
+              type="button"
+              className={`mini-info-btn ${driveVehicle === 'person' ? 'active' : ''}`}
+              onClick={() => setDriveVehicle('person')}
+            >
+              🚶 Walk
+            </button>
+            {driveVehicle === 'person' && (
+              <>
+                <button
+                  type="button"
+                  className={`mini-info-btn ${firstPerson ? 'active' : ''}`}
+                  onClick={() => setFirstPerson((f) => !f)}
+                  title="Toggle 1st / 3rd Person Camera"
+                >
+                  {firstPerson ? '👁️ 1st' : '🎥 3rd'}
+                </button>
+                <button
+                  type="button"
+                  className={`mini-info-btn ${sprintOn ? 'active' : ''}`}
+                  onClick={() => {
+                    const next = !sprintOn;
+                    setSprintOn(next);
+                    driveInputRef.current?.('sprint', next);
+                  }}
+                >
+                  🏃
+                </button>
+              </>
+            )}
             <strong className="speed-pill">{driveSpeed} km/h</strong>
             <button
               type="button"
@@ -579,6 +612,18 @@ export default function App() {
             >
               ⬆️
             </button>
+            {driveVehicle === 'person' && (
+              <button
+                type="button"
+                className="drive-pad-btn"
+                onPointerDown={() => driveInputRef.current?.('jump', true)}
+                onPointerUp={() => driveInputRef.current?.('jump', false)}
+                onPointerLeave={() => driveInputRef.current?.('jump', false)}
+                onPointerCancel={() => driveInputRef.current?.('jump', false)}
+              >
+                ⏫
+              </button>
+            )}
           </div>
         </div>
       )}
