@@ -1,5 +1,5 @@
 /**
- * Synthesized Temple Bell (Ghant) + Peaceful Shankh/Om resonance for Nishkalank Darshan.
+ * Deep, resonant layered Om Naad (136.1 Hz fundamental + harmonic overtones) for Nishkalank Darshan.
  */
 class DarshanAudioEngine {
   constructor() {
@@ -18,50 +18,36 @@ class DarshanAudioEngine {
     return this.ctx;
   }
 
-  ringBell() {
-    const ctx = this._ensureCtx();
-    if (!ctx) return;
-
-    const now = ctx.currentTime;
-    const partials = [
-      { freq: 528, gain: 0.22, dur: 2.8 },
-      { freq: 1056, gain: 0.14, dur: 2.1 },
-      { freq: 1588, gain: 0.09, dur: 1.6 },
-      { freq: 2115, gain: 0.05, dur: 1.1 },
-    ];
-
-    partials.forEach(({ freq, gain, dur }) => {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.exponentialRampToValueAtTime(gain, now + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0005, now + dur);
-      osc.connect(g);
-      g.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + dur + 0.05);
-    });
-  }
-
   playOmChime() {
     const ctx = this._ensureCtx();
     if (!ctx) return;
-    this.ringBell();
 
     const now = ctx.currentTime;
-    const drone = ctx.createOscillator();
-    const g = ctx.createGain();
-    drone.type = 'triangle';
-    drone.frequency.setValueAtTime(136.1, now); // Classic Om C# frequency
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.09, now + 0.35);
-    g.gain.exponentialRampToValueAtTime(0.0005, now + 3.2);
-    drone.connect(g);
-    g.connect(ctx.destination);
-    drone.start(now);
-    drone.stop(now + 3.3);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(520, now);
+    filter.connect(ctx.destination);
+
+    const layers = [
+      { freq: 136.1, type: 'sine', gain: 0.22, dur: 4.4 },
+      { freq: 136.1, type: 'triangle', gain: 0.08, dur: 4.2 },
+      { freq: 204.15, type: 'sine', gain: 0.06, dur: 3.8 },
+      { freq: 272.2, type: 'sine', gain: 0.05, dur: 3.5 },
+    ];
+
+    layers.forEach(({ freq, type, gain, dur }) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(gain, now + 0.65);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+      osc.connect(g);
+      g.connect(filter);
+      osc.start(now);
+      osc.stop(now + dur + 0.05);
+    });
   }
 }
 

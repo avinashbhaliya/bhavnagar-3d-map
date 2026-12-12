@@ -397,7 +397,6 @@ export function createDriveVehicle(scene) {
       state.active = true;
       state.vehicle = 'person';
       state.firstPerson = false;
-      // Start at the Koliyak shore/causeway entrance if far away
       if (Math.hypot(state.pos.x - 150, state.pos.z - 25.76) > 22) {
         const sy = Math.max(0.3, getTerrainHeight(147.5, 25.76));
         state.pos.set(147.5, sy, 25.76);
@@ -409,6 +408,14 @@ export function createDriveVehicle(scene) {
       state.speed = 0;
       syncVisibility();
       root.visible = true;
+    },
+    startDarshanExit(onComplete) {
+      if (!state.active || state.vehicle !== 'person') {
+        onComplete?.();
+        return;
+      }
+      state.darshanPhase = 'exiting';
+      state.onDarshanArrive = onComplete || null;
     },
     stopDarshanWalk() {
       state.darshanPhase = 'none';
@@ -458,12 +465,7 @@ export function createDriveVehicle(scene) {
         state.knockVz *= Math.exp(-3.2 * dt);
         state.speed = 0;
       } else if (isPerson && state.darshanPhase !== 'none') {
-        const hasManualInput =
-          input.forward || input.backward || input.left || input.right ||
-          Math.abs(input.joyX) > 0.25 || Math.abs(input.joyY) > 0.25;
-        if (hasManualInput) {
-          state.darshanPhase = 'none';
-        } else if (state.darshanPhase === 'walking') {
+        if (state.darshanPhase === 'walking') {
           const tx = 158.8;
           const tz = 25.76;
           const dx = tx - state.pos.x;
@@ -472,7 +474,7 @@ export function createDriveVehicle(scene) {
           if (dist < 0.45) {
             state.darshanPhase = 'praying';
             state.speed = 0;
-            state.yaw = Math.PI / 2; // Face east toward the 5 Shivlings
+            state.yaw = Math.PI / 2;
             if (state.onDarshanArrive) {
               state.onDarshanArrive();
               state.onDarshanArrive = null;
@@ -480,6 +482,25 @@ export function createDriveVehicle(scene) {
           } else {
             state.yaw = Math.atan2(dx, dz);
             state.speed = 5.5;
+            nx += (dx / dist) * state.speed * dt;
+            nz += (dz / dist) * state.speed * dt;
+          }
+        } else if (state.darshanPhase === 'exiting') {
+          const tx = 147.2;
+          const tz = 25.76;
+          const dx = tx - state.pos.x;
+          const dz = tz - state.pos.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.5) {
+            state.darshanPhase = 'none';
+            state.speed = 0;
+            if (state.onDarshanArrive) {
+              state.onDarshanArrive();
+              state.onDarshanArrive = null;
+            }
+          } else {
+            state.yaw = Math.atan2(dx, dz);
+            state.speed = 5.8;
             nx += (dx / dist) * state.speed * dt;
             nz += (dz / dist) * state.speed * dt;
           }
@@ -511,9 +532,9 @@ export function createDriveVehicle(scene) {
         nz += Math.cos(state.yaw) * state.speed * dt;
       }
 
-      // Keep inside district bounds & out of deep water (allow walking onto Nishkalank Mahadev causeway!)
+      // Gate stepping stones: only allow entering Nishkalank causeway while Darshan is active!
       const clampedZ = Math.max(-230, Math.min(265, nz));
-      const onNishkalankCauseway = isPerson && clampedZ >= 21 && clampedZ <= 30;
+      const onNishkalankCauseway = isPerson && state.darshanPhase !== 'none' && clampedZ >= 21 && clampedZ <= 30;
       const maxX = onNishkalankCauseway ? 166.5 : getCoastX(clampedZ) - 1.5;
       let clampedX = Math.max(-205, Math.min(maxX, nx));
       let resolvedZ = clampedZ;
@@ -631,11 +652,11 @@ export function createDriveVehicle(scene) {
           leftArmPivot.rotation.z = -0.32;
           rightArmPivot.rotation.z = 0.32;
         } else if (state.darshanPhase === 'praying') {
-          // Folded hands Namaste prayer pose + gentle respectful bow
-          personGroup.rotation.x = 0.16;
-          personGroup.position.y = 0;
-          leftLegPivot.rotation.x = 0;
-          rightLegPivot.rotation.x = 0;
+          // Seated / kneeling Namaste prayer pose ("besine darshan")
+          personGroup.rotation.x = 0.14;
+          personGroup.position.y = -0.32;
+          leftLegPivot.rotation.x = -1.35;
+          rightLegPivot.rotation.x = -1.35;
           leftArmPivot.rotation.x = -1.15;
           rightArmPivot.rotation.x = -1.15;
           leftArmPivot.rotation.z = 0.36;

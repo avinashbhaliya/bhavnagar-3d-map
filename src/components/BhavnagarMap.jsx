@@ -25,6 +25,9 @@ export default function BhavnagarMap({
   firstPerson = false,
   darshanActive = false,
   darshanWalkTrigger = 0,
+  darshanExitTrigger = 0,
+  garlandBurst = 0,
+  biliBurst = 0,
   petalBurst = 0,
   driveInputRef = null,
   captureRef = null,
@@ -32,6 +35,7 @@ export default function BhavnagarMap({
   onDriveSpeed,
   onTideChange,
   onDarshanArrive,
+  onDarshanExitDone,
   onSelectPlace,
   onSelectCitizen,
 }) {
@@ -54,6 +58,8 @@ export default function BhavnagarMap({
   onTideChangeRef.current = onTideChange;
   const onDarshanArriveRef = useRef(onDarshanArrive);
   onDarshanArriveRef.current = onDarshanArrive;
+  const onDarshanExitDoneRef = useRef(onDarshanExitDone);
+  onDarshanExitDoneRef.current = onDarshanExitDone;
   const flyStateRef = useRef({
     active: false,
     progress: 0,
@@ -565,11 +571,12 @@ export default function BhavnagarMap({
     }
   }, [driveVehicle, firstPerson, driveActive]);
 
-  // Nishkalank Mahadev Darshan auto-walk + Aarti glow & petals
+  // Nishkalank Mahadev Darshan auto-walk, tide lock, offerings & exit walk
   useEffect(() => {
     const sys = sceneSystemsRef.current;
     if (!sys.landmarks) return;
     sys.landmarks.setDarshanActive(darshanActive);
+    sys.terrain?.setTideLocked(darshanActive);
     if (!darshanActive && sys.driveSystem) {
       sys.driveSystem.stopDarshanWalk();
     }
@@ -582,6 +589,22 @@ export default function BhavnagarMap({
       onDarshanArriveRef.current?.();
     });
   }, [darshanWalkTrigger]);
+
+  useEffect(() => {
+    const sys = sceneSystemsRef.current;
+    if (!darshanExitTrigger || !sys.driveSystem) return;
+    sys.driveSystem.startDarshanExit(() => {
+      onDarshanExitDoneRef.current?.();
+    });
+  }, [darshanExitTrigger]);
+
+  useEffect(() => {
+    if (garlandBurst > 0) sceneSystemsRef.current.landmarks?.offerGarland();
+  }, [garlandBurst]);
+
+  useEffect(() => {
+    if (biliBurst > 0) sceneSystemsRef.current.landmarks?.offerBilipatra();
+  }, [biliBurst]);
 
   useEffect(() => {
     if (petalBurst > 0) {

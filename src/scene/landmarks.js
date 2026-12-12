@@ -36,6 +36,7 @@ export function createLandmarks(scene) {
   scene.add(root);
   const animatedAnimals = [];
   const occupiedCoords = [];
+  const wavingFlags = [];
   const obstacles = [
     { x: 102.9, z: -46.34, r: 3.1 },  // Takhteshwar Temple
     { x: 91.0, z: -42.0, r: 3.0 },    // Nilambag Palace
@@ -108,9 +109,10 @@ export function createLandmarks(scene) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), goldMat);
     pole.position.set(0, 9.8, 0);
     temple.add(pole);
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.65), saffronMat);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.65, 8, 2), saffronMat);
     flag.position.set(0.65, 10.6, 0);
     temple.add(flag);
+    wavingFlags.push({ mesh: flag, phase: 0.4 });
     root.add(temple);
 
     // Nilambag Palace (heritage sandstone building west of Takhteshwar)
@@ -278,9 +280,10 @@ export function createLandmarks(scene) {
     const tPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), goldMat);
     tPole.position.set(0, 8.8, 0);
     palGroup.add(tPole);
-    const tFlag = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55), saffronMat);
+    const tFlag = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55, 8, 2), saffronMat);
     tFlag.position.set(0.55, 9.2, 0);
     palGroup.add(tFlag);
+    wavingFlags.push({ mesh: tFlag, phase: 1.7 });
 
     // Clustered Ornate Jain Temples inside the Tuk (clear of central walkway)
     const templeSpecs = [
@@ -396,13 +399,14 @@ export function createLandmarks(scene) {
       nishGroup.add(ling);
     });
 
-    // Tall Flag Pole & Saffron Dhwaja (always rises proudly above high tide!)
+    // Tall Flag Pole & Waving Saffron Dhwaja (always rises proudly above high tide!)
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6.5, 8), goldMat);
     pole.position.set(0, 3.4, -2.5);
     nishGroup.add(pole);
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.1), saffronMat);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.1, 10, 2), saffronMat);
     flag.position.set(1.2, 6.0, -2.5);
     nishGroup.add(flag);
+    wavingFlags.push({ mesh: flag, phase: 0.0 });
 
     // Stone causeway toward Koliyak shore
     for (let i = 1; i <= 5; i++) {
@@ -434,7 +438,34 @@ export function createLandmarks(scene) {
         speed: 0.75 + (p % 3) * 0.25,
       });
     }
-    nishDarshan = { active: false, burstTimer: 0, light: aartiLight, petals };
+    // Flower Garlands (Har) & Bilipatra leaves offered on the 5 Shivlings
+    const garlands = [];
+    const bilipatras = [];
+    const garlandMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.65 });
+    const biliMat = new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.55, side: THREE.DoubleSide });
+    offsets.forEach(([ox, oz]) => {
+      const har = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.055, 6, 14), garlandMat);
+      har.rotation.x = Math.PI / 2;
+      har.position.set(ox, 0.54, oz);
+      har.visible = false;
+      nishGroup.add(har);
+      garlands.push(har);
+
+      const biliGroup = new THREE.Group();
+      biliGroup.position.set(ox, 0.72, oz);
+      for (let b = 0; b < 3; b++) {
+        const ba = (b / 3) * Math.PI * 2;
+        const leaf = new THREE.Mesh(new THREE.CircleGeometry(0.11, 6), biliMat);
+        leaf.rotation.x = -Math.PI / 2;
+        leaf.position.set(Math.cos(ba) * 0.09, 0, Math.sin(ba) * 0.09);
+        biliGroup.add(leaf);
+      }
+      biliGroup.visible = false;
+      nishGroup.add(biliGroup);
+      bilipatras.push(biliGroup);
+    });
+
+    nishDarshan = { active: false, burstTimer: 0, light: aartiLight, petals, garlands, bilipatras };
 
     root.add(nishGroup);
   }
@@ -1280,7 +1311,21 @@ export function createLandmarks(scene) {
     setDarshanActive(active) {
       if (!nishDarshan) return;
       nishDarshan.active = Boolean(active);
-      if (active) nishDarshan.burstTimer = 4.0;
+      if (active) {
+        nishDarshan.burstTimer = 4.0;
+      } else {
+        nishDarshan.garlands.forEach((g) => (g.visible = false));
+        nishDarshan.bilipatras.forEach((b) => (b.visible = false));
+      }
+    },
+    offerGarland() {
+      if (!nishDarshan) return;
+      nishDarshan.garlands.forEach((g) => (g.visible = true));
+      nishDarshan.burstTimer = 3.5;
+    },
+    offerBilipatra() {
+      if (!nishDarshan) return;
+      nishDarshan.bilipatras.forEach((b) => (b.visible = true));
     },
     triggerPetalShower() {
       if (!nishDarshan) return;
@@ -1299,6 +1344,16 @@ export function createLandmarks(scene) {
     update(time) {
       if (lighthouseBeam) {
         lighthouseBeam.pivot.rotation.y = time * 0.9;
+      }
+      // Flutter all temple saffron flags (dhaja) continuously in the wind
+      for (const wf of wavingFlags) {
+        const pos = wf.mesh.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const lx = pos.getX(i);
+          const waveAmp = Math.max(0, (lx + 1.2) * 0.12);
+          pos.setZ(i, Math.sin(lx * 3.8 - time * 6.5 + wf.phase) * waveAmp);
+        }
+        pos.needsUpdate = true;
       }
       if (nishDarshan) {
         const showPetals = nishDarshan.active || nishDarshan.burstTimer > 0;

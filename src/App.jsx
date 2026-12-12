@@ -60,7 +60,11 @@ export default function App() {
   const [nearNishkalank, setNearNishkalank] = useState(false);
   const [darshanActive, setDarshanActive] = useState(false);
   const [darshanArrived, setDarshanArrived] = useState(false);
+  const [darshanExiting, setDarshanExiting] = useState(false);
   const [darshanWalkTrigger, setDarshanWalkTrigger] = useState(0);
+  const [darshanExitTrigger, setDarshanExitTrigger] = useState(0);
+  const [garlandBurst, setGarlandBurst] = useState(0);
+  const [biliBurst, setBiliBurst] = useState(0);
   const [petalBurst, setPetalBurst] = useState(0);
   const [tideLevel, setTideLevel] = useState(0.3);
 
@@ -70,8 +74,14 @@ export default function App() {
     setDriveVehicle('person');
     setDriveActive(true);
     setDarshanArrived(false);
+    setDarshanExiting(false);
     setDarshanActive(true);
     setDarshanWalkTrigger((c) => c + 1);
+  };
+
+  const exitNishkalankDarshan = () => {
+    setDarshanExiting(true);
+    setDarshanExitTrigger((c) => c + 1);
   };
   const [driveMuted, setDriveMuted] = useState(false);
   const driveInputRef = useRef(null);
@@ -380,6 +390,9 @@ export default function App() {
         firstPerson={firstPerson}
         darshanActive={darshanActive}
         darshanWalkTrigger={darshanWalkTrigger}
+        darshanExitTrigger={darshanExitTrigger}
+        garlandBurst={garlandBurst}
+        biliBurst={biliBurst}
         petalBurst={petalBurst}
         driveInputRef={driveInputRef}
         captureRef={captureRef}
@@ -388,6 +401,11 @@ export default function App() {
         onDarshanArrive={() => {
           setDarshanArrived(true);
           darshanAudio.playOmChime();
+        }}
+        onDarshanExitDone={() => {
+          setDarshanActive(false);
+          setDarshanArrived(false);
+          setDarshanExiting(false);
         }}
         onDriveSpeed={(info) => {
           if (typeof info === 'number') {
@@ -802,38 +820,40 @@ export default function App() {
             <div>
               <strong>
                 🕉️{' '}
-                {darshanArrived
-                  ? (lang === 'gu' ? 'હર હર મહાદેવ · દર્શન પૂર્ણ 🙏' : 'Har Har Mahadev · Darshan Complete 🙏')
-                  : (lang === 'gu' ? 'શ્રી નિષ્કલંક મહાદેવ તરફ ચાલી રહ્યા છીએ...' : 'Walking to Shri Nishkalank Mahadev...')}
+                {darshanExiting
+                  ? (lang === 'gu' ? 'સીડી પરથી કિનારે પાછા ફરી રહ્યા છીએ...' : 'Walking back to shore...')
+                  : darshanArrived
+                    ? (lang === 'gu' ? 'હર હર મહાદેવ · બેસીને દર્શન પૂર્ણ 🙏' : 'Har Har Mahadev · Seated Darshan 🙏')
+                    : (lang === 'gu' ? 'શ્રી નિષ્કલંક મહાદેવ તરફ ચાલી રહ્યા છીએ...' : 'Walking to Shri Nishkalank Mahadev...')}
               </strong>
               <span className="darshan-tide">
-                {tideLevel >= 0.58
-                  ? (lang === 'gu' ? '🌊 ભરતી · શિવલિંગ જળમગ્ન (ધજા દર્શન)' : '🌊 High Tide · Shivlings Submerged (Dhaja Darshan)')
-                  : (lang === 'gu' ? '🌊 ઓટ · ૫ સ્વયંભૂ શિવલિંગ દર્શન ખુલ્લા છે' : '🌊 Low Tide · 5 Swayambhu Shivlings Open')}
+                {lang === 'gu'
+                  ? '🌊 ઓટ લોક · દર્શન માટે દરિયો શાંત છે'
+                  : '🌊 Low Tide Locked · Sea Calm for Darshan'}
               </span>
             </div>
             <button
               type="button"
               className="mini-add-btn"
-              onClick={() => {
-                setDarshanActive(false);
-                setDarshanArrived(false);
-              }}
+              onClick={exitNishkalankDarshan}
+              disabled={darshanExiting}
             >
-              ✕
+              {lang === 'gu' ? 'બહાર નીકળો' : 'Exit'}
             </button>
           </div>
-          <div className="darshan-actions">
-            <button type="button" className="mini-info-btn active" onClick={() => darshanAudio.ringBell()}>
-              🔔 {lang === 'gu' ? 'ઘંટ વગાડો' : 'Ring Bell'}
-            </button>
-            <button type="button" className="mini-info-btn active" onClick={() => setPetalBurst((b) => b + 1)}>
-              🌸 {lang === 'gu' ? 'પુષ્પ અર્પણ' : 'Offer Flowers'}
-            </button>
-            <button type="button" className="mini-add-btn" onClick={() => darshanAudio.playOmChime()}>
-              🕉️ {lang === 'gu' ? 'ઓમ નાદ' : 'Om Chime'}
-            </button>
-          </div>
+          {darshanArrived && !darshanExiting && (
+            <div className="darshan-actions">
+              <button type="button" className="mini-info-btn active" onClick={() => setGarlandBurst((b) => b + 1)}>
+                🌸 {lang === 'gu' ? 'ફૂલનો હાર ચઢાવો' : 'Offer Garland'}
+              </button>
+              <button type="button" className="mini-info-btn active" onClick={() => setBiliBurst((b) => b + 1)}>
+                🍃 {lang === 'gu' ? 'બિલીપત્ર અર્પણ' : 'Offer Bilipatra'}
+              </button>
+              <button type="button" className="mini-add-btn" onClick={() => darshanAudio.playOmChime()}>
+                🕉️ {lang === 'gu' ? 'ઓમ નાદ' : 'Om Naad'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
