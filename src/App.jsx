@@ -473,16 +473,40 @@ export default function App() {
           </button>
           <button
             type="button"
-            className={`pill-btn ${driveActive ? 'active' : ''}`}
+            className={`pill-btn ${driveActive && driveVehicle === 'person' ? 'active' : ''}`}
+            onClick={() => {
+              setAutoTour(false);
+              setHeliActive(false);
+              setHeliInfo(null);
+              setModeMenuOpen(false);
+              if (driveActive && driveVehicle === 'person') {
+                setDriveActive(false);
+              } else {
+                setDriveVehicle('person');
+                setDriveActive(true);
+              }
+            }}
+          >
+            {driveActive && driveVehicle === 'person' ? '⏹ Walk' : '🚶 Walk'}
+          </button>
+          <button
+            type="button"
+            className={`pill-btn ${driveActive && driveVehicle !== 'person' ? 'active' : ''}`}
             onClick={() => {
               setAutoTour(false);
               setHeliActive(false);
               setHeliInfo(null);
               setDriveSpeed(0);
-              setDriveActive((v) => !v);
+              setModeMenuOpen(false);
+              if (driveActive && driveVehicle !== 'person') {
+                setDriveActive(false);
+              } else {
+                setDriveVehicle('car');
+                setDriveActive(true);
+              }
             }}
           >
-            {driveActive ? '⏹ Drive' : '🚗 Drive'}
+            {driveActive && driveVehicle !== 'person' ? '⏹ Drive' : '🚗 Drive'}
           </button>
           <button type="button" className="pill-btn" onClick={cycleTimeOfDay}>
             {timeOfDay === 'day' ? '☀️ Day' : timeOfDay === 'sunset' ? '🌅 Sunset' : '🌙 Night'}
@@ -593,72 +617,68 @@ export default function App() {
           )}
           <div className="drive-hud">
             <div className="drive-top-row">
-              <div className="mode-picker-wrap">
-                {modeMenuOpen && (
-                  <div className="mode-picker-menu">
+              {driveVehicle === 'person' ? (
+                <>
+                  <span className="mini-info-btn active" style={{ cursor: 'default' }}>
+                    🚶 {lang === 'gu' ? 'ફરો (ટચથી જુઓ)' : 'Walk (Drag to Look)'}
+                  </span>
+                  <button
+                    type="button"
+                    className={`mini-info-btn ${firstPerson ? 'active' : ''}`}
+                    onClick={() => setFirstPerson((f) => !f)}
+                    title="Toggle 1st / 3rd Person Camera"
+                  >
+                    {firstPerson ? '👁️ 1st' : '🎥 3rd'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="mode-picker-wrap">
+                    {modeMenuOpen && (
+                      <div className="mode-picker-menu">
+                        <button
+                          type="button"
+                          className={`mode-option-btn ${driveVehicle === 'car' ? 'active' : ''}`}
+                          onClick={() => {
+                            setDriveVehicle('car');
+                            setModeMenuOpen(false);
+                          }}
+                        >
+                          🚗 Car
+                        </button>
+                        <button
+                          type="button"
+                          className={`mode-option-btn ${driveVehicle === 'bike' ? 'active' : ''}`}
+                          onClick={() => {
+                            setDriveVehicle('bike');
+                            setModeMenuOpen(false);
+                          }}
+                        >
+                          🏍️ Bike
+                        </button>
+                      </div>
+                    )}
                     <button
                       type="button"
-                      className={`mode-option-btn ${driveVehicle === 'person' ? 'active' : ''}`}
-                      onClick={() => {
-                        setDriveVehicle('person');
-                        setModeMenuOpen(false);
-                      }}
+                      className="mini-info-btn active"
+                      onClick={() => setModeMenuOpen((o) => !o)}
                     >
-                      🚶 Walk
-                    </button>
-                    <button
-                      type="button"
-                      className={`mode-option-btn ${driveVehicle === 'car' ? 'active' : ''}`}
-                      onClick={() => {
-                        setDriveVehicle('car');
-                        setModeMenuOpen(false);
-                      }}
-                    >
-                      🚗 Car
-                    </button>
-                    <button
-                      type="button"
-                      className={`mode-option-btn ${driveVehicle === 'bike' ? 'active' : ''}`}
-                      onClick={() => {
-                        setDriveVehicle('bike');
-                        setModeMenuOpen(false);
-                      }}
-                    >
-                      🏍️ Bike
+                      {driveVehicle === 'car' ? '🚗 Car' : '🏍️ Bike'} ▾
                     </button>
                   </div>
-                )}
-                <button
-                  type="button"
-                  className="mini-info-btn active"
-                  onClick={() => setModeMenuOpen((o) => !o)}
-                >
-                  {driveVehicle === 'person' ? '🚶 Walk' : driveVehicle === 'car' ? '🚗 Car' : '🏍️ Bike'} ▾
-                </button>
-              </div>
-              {driveVehicle === 'person' && (
-                <button
-                  type="button"
-                  className={`mini-info-btn ${firstPerson ? 'active' : ''}`}
-                  onClick={() => setFirstPerson((f) => !f)}
-                  title="Toggle 1st / 3rd Person Camera"
-                >
-                  {firstPerson ? '👁️ 1st' : '🎥 3rd'}
-                </button>
-              )}
-              {driveVehicle !== 'person' && (
-                <button
-                  type="button"
-                  className="mini-add-btn"
-                  onClick={() => {
-                    const next = !driveMuted;
-                    setDriveMuted(next);
-                    vehicleAudio.setMuted(next);
-                  }}
-                  aria-label="Toggle vehicle sound"
-                >
-                  {driveMuted ? '🔇' : '🔊'}
-                </button>
+                  <button
+                    type="button"
+                    className="mini-add-btn"
+                    onClick={() => {
+                      const next = !driveMuted;
+                      setDriveMuted(next);
+                      vehicleAudio.setMuted(next);
+                    }}
+                    aria-label="Toggle vehicle sound"
+                  >
+                    {driveMuted ? '🔇' : '🔊'}
+                  </button>
+                </>
               )}
               <button
                 type="button"
@@ -673,59 +693,72 @@ export default function App() {
             </div>
           </div>
 
-          {/* Bottom-Left Touch Virtual Joystick */}
-          <div
-            className="virtual-joystick"
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              const rect = e.currentTarget.getBoundingClientRect();
-              const cx = rect.left + rect.width / 2;
-              const cy = rect.top + rect.height / 2;
-              joyDragRef.current = { active: true, pointerId: e.pointerId, cx, cy };
-              const maxR = 34;
-              const dx = e.clientX - cx;
-              const dy = e.clientY - cy;
-              const dist = Math.hypot(dx, dy);
-              const clamped = dist > maxR ? maxR / dist : 1;
-              const kx = dx * clamped;
-              const ky = dy * clamped;
-              setJoyKnob({ x: kx, y: ky });
-              driveInputRef.current?.setJoystick?.(kx / maxR, -ky / maxR);
-            }}
-            onPointerMove={(e) => {
-              if (!joyDragRef.current.active || joyDragRef.current.pointerId !== e.pointerId) return;
-              const { cx, cy } = joyDragRef.current;
-              const maxR = 34;
-              const dx = e.clientX - cx;
-              const dy = e.clientY - cy;
-              const dist = Math.hypot(dx, dy);
-              const clamped = dist > maxR ? maxR / dist : 1;
-              const kx = dx * clamped;
-              const ky = dy * clamped;
-              setJoyKnob({ x: kx, y: ky });
-              driveInputRef.current?.setJoystick?.(kx / maxR, -ky / maxR);
-            }}
-            onPointerUp={(e) => {
-              if (joyDragRef.current.pointerId !== e.pointerId) return;
-              joyDragRef.current.active = false;
-              setJoyKnob({ x: 0, y: 0 });
-              driveInputRef.current?.setJoystick?.(0, 0);
-            }}
-            onPointerCancel={() => {
-              joyDragRef.current.active = false;
-              setJoyKnob({ x: 0, y: 0 });
-              driveInputRef.current?.setJoystick?.(0, 0);
-            }}
-          >
+          {/* Virtual Joystick ONLY in Car/Bike Drive mode (Walk mode uses free touch-drag look!) */}
+          {driveVehicle !== 'person' && (
             <div
-              className="joystick-thumb"
-              style={{ transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)` }}
-            />
-          </div>
+              className="virtual-joystick"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                const rect = e.currentTarget.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                joyDragRef.current = { active: true, pointerId: e.pointerId, cx, cy };
+                const maxR = 34;
+                const dx = e.clientX - cx;
+                const dy = e.clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                const clamped = dist > maxR ? maxR / dist : 1;
+                const kx = dx * clamped;
+                const ky = dy * clamped;
+                setJoyKnob({ x: kx, y: ky });
+                driveInputRef.current?.setJoystick?.(kx / maxR, -ky / maxR);
+              }}
+              onPointerMove={(e) => {
+                if (!joyDragRef.current.active || joyDragRef.current.pointerId !== e.pointerId) return;
+                const { cx, cy } = joyDragRef.current;
+                const maxR = 34;
+                const dx = e.clientX - cx;
+                const dy = e.clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                const clamped = dist > maxR ? maxR / dist : 1;
+                const kx = dx * clamped;
+                const ky = dy * clamped;
+                setJoyKnob({ x: kx, y: ky });
+                driveInputRef.current?.setJoystick?.(kx / maxR, -ky / maxR);
+              }}
+              onPointerUp={(e) => {
+                if (joyDragRef.current.pointerId !== e.pointerId) return;
+                joyDragRef.current.active = false;
+                setJoyKnob({ x: 0, y: 0 });
+                driveInputRef.current?.setJoystick?.(0, 0);
+              }}
+              onPointerCancel={() => {
+                joyDragRef.current.active = false;
+                setJoyKnob({ x: 0, y: 0 });
+                driveInputRef.current?.setJoystick?.(0, 0);
+              }}
+            >
+              <div
+                className="joystick-thumb"
+                style={{ transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)` }}
+              />
+            </div>
+          )}
 
-          {/* Bottom-Right Action Buttons (Run & Jump in Walk mode) */}
+          {/* Bottom-Right Walk Controls (Forward, Run & Jump — no joystick blocking screen) */}
           {driveVehicle === 'person' && (
             <div className="drive-action-cluster">
+              <button
+                type="button"
+                className="action-circle-btn jump"
+                onPointerDown={() => driveInputRef.current?.setInput?.('forward', true)}
+                onPointerUp={() => driveInputRef.current?.setInput?.('forward', false)}
+                onPointerLeave={() => driveInputRef.current?.setInput?.('forward', false)}
+                onPointerCancel={() => driveInputRef.current?.setInput?.('forward', false)}
+                aria-label="Walk Forward"
+              >
+                ⬆️
+              </button>
               <button
                 type="button"
                 className={`action-circle-btn ${sprintOn ? 'active' : ''}`}
@@ -740,7 +773,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                className="action-circle-btn jump"
+                className="action-circle-btn"
                 onPointerDown={() => driveInputRef.current?.setInput?.('jump', true)}
                 onPointerUp={() => driveInputRef.current?.setInput?.('jump', false)}
                 onPointerCancel={() => driveInputRef.current?.setInput?.('jump', false)}

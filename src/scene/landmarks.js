@@ -438,26 +438,41 @@ export function createLandmarks(scene) {
         speed: 0.75 + (p % 3) * 0.25,
       });
     }
-    // Flower Garlands (Har) & Bilipatra leaves offered on the 5 Shivlings
+    // Original Beaded Flower Garlands (Har) & Large 3-Leaf Bilipatra on all 5 Shivlings
     const garlands = [];
     const bilipatras = [];
-    const garlandMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.65 });
-    const biliMat = new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.55, side: THREE.DoubleSide });
-    offsets.forEach(([ox, oz]) => {
-      const har = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.055, 6, 14), garlandMat);
-      har.rotation.x = Math.PI / 2;
-      har.position.set(ox, 0.54, oz);
-      har.visible = false;
-      nishGroup.add(har);
-      garlands.push(har);
+    const marigoldMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.55 });
+    const yellowFlowerMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.55 });
+    const roseMat = new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.55 });
+    const biliMat = new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.48, side: THREE.DoubleSide });
+    const flowerGeo = new THREE.SphereGeometry(0.082, 7, 6);
+    const leafGeo = new THREE.CircleGeometry(0.18, 7);
+    leafGeo.scale(0.85, 1.35, 1);
 
+    offsets.forEach(([ox, oz]) => {
+      // Beaded marigold & rose garland draped around the Shivling
+      const harGroup = new THREE.Group();
+      harGroup.position.set(ox, 0.54, oz);
+      for (let f = 0; f < 12; f++) {
+        const fa = (f / 12) * Math.PI * 2;
+        const fMat = f % 4 === 0 ? roseMat : f % 2 === 0 ? yellowFlowerMat : marigoldMat;
+        const bead = new THREE.Mesh(flowerGeo, fMat);
+        bead.position.set(Math.cos(fa) * 0.27, -Math.abs(Math.cos(fa)) * 0.06, Math.sin(fa) * 0.27);
+        harGroup.add(bead);
+      }
+      harGroup.visible = false;
+      nishGroup.add(harGroup);
+      garlands.push(harGroup);
+
+      // Larger 3-leaf Bilipatra resting prominently atop the Shivling
       const biliGroup = new THREE.Group();
-      biliGroup.position.set(ox, 0.72, oz);
+      biliGroup.position.set(ox, 0.78, oz);
       for (let b = 0; b < 3; b++) {
         const ba = (b / 3) * Math.PI * 2;
-        const leaf = new THREE.Mesh(new THREE.CircleGeometry(0.11, 6), biliMat);
+        const leaf = new THREE.Mesh(leafGeo, biliMat);
         leaf.rotation.x = -Math.PI / 2;
-        leaf.position.set(Math.cos(ba) * 0.09, 0, Math.sin(ba) * 0.09);
+        leaf.rotation.z = -ba;
+        leaf.position.set(Math.cos(ba) * 0.16, 0.01 * b, Math.sin(ba) * 0.16);
         biliGroup.add(leaf);
       }
       biliGroup.visible = false;

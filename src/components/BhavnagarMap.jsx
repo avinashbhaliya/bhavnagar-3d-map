@@ -205,8 +205,13 @@ export default function BhavnagarMap({
       }
 
       if (driveSystem.isActive()) {
-        controls.enabled = false;
         const dInfo = driveSystem.update(dt, camera, controls);
+        if (dInfo?.freeOrbitWalk) {
+          controls.enabled = true;
+          controls.update();
+        } else {
+          controls.enabled = false;
+        }
         if (dInfo && onDriveSpeedRef.current && Math.floor(elapsed * 5) !== Math.floor((elapsed - dt) * 5)) {
           onDriveSpeedRef.current(dInfo);
         }
@@ -529,7 +534,7 @@ export default function BhavnagarMap({
     const sx = startPlace ? startPlace.x : 144.15;
     const sz = startPlace ? startPlace.z : 11.24;
     const syaw = startPlace ? Math.PI : -0.08;
-    sys.driveSystem.start(driveVehicle, sx, sz, syaw);
+    sys.driveSystem.start(driveVehicle, sx, sz, syaw, sys.camera, sys.controls);
 
     const keyMap = {
       KeyW: 'forward',

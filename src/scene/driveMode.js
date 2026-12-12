@@ -366,7 +366,7 @@ export function createDriveVehicle(scene) {
     setTrafficObstacles(list) {
       trafficObstacles = Array.isArray(list) ? list : [];
     },
-    start(vehicle = 'car', startX = 144.15, startZ = 11.24, startYaw = -0.08) {
+    start(vehicle = 'car', startX = 144.15, startZ = 11.24, startYaw = -0.08, camera = null, controls = null) {
       state.active = true;
       state.vehicle = vehicle;
       const gy = Math.max(0.5, getTerrainHeight(startX, startZ));
@@ -384,6 +384,17 @@ export function createDriveVehicle(scene) {
       personGroup.rotation.set(0, 0, 0);
       syncVisibility();
       root.visible = true;
+      if (vehicle === 'person' && !state.firstPerson && camera && controls) {
+        const dist = 3.8;
+        const height = 1.95;
+        controls.target.set(startX, gy + 0.85, startZ);
+        camera.position.set(
+          startX - Math.sin(startYaw) * dist,
+          gy + height,
+          startZ - Math.cos(startYaw) * dist
+        );
+        controls.update();
+      }
     },
     setVehicle(vehicle) {
       state.vehicle = vehicle;
@@ -522,6 +533,15 @@ export function createDriveVehicle(scene) {
 
         steerDir = Math.max(-1, Math.min(1, (input.left ? 1 : 0) - (input.right ? 1 : 0) - input.joyX));
         if (isPerson) {
+          if (!state.firstPerson && camera && controls && fwdInput > 0.08) {
+            const camDirX = controls.target.x - camera.position.x;
+            const camDirZ = controls.target.z - camera.position.z;
+            if (Math.hypot(camDirX, camDirZ) > 0.01) {
+              const targetYaw = Math.atan2(camDirX, camDirZ);
+              const diff = Math.atan2(Math.sin(targetYaw - state.yaw), Math.cos(targetYaw - state.yaw));
+              state.yaw += diff * Math.min(1, dt * 10);
+            }
+          }
           state.yaw += steerDir * 2.5 * dt;
         } else if (Math.abs(state.speed) > 0.3) {
           const turnRate = (state.vehicle === 'bike' ? 2.4 : 1.9) * Math.sign(state.speed);
@@ -619,9 +639,15 @@ export function createDriveVehicle(scene) {
         state.jumpVy = 0;
       }
 
+      const prevX = state.pos.x;
+      const prevSmoothY = state.smoothY;
+      const prevZ = state.pos.z;
       const ny = groundY + state.jumpY;
       state.pos.set(clampedX, ny, resolvedZ);
       state.smoothY += (groundY - state.smoothY) * (1 - Math.exp(-dt * 6));
+      const dX = clampedX - prevX;
+      const dY = state.smoothY - prevSmoothY;
+      const dZ = resolvedZ - prevZ;
       contactShadow.position.y = -state.jumpY + 0.04;
       contactShadow.scale.setScalar(Math.max(0.55, 1 - state.jumpY * 0.15));
       root.position.copy(state.pos);
@@ -678,9 +704,33 @@ export function createDriveVehicle(scene) {
         }
       }
 
-      // Rock-solid, jitter-free chase camera (decoupled from OrbitControls & jump bobbing)
+      // Camera handling:
+      // - Seated Darshan: 3/4 side angle clearly showing folded hands & Shivlings
+      // - Normal 3rd-person Walk: free OrbitControls touch-look around player!
+      // - 1st-person Walk & Car/Bike: chase / eye-level camera
       if (camera && controls) {
-        if (isPerson && state.firstPerson) {
+        if (isPerson && state.darshanPhase === 'praying') {
+          const isNarrow = camera.aspect < 0.75;
+          const desiredCam = new THREE.Vector3(
+            isNarrow ? 159.2 : 159.6,
+            isNarrow ? 3.8 : 2.8,
+            isNarrow ? 39.2 : 33.5
+          );
+          const lookAt = new THREE.Vector3(160.4, 0.85, 25.76);
+          const alpha = 1 - Math.exp(-dt * 4.5);
+          state.camPos.lerp(desiredCam, alpha);
+          state.camTarget.lerp(lookAt, alpha);
+          camera.position.copy(state.camPos);
+          controls.target.copy(state.camTarget);
+          camera.lookAt(state.camTarget);
+        } else if (isPerson && state.darshanPhase === 'none' && !state.firstPerson) {
+          camera.position.x += dX;
+          camera.position.y += dY;
+          camera.position.z += dZ;
+          controls.target.set(state.pos.x, state.smoothY + 0.85, state.pos.z);
+          state.camPos.copy(camera.position);
+          state.camTarget.copy(controls.target);
+        } else if (isPerson && state.firstPerson) {
           const eyePos = new THREE.Vector3(state.pos.x, state.pos.y + 0.98, state.pos.z);
           const lookTarget = new THREE.Vector3(
             eyePos.x + Math.sin(state.yaw) * 10,
@@ -731,6 +781,7 @@ export function createDriveVehicle(scene) {
         kmh: Math.round(Math.abs(state.speed) * (isPerson ? 1.2 : 3.5)),
         outsideDistrict: !isInsideBhavnagarDistrict(clampedX, resolvedZ) && !onCausewayDeck,
         nearNishkalank: Math.hypot(clampedX - 162.54, resolvedZ - 25.76) < 22,
+        freeOrbitWalk: isPerson && !state.firstPerson && state.darshanPhase === 'none',
       };
     },
   };
