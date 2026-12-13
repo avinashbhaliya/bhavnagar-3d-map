@@ -106,7 +106,7 @@ export default function BhavnagarMap({
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
     controls.maxPolarAngle = Math.PI * 0.46;
-    controls.minDistance = 16;
+    controls.minDistance = 4.5;
     controls.maxDistance = 780;
     controls.update();
 
@@ -148,9 +148,10 @@ export default function BhavnagarMap({
     ];
     driveSystem.setStaticObstacles(allStaticObstacles);
     driveSystem.setTrafficObstacles(roadsAndNature.trafficColliders || []);
+    driveSystem.setAnimalObstacles(landmarks.animalColliders || []);
     people.setObstacles(allStaticObstacles);
 
-    sceneSystemsRef.current = { scene, renderer, hemi, sun, terrain, landmarks, helicopter, driveSystem };
+    sceneSystemsRef.current = { scene, camera, controls, renderer, hemi, sun, terrain, landmarks, helicopter, driveSystem };
 
     const citizenGroup = new THREE.Group();
     scene.add(citizenGroup);
@@ -571,7 +572,7 @@ export default function BhavnagarMap({
   useEffect(() => {
     const sys = sceneSystemsRef.current;
     if (sys.driveSystem && driveActive) {
-      sys.driveSystem.setVehicle(driveVehicle);
+      sys.driveSystem.setVehicle(driveVehicle, sys.camera, sys.controls);
       sys.driveSystem.setFirstPerson(firstPerson);
     }
   }, [driveVehicle, firstPerson, driveActive]);

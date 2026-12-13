@@ -35,6 +35,7 @@ export function createLandmarks(scene) {
   const root = new THREE.Group();
   scene.add(root);
   const animatedAnimals = [];
+  const animalColliders = [];
   const occupiedCoords = [];
   const wavingFlags = [];
   const obstacles = [
@@ -1030,9 +1031,12 @@ export function createLandmarks(scene) {
       animal.add(headGroup);
 
       vGroup.add(animal);
+      const collider = { x: vx + bx, z: vz + bz, r: isNilgai ? 0.58 : 0.42 };
+      animalColliders.push(collider);
       animatedAnimals.push({
         mesh: animal,
         head: headGroup,
+        collider,
         baseX: bx,
         baseZ: bz,
         vx,
@@ -1113,6 +1117,7 @@ export function createLandmarks(scene) {
           const kund = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.35, 3.2), sandstoneMat);
           kund.position.set(0, 0.2, 3.6);
           centerGroup.add(kund);
+          obstacles.push({ x: cx, z: cz + 3.6, r: 1.9 });
           const water = new THREE.Mesh(
             new THREE.BoxGeometry(2.2, 0.4, 2.2),
             new THREE.MeshStandardMaterial({ color: '#1d7fa3', roughness: 0.2 })
@@ -1127,6 +1132,7 @@ export function createLandmarks(scene) {
           );
           stupa.position.set(0, 0.2, -3.5);
           centerGroup.add(stupa);
+          obstacles.push({ x: cx, z: cz - 3.5, r: 1.6 });
         }
 
         root.add(centerGroup);
@@ -1335,6 +1341,7 @@ export function createLandmarks(scene) {
     root,
     occupiedCoords,
     obstacles,
+    animalColliders,
     getFerryPosition(out) {
       if (!roroFerry) return false;
       out.copy(roroFerry.mesh.position);
@@ -1418,6 +1425,10 @@ export function createLandmarks(scene) {
         const bounce = Math.abs(Math.sin(t * 6.0)) * 0.08;
         a.mesh.position.set(nx, ny + bounce, nz);
         a.mesh.rotation.y = Math.atan2(dx, dz);
+        if (a.collider) {
+          a.collider.x = a.vx + nx;
+          a.collider.z = a.vz + nz;
+        }
         if (a.head) {
           a.head.rotation.x = Math.sin(t * 2.2) * 0.14;
         }

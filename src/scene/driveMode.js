@@ -355,6 +355,7 @@ export function createDriveVehicle(scene) {
   let staticObstacles = [];
   let dynamicObstacles = [];
   let trafficObstacles = [];
+  let animalObstacles = [];
 
   return {
     setStaticObstacles(list) {
@@ -365,6 +366,9 @@ export function createDriveVehicle(scene) {
     },
     setTrafficObstacles(list) {
       trafficObstacles = Array.isArray(list) ? list : [];
+    },
+    setAnimalObstacles(list) {
+      animalObstacles = Array.isArray(list) ? list : [];
     },
     start(vehicle = 'car', startX = 144.15, startZ = 11.24, startYaw = -0.08, camera = null, controls = null) {
       state.active = true;
@@ -386,20 +390,34 @@ export function createDriveVehicle(scene) {
       root.visible = true;
       if (!state.firstPerson && camera && controls) {
         const isP = vehicle === 'person';
-        const dist = isP ? 3.8 : 9.0;
-        const height = isP ? 1.95 : 4.6;
-        controls.target.set(startX, gy + (isP ? 0.85 : 0.95), startZ);
+        const dist = isP ? 8.2 : 9.0;
+        const height = isP ? 4.2 : 4.6;
+        controls.target.set(startX, gy + 0.95, startZ);
         camera.position.set(
           startX - Math.sin(startYaw) * dist,
           gy + height,
           startZ - Math.cos(startYaw) * dist
         );
         controls.update();
+        state.camInit = true;
       }
     },
-    setVehicle(vehicle) {
+    setVehicle(vehicle, camera = null, controls = null) {
       state.vehicle = vehicle;
       syncVisibility();
+      if (!state.firstPerson && camera && controls) {
+        const isP = vehicle === 'person';
+        const dist = isP ? 8.2 : 9.0;
+        const height = isP ? 4.2 : 4.6;
+        controls.target.set(state.pos.x, state.smoothY + 0.95, state.pos.z);
+        camera.position.set(
+          state.pos.x - Math.sin(state.yaw) * dist,
+          state.smoothY + height,
+          state.pos.z - Math.cos(state.yaw) * dist
+        );
+        controls.update();
+        state.camInit = true;
+      }
     },
     setFirstPerson(fp) {
       state.firstPerson = Boolean(fp);
@@ -593,6 +611,7 @@ export function createDriveVehicle(scene) {
       for (let pass = 0; pass < 2; pass++) {
         resolveAgainst(staticObstacles);
         resolveAgainst(dynamicObstacles);
+        resolveAgainst(animalObstacles);
         resolveAgainst(trafficObstacles, true);
       }
       if (collided) {
@@ -602,6 +621,7 @@ export function createDriveVehicle(scene) {
       const roadOff = getRoadSurfaceOffset(clampedX, resolvedZ);
       const postFlow = getRiverFlowAt(clampedX, resolvedZ);
       const inWater = isPerson && roadOff === 0 && postFlow.dist < 1.85;
+      const inVehicleWater = !isPerson && roadOff === 0 && (postFlow.dist < 1.85 || clampedX > getCoastX(resolvedZ) - 2.2);
       let bridgeLift = 0;
       if (roadOff > 0 && postFlow.dist < 4.4) {
         const bt = Math.max(0, Math.min(1, (postFlow.dist - 1.2) / 3.2));
@@ -616,8 +636,15 @@ export function createDriveVehicle(scene) {
           ? 0.42
           : inWater
             ? Math.max(0.15, bankH - 0.68)
-            : Math.max(0.3, getTerrainHeight(clampedX, resolvedZ)) + shatrunjayaOff;
+            : inVehicleWater
+              ? Math.max(0.05, bankH - 0.82)
+              : Math.max(0.3, getTerrainHeight(clampedX, resolvedZ)) + shatrunjayaOff;
       const groundY = baseH;
+
+      // Full stop & sink if Car or Bike enters deep river/sea water (allow slow reverse out)
+      if (inVehicleWater && state.speed > 0) {
+        state.speed = 0;
+      }
 
       if (isPerson) {
         state.jumpVy -= 24 * dt;
@@ -643,7 +670,11 @@ export function createDriveVehicle(scene) {
       contactShadow.position.y = -state.jumpY + 0.04;
       contactShadow.scale.setScalar(Math.max(0.55, 1 - state.jumpY * 0.15));
       root.position.copy(state.pos);
-      root.rotation.set(0, state.yaw, state.vehicle === 'bike' ? steerDir * -0.22 * Math.min(1, Math.abs(state.speed) / 15) : 0);
+      root.rotation.set(
+        inVehicleWater ? 0.14 : 0,
+        state.yaw,
+        inVehicleWater ? 0.1 : state.vehicle === 'bike' ? steerDir * -0.22 * Math.min(1, Math.abs(state.speed) / 15) : 0
+      );
 
       // Animate walking limbs, swimming-in-current action, OR fall-and-stand-up pose
       if (isPerson) {
@@ -711,10 +742,22 @@ export function createDriveVehicle(scene) {
           controls.target.copy(state.camTarget);
           camera.lookAt(state.camTarget);
         } else if (!state.firstPerson && state.darshanPhase === 'none') {
-          camera.position.x += dX;
-          camera.position.y += dY;
-          camera.position.z += dZ;
-          controls.target.set(state.pos.x, state.smoothY + (isPerson ? 0.85 : 0.95), state.pos.z);
+          if (!state.camInit) {
+            const dist = isPerson ? 8.2 : 9.0;
+            const height = isPerson ? 4.2 : 4.6;
+            controls.target.set(state.pos.x, state.smoothY + 0.95, state.pos.z);
+            camera.position.set(
+              state.pos.x - Math.sin(state.yaw) * dist,
+              state.smoothY + height,
+              state.pos.z - Math.cos(state.yaw) * dist
+            );
+            state.camInit = true;
+          } else {
+            camera.position.x += dX;
+            camera.position.y += dY;
+            camera.position.z += dZ;
+            controls.target.set(state.pos.x, state.smoothY + (isPerson ? 0.85 : 0.95), state.pos.z);
+          }
           state.camPos.copy(camera.position);
           state.camTarget.copy(controls.target);
         } else if (isPerson && state.firstPerson) {
@@ -769,6 +812,7 @@ export function createDriveVehicle(scene) {
         outsideDistrict: !isInsideBhavnagarDistrict(clampedX, resolvedZ) && !onCausewayDeck,
         nearNishkalank: Math.hypot(clampedX - 162.54, resolvedZ - 25.76) < 22,
         freeOrbitWalk: !state.firstPerson && state.darshanPhase === 'none',
+        vehicleSubmerged: inVehicleWater,
       };
     },
   };

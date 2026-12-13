@@ -57,6 +57,7 @@ export default function App() {
   selectedIdRef.current = selectedId;
   const [driveSpeed, setDriveSpeed] = useState(0);
   const [outsideDistrict, setOutsideDistrict] = useState(false);
+  const [vehicleSubmerged, setVehicleSubmerged] = useState(false);
   const [nearNishkalank, setNearNishkalank] = useState(false);
   const [darshanActive, setDarshanActive] = useState(false);
   const [darshanArrived, setDarshanArrived] = useState(false);
@@ -414,6 +415,7 @@ export default function App() {
             setDriveSpeed(info.kmh);
             setOutsideDistrict(Boolean(info.outsideDistrict));
             setNearNishkalank(Boolean(info.nearNishkalank));
+            setVehicleSubmerged(Boolean(info.vehicleSubmerged));
           }
         }}
         onSelectPlace={handleSelectPlace}
@@ -599,7 +601,14 @@ export default function App() {
       {/* Live Walk / Drive Mode HUD, Virtual Joystick & Action Buttons */}
       {driveActive && !darshanActive && (
         <>
-          {outsideDistrict && (
+          {vehicleSubmerged && driveVehicle !== 'person' && (
+            <div className="under-dev-banner">
+              💧 {lang === 'gu'
+                ? 'ગાડી પાણીમાં ફસાઈ ગઈ! રિવર્સ કરો અથવા 🚶 Walk લો'
+                : 'Vehicle stuck in water! Reverse out or switch to 🚶 Walk'}
+            </div>
+          )}
+          {outsideDistrict && !vehicleSubmerged && (
             <div className="under-dev-banner">
               🚧 {lang === 'gu'
                 ? 'અંડર ડેવલપમેન્ટ · ભાવનગર જિલ્લાની બહાર (અમરેલી / બોટાદ / અમદાવાદ ટૂંક સમયમાં!)'
@@ -693,120 +702,81 @@ export default function App() {
             </div>
           </div>
 
-          {/* Virtual Joystick ONLY in Car/Bike Drive mode (Walk mode uses free touch-drag look!) */}
-          {driveVehicle !== 'person' && (
+          {/* Virtual Joystick for Walk, Car & Bike (paired with 360° touch-drag orbit look!) */}
+          <div
+            className="virtual-joystick"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const rect = e.currentTarget.getBoundingClientRect();
+              const cx = rect.left + rect.width / 2;
+              const cy = rect.top + rect.height / 2;
+              joyDragRef.current = { active: true, pointerId: e.pointerId, cx, cy };
+              const maxR = 34;
+              const dx = e.clientX - cx;
+              const dy = e.clientY - cy;
+              const dist = Math.hypot(dx, dy);
+              const clamped = dist > maxR ? maxR / dist : 1;
+              const kx = dx * clamped;
+              const ky = dy * clamped;
+              setJoyKnob({ x: kx, y: ky });
+              driveInputRef.current?.setJoystick?.(kx / maxR, -ky / maxR);
+            }}
+            onPointerMove={(e) => {
+              if (!joyDragRef.current.active || joyDragRef.current.pointerId !== e.pointerId) return;
+              const { cx, cy } = joyDragRef.current;
+              const maxR = 34;
+              const dx = e.clientX - cx;
+              const dy = e.clientY - cy;
+              const dist = Math.hypot(dx, dy);
+              const clamped = dist > maxR ? maxR / dist : 1;
+              const kx = dx * clamped;
+              const ky = dy * clamped;
+              setJoyKnob({ x: kx, y: ky });
+              driveInputRef.current?.setJoystick?.(kx / maxR, -ky / maxR);
+            }}
+            onPointerUp={(e) => {
+              if (joyDragRef.current.pointerId !== e.pointerId) return;
+              joyDragRef.current.active = false;
+              setJoyKnob({ x: 0, y: 0 });
+              driveInputRef.current?.setJoystick?.(0, 0);
+            }}
+            onPointerCancel={() => {
+              joyDragRef.current.active = false;
+              setJoyKnob({ x: 0, y: 0 });
+              driveInputRef.current?.setJoystick?.(0, 0);
+            }}
+          >
             <div
-              className="virtual-joystick"
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
-                const rect = e.currentTarget.getBoundingClientRect();
-                const cx = rect.left + rect.width / 2;
-                const cy = rect.top + rect.height / 2;
-                joyDragRef.current = { active: true, pointerId: e.pointerId, cx, cy };
-                const maxR = 34;
-                const dx = e.clientX - cx;
-                const dy = e.clientY - cy;
-                const dist = Math.hypot(dx, dy);
-                const clamped = dist > maxR ? maxR / dist : 1;
-                const kx = dx * clamped;
-                const ky = dy * clamped;
-                setJoyKnob({ x: kx, y: ky });
-                driveInputRef.current?.setJoystick?.(kx / maxR, -ky / maxR);
-              }}
-              onPointerMove={(e) => {
-                if (!joyDragRef.current.active || joyDragRef.current.pointerId !== e.pointerId) return;
-                const { cx, cy } = joyDragRef.current;
-                const maxR = 34;
-                const dx = e.clientX - cx;
-                const dy = e.clientY - cy;
-                const dist = Math.hypot(dx, dy);
-                const clamped = dist > maxR ? maxR / dist : 1;
-                const kx = dx * clamped;
-                const ky = dy * clamped;
-                setJoyKnob({ x: kx, y: ky });
-                driveInputRef.current?.setJoystick?.(kx / maxR, -ky / maxR);
-              }}
-              onPointerUp={(e) => {
-                if (joyDragRef.current.pointerId !== e.pointerId) return;
-                joyDragRef.current.active = false;
-                setJoyKnob({ x: 0, y: 0 });
-                driveInputRef.current?.setJoystick?.(0, 0);
-              }}
-              onPointerCancel={() => {
-                joyDragRef.current.active = false;
-                setJoyKnob({ x: 0, y: 0 });
-                driveInputRef.current?.setJoystick?.(0, 0);
-              }}
-            >
-              <div
-                className="joystick-thumb"
-                style={{ transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)` }}
-              />
-            </div>
-          )}
+              className="joystick-thumb"
+              style={{ transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)` }}
+            />
+          </div>
 
-          {/* Bottom-Right Walk Controls (Forward, Turn Left/Right, Run & Jump) */}
+          {/* Bottom-Right Walk Action Buttons (Sprint & Jump only — no arrow buttons!) */}
           {driveVehicle === 'person' && (
             <div className="drive-action-cluster">
               <button
                 type="button"
-                className="action-circle-btn jump"
-                onPointerDown={() => driveInputRef.current?.setInput?.('forward', true)}
-                onPointerUp={() => driveInputRef.current?.setInput?.('forward', false)}
-                onPointerLeave={() => driveInputRef.current?.setInput?.('forward', false)}
-                onPointerCancel={() => driveInputRef.current?.setInput?.('forward', false)}
-                aria-label="Walk Forward"
+                className={`action-circle-btn ${sprintOn ? 'active' : ''}`}
+                onClick={() => {
+                  const next = !sprintOn;
+                  setSprintOn(next);
+                  driveInputRef.current?.setInput?.('sprint', next);
+                }}
+                aria-label="Toggle Sprint"
               >
-                ⬆️
+                🏃
               </button>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button
-                  type="button"
-                  className="action-circle-btn"
-                  onPointerDown={() => driveInputRef.current?.setInput?.('left', true)}
-                  onPointerUp={() => driveInputRef.current?.setInput?.('left', false)}
-                  onPointerLeave={() => driveInputRef.current?.setInput?.('left', false)}
-                  onPointerCancel={() => driveInputRef.current?.setInput?.('left', false)}
-                  aria-label="Turn Left"
-                >
-                  ◀️
-                </button>
-                <button
-                  type="button"
-                  className="action-circle-btn"
-                  onPointerDown={() => driveInputRef.current?.setInput?.('right', true)}
-                  onPointerUp={() => driveInputRef.current?.setInput?.('right', false)}
-                  onPointerLeave={() => driveInputRef.current?.setInput?.('right', false)}
-                  onPointerCancel={() => driveInputRef.current?.setInput?.('right', false)}
-                  aria-label="Turn Right"
-                >
-                  ▶️
-                </button>
-              </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button
-                  type="button"
-                  className={`action-circle-btn ${sprintOn ? 'active' : ''}`}
-                  onClick={() => {
-                    const next = !sprintOn;
-                    setSprintOn(next);
-                    driveInputRef.current?.setInput?.('sprint', next);
-                  }}
-                  aria-label="Toggle Sprint"
-                >
-                  🏃
-                </button>
-                <button
-                  type="button"
-                  className="action-circle-btn"
-                  onPointerDown={() => driveInputRef.current?.setInput?.('jump', true)}
-                  onPointerUp={() => driveInputRef.current?.setInput?.('jump', false)}
-                  onPointerCancel={() => driveInputRef.current?.setInput?.('jump', false)}
-                  aria-label="Jump"
-                >
-                  ⏫
-                </button>
-              </div>
+              <button
+                type="button"
+                className="action-circle-btn jump"
+                onPointerDown={() => driveInputRef.current?.setInput?.('jump', true)}
+                onPointerUp={() => driveInputRef.current?.setInput?.('jump', false)}
+                onPointerCancel={() => driveInputRef.current?.setInput?.('jump', false)}
+                aria-label="Jump"
+              >
+                ⏫
+              </button>
             </div>
           )}
         </>
