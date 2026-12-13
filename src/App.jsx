@@ -700,57 +700,107 @@ export default function App() {
                 ✕
               </button>
             </div>
+            {driveVehicle !== 'person' && (
+              <div className="drive-controls-row">
+                <button
+                  type="button"
+                  className="drive-pad-btn"
+                  onPointerDown={() => driveInputRef.current?.setInput?.('left', true)}
+                  onPointerUp={() => driveInputRef.current?.setInput?.('left', false)}
+                  onPointerLeave={() => driveInputRef.current?.setInput?.('left', false)}
+                  onPointerCancel={() => driveInputRef.current?.setInput?.('left', false)}
+                  aria-label="Steer Left"
+                >
+                  ◀️
+                </button>
+                <button
+                  type="button"
+                  className="drive-pad-btn"
+                  onPointerDown={() => driveInputRef.current?.setInput?.('right', true)}
+                  onPointerUp={() => driveInputRef.current?.setInput?.('right', false)}
+                  onPointerLeave={() => driveInputRef.current?.setInput?.('right', false)}
+                  onPointerCancel={() => driveInputRef.current?.setInput?.('right', false)}
+                  aria-label="Steer Right"
+                >
+                  ▶️
+                </button>
+                <button
+                  type="button"
+                  className="drive-pad-btn brake"
+                  onPointerDown={() => driveInputRef.current?.setInput?.('backward', true)}
+                  onPointerUp={() => driveInputRef.current?.setInput?.('backward', false)}
+                  onPointerLeave={() => driveInputRef.current?.setInput?.('backward', false)}
+                  onPointerCancel={() => driveInputRef.current?.setInput?.('backward', false)}
+                  aria-label="Brake or Reverse"
+                >
+                  ⬇️
+                </button>
+                <button
+                  type="button"
+                  className="drive-pad-btn gas"
+                  onPointerDown={() => driveInputRef.current?.setInput?.('forward', true)}
+                  onPointerUp={() => driveInputRef.current?.setInput?.('forward', false)}
+                  onPointerLeave={() => driveInputRef.current?.setInput?.('forward', false)}
+                  onPointerCancel={() => driveInputRef.current?.setInput?.('forward', false)}
+                  aria-label="Accelerate"
+                >
+                  ⬆️
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Virtual Joystick for Walk, Car & Bike (paired with 360° touch-drag orbit look!) */}
-          <div
-            className="virtual-joystick"
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              const rect = e.currentTarget.getBoundingClientRect();
-              const cx = rect.left + rect.width / 2;
-              const cy = rect.top + rect.height / 2;
-              joyDragRef.current = { active: true, pointerId: e.pointerId, cx, cy };
-              const maxR = 34;
-              const dx = e.clientX - cx;
-              const dy = e.clientY - cy;
-              const dist = Math.hypot(dx, dy);
-              const clamped = dist > maxR ? maxR / dist : 1;
-              const kx = dx * clamped;
-              const ky = dy * clamped;
-              setJoyKnob({ x: kx, y: ky });
-              driveInputRef.current?.setJoystick?.(kx / maxR, -ky / maxR);
-            }}
-            onPointerMove={(e) => {
-              if (!joyDragRef.current.active || joyDragRef.current.pointerId !== e.pointerId) return;
-              const { cx, cy } = joyDragRef.current;
-              const maxR = 34;
-              const dx = e.clientX - cx;
-              const dy = e.clientY - cy;
-              const dist = Math.hypot(dx, dy);
-              const clamped = dist > maxR ? maxR / dist : 1;
-              const kx = dx * clamped;
-              const ky = dy * clamped;
-              setJoyKnob({ x: kx, y: ky });
-              driveInputRef.current?.setJoystick?.(kx / maxR, -ky / maxR);
-            }}
-            onPointerUp={(e) => {
-              if (joyDragRef.current.pointerId !== e.pointerId) return;
-              joyDragRef.current.active = false;
-              setJoyKnob({ x: 0, y: 0 });
-              driveInputRef.current?.setJoystick?.(0, 0);
-            }}
-            onPointerCancel={() => {
-              joyDragRef.current.active = false;
-              setJoyKnob({ x: 0, y: 0 });
-              driveInputRef.current?.setJoystick?.(0, 0);
-            }}
-          >
+          {/* Virtual Joystick ONLY in Walk mode (paired with camera-relative movement & 360° look!) */}
+          {driveVehicle === 'person' && (
             <div
-              className="joystick-thumb"
-              style={{ transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)` }}
-            />
-          </div>
+              className="virtual-joystick"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                const rect = e.currentTarget.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                joyDragRef.current = { active: true, pointerId: e.pointerId, cx, cy };
+                const maxR = 34;
+                const dx = e.clientX - cx;
+                const dy = e.clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                const clamped = dist > maxR ? maxR / dist : 1;
+                const kx = dx * clamped;
+                const ky = dy * clamped;
+                setJoyKnob({ x: kx, y: ky });
+                driveInputRef.current?.setJoystick?.(kx / maxR, -ky / maxR);
+              }}
+              onPointerMove={(e) => {
+                if (!joyDragRef.current.active || joyDragRef.current.pointerId !== e.pointerId) return;
+                const { cx, cy } = joyDragRef.current;
+                const maxR = 34;
+                const dx = e.clientX - cx;
+                const dy = e.clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                const clamped = dist > maxR ? maxR / dist : 1;
+                const kx = dx * clamped;
+                const ky = dy * clamped;
+                setJoyKnob({ x: kx, y: ky });
+                driveInputRef.current?.setJoystick?.(kx / maxR, -ky / maxR);
+              }}
+              onPointerUp={(e) => {
+                if (joyDragRef.current.pointerId !== e.pointerId) return;
+                joyDragRef.current.active = false;
+                setJoyKnob({ x: 0, y: 0 });
+                driveInputRef.current?.setJoystick?.(0, 0);
+              }}
+              onPointerCancel={() => {
+                joyDragRef.current.active = false;
+                setJoyKnob({ x: 0, y: 0 });
+                driveInputRef.current?.setJoystick?.(0, 0);
+              }}
+            >
+              <div
+                className="joystick-thumb"
+                style={{ transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)` }}
+              />
+            </div>
+          )}
 
           {/* Bottom-Right Walk Action Buttons (Sprint & Jump only — no arrow buttons!) */}
           {driveVehicle === 'person' && (

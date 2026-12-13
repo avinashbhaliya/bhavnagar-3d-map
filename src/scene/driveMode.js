@@ -538,22 +538,45 @@ export function createDriveVehicle(scene) {
           state.speed = 0;
           state.yaw = Math.PI / 2;
         }
+      } else if (isPerson) {
+        // Camera-relative Walk movement: wherever the camera faces, pushing forward walks there!
+        const fwdInput = Math.max(-1, Math.min(1, (input.forward ? 1 : 0) - (input.backward ? 1 : 0) + input.joyY));
+        const strafeInput = Math.max(-1, Math.min(1, (input.right ? 1 : 0) - (input.left ? 1 : 0) + input.joyX));
+        const mag = Math.min(1, Math.hypot(fwdInput, strafeInput));
+
+        if (mag > 0.08) {
+          let camYaw = state.yaw;
+          if (!state.firstPerson && camera && controls) {
+            const cfx = controls.target.x - camera.position.x;
+            const cfz = controls.target.z - camera.position.z;
+            if (Math.hypot(cfx, cfz) > 0.01) camYaw = Math.atan2(cfx, cfz);
+          }
+          const moveX = Math.sin(camYaw) * fwdInput - Math.cos(camYaw) * strafeInput;
+          const moveZ = Math.cos(camYaw) * fwdInput + Math.sin(camYaw) * strafeInput;
+          const targetYaw = Math.atan2(moveX, moveZ);
+          const diff = Math.atan2(Math.sin(targetYaw - state.yaw), Math.cos(targetYaw - state.yaw));
+          state.yaw += diff * Math.min(1, dt * 12);
+          const targetSpd = maxSpeed * mag;
+          state.speed = state.speed < targetSpd ? Math.min(targetSpd, state.speed + accel * dt) : targetSpd;
+          nx += (moveX / (Math.hypot(moveX, moveZ) || 1)) * state.speed * dt;
+          nz += (moveZ / (Math.hypot(moveX, moveZ) || 1)) * state.speed * dt;
+        } else {
+          state.speed *= Math.exp(-10 * dt);
+        }
       } else {
         const fwdInput = Math.max(-1, Math.min(1, (input.forward ? 1 : 0) - (input.backward ? 1 : 0) + input.joyY));
         if (fwdInput > 0.08) {
           const targetSpd = maxSpeed * fwdInput;
           state.speed = state.speed < targetSpd ? Math.min(targetSpd, state.speed + accel * dt) : targetSpd;
         } else if (fwdInput < -0.08) {
-          const revMax = (isPerson ? 6 : 10) * Math.abs(fwdInput);
+          const revMax = 10 * Math.abs(fwdInput);
           state.speed = Math.max(-revMax, state.speed - accel * 1.1 * dt);
         } else {
-          state.speed *= Math.exp((isPerson ? -10 : -3.2) * dt);
+          state.speed *= Math.exp(-3.2 * dt);
         }
 
         steerDir = Math.max(-1, Math.min(1, (input.left ? 1 : 0) - (input.right ? 1 : 0) - input.joyX));
-        if (isPerson) {
-          state.yaw += steerDir * 2.5 * dt;
-        } else if (Math.abs(state.speed) > 0.3) {
+        if (Math.abs(state.speed) > 0.3) {
           const turnRate = (state.vehicle === 'bike' ? 2.4 : 1.9) * Math.sign(state.speed);
           state.yaw += steerDir * turnRate * dt;
         }
@@ -621,7 +644,8 @@ export function createDriveVehicle(scene) {
       const roadOff = getRoadSurfaceOffset(clampedX, resolvedZ);
       const postFlow = getRiverFlowAt(clampedX, resolvedZ);
       const inWater = isPerson && roadOff === 0 && postFlow.dist < 1.85;
-      const inVehicleWater = !isPerson && roadOff === 0 && (postFlow.dist < 1.85 || clampedX > getCoastX(resolvedZ) - 2.2);
+      const inVehicleRiver = !isPerson && roadOff === 0 && postFlow.dist < 1.85;
+      const inVehicleSea = !isPerson && roadOff === 0 && clampedX > getCoastX(resolvedZ) - 2.2;
       let bridgeLift = 0;
       if (roadOff > 0 && postFlow.dist < 4.4) {
         const bt = Math.max(0, Math.min(1, (postFlow.dist - 1.2) / 3.2));
@@ -636,13 +660,17 @@ export function createDriveVehicle(scene) {
           ? 0.42
           : inWater
             ? Math.max(0.15, bankH - 0.68)
-            : inVehicleWater
+            : inVehicleSea
               ? Math.max(0.05, bankH - 0.82)
-              : Math.max(0.3, getTerrainHeight(clampedX, resolvedZ)) + shatrunjayaOff;
+              : inVehicleRiver
+                ? Math.max(0.15, bankH - 0.48)
+                : Math.max(0.3, getTerrainHeight(clampedX, resolvedZ)) + shatrunjayaOff;
       const groundY = baseH;
 
-      // Full stop & sink if Car or Bike enters deep river/sea water (allow slow reverse out)
-      if (inVehicleWater && state.speed > 0) {
+      // Slow down in rivers (still crosses cleanly); full stop & sink only in deep sea
+      if (inVehicleRiver) {
+        state.speed = Math.max(-6, Math.min(10, state.speed));
+      } else if (inVehicleSea && state.speed > 0) {
         state.speed = 0;
       }
 
@@ -671,9 +699,9 @@ export function createDriveVehicle(scene) {
       contactShadow.scale.setScalar(Math.max(0.55, 1 - state.jumpY * 0.15));
       root.position.copy(state.pos);
       root.rotation.set(
-        inVehicleWater ? 0.14 : 0,
+        inVehicleSea ? 0.14 : 0,
         state.yaw,
-        inVehicleWater ? 0.1 : state.vehicle === 'bike' ? steerDir * -0.22 * Math.min(1, Math.abs(state.speed) / 15) : 0
+        inVehicleSea ? 0.1 : state.vehicle === 'bike' ? steerDir * -0.22 * Math.min(1, Math.abs(state.speed) / 15) : 0
       );
 
       // Animate walking limbs, swimming-in-current action, OR fall-and-stand-up pose
@@ -812,7 +840,7 @@ export function createDriveVehicle(scene) {
         outsideDistrict: !isInsideBhavnagarDistrict(clampedX, resolvedZ) && !onCausewayDeck,
         nearNishkalank: Math.hypot(clampedX - 162.54, resolvedZ - 25.76) < 22,
         freeOrbitWalk: !state.firstPerson && state.darshanPhase === 'none',
-        vehicleSubmerged: inVehicleWater,
+        vehicleSubmerged: inVehicleSea,
       };
     },
   };
