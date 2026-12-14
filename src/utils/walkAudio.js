@@ -7,6 +7,8 @@ class WalkAudioEngine {
     this.noiseBuffer = null;
     this.muted = false;
     this.stepToggle = 0;
+    this.trafficNodes = null;
+    this.prevTrafficDist = null;
   }
 
   _ensureCtx() {
@@ -30,6 +32,116 @@ class WalkAudioEngine {
 
   setMuted(muted) {
     this.muted = Boolean(muted);
+    if (this.muted) {
+      this.stopTraffic();
+    }
+  }
+
+  _ensureTrafficNodes() {
+    if (this.trafficNodes) return this.trafficNodes;
+    const ctx = this._ensureCtx();
+    if (!ctx) return null;
+
+    const now = ctx.currentTime;
+    const sr = ctx.sampleRate;
+    const len = Math.floor(sr * 1.4);
+    const buf = ctx.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+    // Gentle pink-ish noise for tire/air whoosh
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.04 * white) / 1.04;
+      data[i] = last * 2.4;
+    }
+
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = buf;
+    noiseSrc.loop = true;
+
+    const whooshFilter = ctx.createBiquadFilter();
+    whooshFilter.type = 'bandpass';
+    whooshFilter.frequency.setValueAtTime(420, now);
+    whooshFilter.Q.setValueAtTime(0.85, now);
+
+    const whooshGain = ctx.createGain();
+    whooshGain.gain.setValueAtTime(0.0001, now);
+
+    noiseSrc.connect(whooshFilter);
+    whooshFilter.connect(whooshGain);
+    whooshGain.connect(ctx.destination);
+    noiseSrc.start(now);
+
+    const humOsc = ctx.createOscillator();
+    humOsc.type = 'triangle';
+    humOsc.frequency.setValueAtTime(78, now);
+
+    const humFilter = ctx.createBiquadFilter();
+    humFilter.type = 'lowpass';
+    humFilter.frequency.setValueAtTime(240, now);
+    humFilter.Q.setValueAtTime(1.2, now);
+
+    const humGain = ctx.createGain();
+    humGain.gain.setValueAtTime(0.0001, now);
+
+    humOsc.connect(humFilter);
+    humFilter.connect(humGain);
+    humGain.connect(ctx.destination);
+    humOsc.start(now);
+
+    this.trafficNodes = {
+      noiseSrc,
+      whooshFilter,
+      whooshGain,
+      humOsc,
+      humFilter,
+      humGain,
+    };
+    return this.trafficNodes;
+  }
+
+  updateTraffic(nearestDist, isPerson = true) {
+    const MAX_DIST = 16;
+    if (this.muted || !Number.isFinite(nearestDist) || nearestDist >= MAX_DIST) {
+      if (this.trafficNodes && this.ctx) {
+        const now = this.ctx.currentTime;
+        this.trafficNodes.whooshGain.gain.setTargetAtTime(0.0001, now, 0.12);
+        this.trafficNodes.humGain.gain.setTargetAtTime(0.0001, now, 0.12);
+      }
+      this.prevTrafficDist = Number.isFinite(nearestDist) ? nearestDist : null;
+      return;
+    }
+
+    const nodes = this._ensureTrafficNodes();
+    if (!nodes || !this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const proximity = Math.max(0, Math.min(1, 1 - nearestDist / MAX_DIST));
+    const falloff = proximity * proximity;
+    const deltaDist = this.prevTrafficDist !== null ? this.prevTrafficDist - nearestDist : 0;
+    const doppler = Math.max(-0.18, Math.min(0.18, deltaDist * 0.45));
+    const modeScale = isPerson ? 1.0 : 0.55;
+
+    const whooshVol = Math.max(0.0001, falloff * 0.052 * modeScale);
+    const humVol = Math.max(0.0001, falloff * 0.028 * modeScale);
+
+    nodes.whooshFilter.frequency.setTargetAtTime(340 + proximity * 420 + doppler * 220, now, 0.08);
+    nodes.whooshGain.gain.setTargetAtTime(whooshVol, now, 0.08);
+
+    nodes.humOsc.frequency.setTargetAtTime(72 + proximity * 28 + doppler * 18, now, 0.08);
+    nodes.humFilter.frequency.setTargetAtTime(210 + proximity * 160, now, 0.08);
+    nodes.humGain.gain.setTargetAtTime(humVol, now, 0.08);
+
+    this.prevTrafficDist = nearestDist;
+  }
+
+  stopTraffic() {
+    this.prevTrafficDist = null;
+    if (this.trafficNodes && this.ctx) {
+      const now = this.ctx.currentTime;
+      this.trafficNodes.whooshGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      this.trafficNodes.humGain.gain.setTargetAtTime(0.0001, now, 0.08);
+    }
   }
 
   playStep(inWater = false, isRunning = false) {

@@ -463,6 +463,7 @@ export function createDriveVehicle(scene) {
       state.speed = 0;
       state.jumpY = 0;
       state.jumpVy = 0;
+      walkAudio.stopTraffic();
       root.visible = false;
     },
     isActive() {
@@ -647,6 +648,15 @@ export function createDriveVehicle(scene) {
       if (collided) {
         state.speed *= 0.85;
       }
+
+      // Subtle passing-car sound when a highway vehicle drives close by
+      let nearestTrafficDist = Infinity;
+      for (let i = 0; i < trafficObstacles.length; i++) {
+        const ob = trafficObstacles[i];
+        const d = Math.hypot(clampedX - ob.x, resolvedZ - ob.z);
+        if (d < nearestTrafficDist) nearestTrafficDist = d;
+      }
+      walkAudio.updateTraffic(nearestTrafficDist, isPerson);
 
       const roadOff = getRoadSurfaceOffset(clampedX, resolvedZ);
       const postFlow = getRiverFlowAt(clampedX, resolvedZ);
