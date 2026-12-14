@@ -147,7 +147,8 @@ function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, 
       return Math.max(0.18, getBankTerrainHeight(x, z)) + sampleBridgeLift(x, z) + yOffset;
     }
     if (mode === 'river') {
-      return Math.max(0.05, getTerrainHeight(x, z)) + yOffset;
+      const bankH = getBankTerrainHeight(x, z);
+      return Math.max(0.05, bankH + yOffset);
     }
     return Math.max(0.18, getTerrainHeight(x, z)) + yOffset;
   };
@@ -184,8 +185,8 @@ function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, 
     const rxPos = pt.x + right.x;
     const rzPos = pt.z + right.z;
 
-    const ly = getH(lxPos, lzPos);
-    const ry = getH(rxPos, rzPos);
+    const ly = mode === 'river' ? getH(pt.x, pt.z) : getH(lxPos, lzPos);
+    const ry = mode === 'river' ? ly : getH(rxPos, rzPos);
 
     positions.push(lxPos, ly, lzPos, rxPos, ry, rzPos);
     uvs.push(0, t * (totalLen * 0.12), 1, t * (totalLen * 0.12));
@@ -537,7 +538,7 @@ export function createRoadsAndNature(scene) {
   });
 
   // 2a. Upstream Shatrunji River flowing INTO the western tail of Shetrunji Dam
-  const shatrunjiUp = buildTerrainRibbon(SHETRUNJI_UPSTREAM, 2.0, 0.08, riverMat, 75, 'river');
+  const shatrunjiUp = buildTerrainRibbon(SHETRUNJI_UPSTREAM, 2.0, -0.32, riverMat, 75, 'river');
   group.add(shatrunjiUp.mesh);
 
   // 2b. Realistic Elongated Shetrunji Dam Reservoir & Concrete Spillway Dam
@@ -643,15 +644,15 @@ export function createRoadsAndNature(scene) {
   }
 
   // 2c. Downstream Shatrunji River flowing gently ("dhimu dhimu") from Dam -> Talaja -> Gulf
-  const shatrunjiDown = buildTerrainRibbon(SHETRUNJI_DOWNSTREAM, 1.7, 0.08, slowRiverMat, 130, 'river');
+  const shatrunjiDown = buildTerrainRibbon(SHETRUNJI_DOWNSTREAM, 1.7, -0.32, slowRiverMat, 130, 'river');
   group.add(shatrunjiDown.mesh);
 
   // Kalubhar River (Umrala -> Vallabhipur -> Gulf of Khambhat)
-  const kalubhar = buildTerrainRibbon(RIVER_POLYLINES[1], 1.55, 0.08, riverMat, 110, 'river');
+  const kalubhar = buildTerrainRibbon(RIVER_POLYLINES[1], 1.55, -0.32, riverMat, 110, 'river');
   group.add(kalubhar.mesh);
 
   // Ghelo River (Northern Bhal border, cleanly north of Velavadar sanctuary -> Gulf)
-  const ghelo = buildTerrainRibbon(RIVER_POLYLINES[2], 1.4, 0.08, riverMat, 100, 'river');
+  const ghelo = buildTerrainRibbon(RIVER_POLYLINES[2], 1.4, -0.32, riverMat, 100, 'river');
   group.add(ghelo.mesh);
 
   // ==========================================

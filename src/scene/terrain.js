@@ -143,7 +143,8 @@ export function getTerrainHeight(x, z) {
   let h = getBankTerrainHeight(x, z);
   const coast = getCoastX(z);
   const dDam = Math.hypot(x + 52.0, z - 77.5);
-  if (x < coast - 5 && dDam >= 13) {
+  const inDamReservoir = x <= -39.2 && dDam < 14;
+  if (x < coast - 5 && !inDamReservoir) {
     const flow = getRiverFlowAt(x, z);
     if (flow.dist < 5.6) {
       h -= (1 - smoothstep(0.9, 5.6, flow.dist)) * 1.35;
