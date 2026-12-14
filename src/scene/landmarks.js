@@ -1154,6 +1154,83 @@ export function createLandmarks(scene) {
     }
     obstacles.push({ x: ax - 2.4, z: az + 3.2, r: 1.35 });
 
+    // Realistic Katmal (Scrap Metal, Cut Pipes, Beams & Rusted Drums) Piles across the Alang yard
+    const rustDarkMat = new THREE.MeshStandardMaterial({ color: '#5c2416', roughness: 0.9, metalness: 0.35 });
+    const steelScrapMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.78, metalness: 0.45 });
+    const copperRustMat = new THREE.MeshStandardMaterial({ color: '#9a3412', roughness: 0.88, metalness: 0.25 });
+    const addScrapHeap = (hx, hz, s = 1) => {
+      const hg = new THREE.Group();
+      hg.position.set(hx, quayY + 0.5, hz);
+      hg.scale.setScalar(s);
+
+      // Irregular crushed metal core mound
+      const core = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), rustDarkMat);
+      core.scale.set(1.35, 0.58, 1.15);
+      core.position.y = 0.22;
+      core.castShadow = true;
+      hg.add(core);
+
+      // Jagged rusted hull plates & girders sticking out at varied angles
+      for (let p = 0; p < 7; p++) {
+        const ang = (p / 7) * Math.PI * 2 + 0.4;
+        const plate = new THREE.Mesh(
+          new THREE.BoxGeometry(1.15 + (p % 3) * 0.3, 0.14, 0.65 + (p % 2) * 0.25),
+          p % 3 === 0 ? steelScrapMat : p % 2 === 0 ? copperRustMat : rustHullMat
+        );
+        plate.position.set(Math.cos(ang) * 0.55, 0.28 + (p % 3) * 0.18, Math.sin(ang) * 0.5);
+        plate.rotation.set((p % 3 - 1) * 0.45, ang, (p % 2 === 0 ? 1 : -1) * 0.35);
+        plate.castShadow = true;
+        hg.add(plate);
+      }
+
+      // Cut ship pipes & steel beams
+      for (let b = 0; b < 4; b++) {
+        const pipe = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.09, 0.09, 1.55, 8),
+          b % 2 === 0 ? steelScrapMat : copperRustMat
+        );
+        pipe.position.set(-0.3 + b * 0.28, 0.48 + (b % 2) * 0.2, 0.25 - b * 0.15);
+        pipe.rotation.set(0.4 + b * 0.3, b * 0.7, Math.PI / 2 - 0.35);
+        pipe.castShadow = true;
+        hg.add(pipe);
+      }
+
+      // Tipped rusted metal drum beside the heap
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.58, 10), bMat(rustDarkMat, copperRustMat, hx));
+      drum.position.set(0.95, 0.24, -0.55);
+      drum.rotation.z = Math.PI / 2 - 0.12;
+      drum.rotation.y = 0.6;
+      drum.castShadow = true;
+      hg.add(drum);
+
+      aGroup.add(hg);
+      obstacles.push({ x: ax + hx, z: az + hz, r: 1.45 * s });
+    };
+    function bMat(m1, m2, seedVal) {
+      return Math.abs(Math.round(seedVal)) % 2 === 0 ? m1 : m2;
+    }
+
+    addScrapHeap(-2.4, -7.2, 1.05);  // Near North ship & crane
+    addScrapHeap(-5.2, 1.2, 0.95);   // Mid-yard scrap mound
+    addScrapHeap(-2.1, 8.8, 1.12);   // South ship scrap heap
+    addScrapHeap(-4.6, -12.8, 0.9);  // North quay corner katmal
+
+    // Oxy-acetylene cutting gas cylinders near the gas-cutter worker
+    for (const [cx, cz, col] of [
+      [-0.35, 1.15, '#dc2626'],
+      [-0.58, 1.32, '#1d4ed8'],
+      [-4.9, -2.3, '#dc2626'],
+      [-5.12, -2.15, '#0f172a'],
+    ]) {
+      const tank = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.11, 0.82, 10),
+        new THREE.MeshStandardMaterial({ color: col, roughness: 0.45, metalness: 0.4 })
+      );
+      tank.position.set(cx, quayY + 0.91, cz);
+      tank.castShadow = true;
+      aGroup.add(tank);
+    }
+
     // Stacked Shipping Containers on the port yard
     for (let k = 0; k < 6; k++) {
       const bx = -7.6 + (k % 2) * 1.9;
