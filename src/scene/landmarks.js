@@ -1124,6 +1124,59 @@ export function createLandmarks(scene) {
       aGroup.add(crane);
     }
 
+    // Ship-to-Ship Transfer Crane between Ship 1 (z=0) and Ship 2 (z=10) moving cargo from Ship 1 -> Ship 2
+    const tCrane = new THREE.Group();
+    tCrane.position.set(-2.2, 1.1, 5.0);
+    obstacles.push({ x: ax - 2.2, z: az + 5.0, r: 0.78 });
+    const tMast = new THREE.Mesh(new THREE.BoxGeometry(0.7, 6.4, 0.7), new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.5 }));
+    tMast.position.y = 3.2;
+    tMast.castShadow = true;
+    tCrane.add(tMast);
+
+    const transferPivot = new THREE.Group();
+    transferPivot.position.set(0, 6.2, 0);
+    const tBoom = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.45, 0.45), new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.5 }));
+    tBoom.position.set(3.4, 0.2, 0);
+    transferPivot.add(tBoom);
+    const tCab = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 1.05), marbleMat);
+    tCab.position.set(-0.6, -0.2, 0);
+    transferPivot.add(tCab);
+
+    const tCable = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.05, 3.6, 6),
+      new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.75, roughness: 0.3 })
+    );
+    tCable.position.set(7.8, -1.8, 0);
+    transferPivot.add(tCable);
+
+    const transferCargo = new THREE.Mesh(
+      new THREE.BoxGeometry(1.45, 0.8, 1.45),
+      new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.65 })
+    );
+    transferCargo.position.set(7.8, -3.6, 0);
+    transferCargo.castShadow = true;
+    transferPivot.add(transferCargo);
+
+    tCrane.add(transferPivot);
+    aGroup.add(tCrane);
+
+    // Receiving cargo crate on Ship 2's deck (appears when dropped by the transfer crane)
+    const ship2PlacedCrate = new THREE.Mesh(
+      new THREE.BoxGeometry(1.45, 0.8, 1.45),
+      new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.65 })
+    );
+    ship2PlacedCrate.position.set(4.1, 2.75, 9.6);
+    ship2PlacedCrate.rotation.y = -0.28;
+    ship2PlacedCrate.castShadow = true;
+    aGroup.add(ship2PlacedCrate);
+
+    if (alangYard) {
+      alangYard.transferPivot = transferPivot;
+      alangYard.tCable = tCable;
+      alangYard.transferCargo = transferCargo;
+      alangYard.ship2PlacedCrate = ship2PlacedCrate;
+    }
+
     // Concrete Coastal Port Quay / Wharf & Shipyard Containers behind the ships
     const quayY = Math.max(0.2, getTerrainHeight(ax - 4, az));
     const quay = new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.2, 32), concreteMat);
@@ -1987,6 +2040,55 @@ export function createLandmarks(scene) {
             );
             sp.mesh.rotation.set(pt * 6, pt * 4, pt * 5);
           }
+        }
+
+        // Ship-to-Ship Cargo Transfer (Ship 1 -> Ship 2)
+        if (alangYard.transferPivot) {
+          const tc = (time * 0.14) % 1;
+          let yaw = 0.65;
+          let drop = 1.2;
+          let carrying = true;
+          let placed = false;
+
+          if (tc < 0.2) {
+            // Lower onto Ship 1, grab cargo, lift up
+            const p = tc / 0.2;
+            const tri = p < 0.5 ? p * 2 : (1 - p) * 2;
+            drop = 1.2 + tri * 2.4;
+            carrying = p >= 0.45;
+            placed = false;
+          } else if (tc < 0.5) {
+            // Swing cargo across from Ship 1 (+0.65) to Ship 2 (-0.63)
+            const p = (tc - 0.2) / 0.3;
+            const sm = p * p * (3 - 2 * p);
+            yaw = 0.65 + (-0.63 - 0.65) * sm;
+            drop = 1.2;
+            carrying = true;
+            placed = false;
+          } else if (tc < 0.7) {
+            // Lower onto Ship 2, release cargo, lift empty hook
+            const p = (tc - 0.5) / 0.2;
+            const tri = p < 0.5 ? p * 2 : (1 - p) * 2;
+            yaw = -0.63;
+            drop = 1.2 + tri * 2.3;
+            carrying = p < 0.5;
+            placed = p >= 0.5;
+          } else {
+            // Swing empty hook back from Ship 2 (-0.63) to Ship 1 (+0.65)
+            const p = (tc - 0.7) / 0.3;
+            const sm = p * p * (3 - 2 * p);
+            yaw = -0.63 + (0.65 + 0.63) * sm;
+            drop = 1.2;
+            carrying = false;
+            placed = p < 0.65;
+          }
+
+          alangYard.transferPivot.rotation.y = yaw;
+          alangYard.tCable.scale.y = drop / 3.6;
+          alangYard.tCable.position.y = -drop * 0.5;
+          alangYard.transferCargo.visible = carrying;
+          alangYard.transferCargo.position.y = -drop - 0.35;
+          alangYard.ship2PlacedCrate.visible = placed;
         }
       }
     },
