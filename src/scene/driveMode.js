@@ -11,6 +11,7 @@ export function createDriveVehicle(scene) {
   const root = new THREE.Group();
   root.visible = false;
   scene.add(root);
+  const _camDir = new THREE.Vector3();
 
   // 1. Sleek Lamborghini-Style Wedge Supercar Model
   const carGroup = new THREE.Group();
@@ -554,20 +555,28 @@ export function createDriveVehicle(scene) {
 
         if (mag > 0.08) {
           let camYaw = state.yaw;
-          if (!state.firstPerson && camera && controls) {
-            const cfx = controls.target.x - camera.position.x;
-            const cfz = controls.target.z - camera.position.z;
-            if (Math.hypot(cfx, cfz) > 0.01) camYaw = Math.atan2(cfx, cfz);
+          if (!state.firstPerson && camera) {
+            camera.getWorldDirection(_camDir);
+            if (Math.hypot(_camDir.x, _camDir.z) > 0.01) {
+              camYaw = Math.atan2(_camDir.x, _camDir.z);
+            } else if (controls) {
+              const cfx = controls.target.x - camera.position.x;
+              const cfz = controls.target.z - camera.position.z;
+              if (Math.hypot(cfx, cfz) > 0.01) camYaw = Math.atan2(cfx, cfz);
+            }
           }
           const moveX = Math.sin(camYaw) * fwdInput - Math.cos(camYaw) * strafeInput;
           const moveZ = Math.cos(camYaw) * fwdInput + Math.sin(camYaw) * strafeInput;
-          const targetYaw = Math.atan2(moveX, moveZ);
-          const diff = Math.atan2(Math.sin(targetYaw - state.yaw), Math.cos(targetYaw - state.yaw));
-          state.yaw += diff * Math.min(1, dt * 12);
+          if (!state.firstPerson) {
+            const targetYaw = Math.atan2(moveX, moveZ);
+            const diff = Math.atan2(Math.sin(targetYaw - state.yaw), Math.cos(targetYaw - state.yaw));
+            state.yaw += diff * Math.min(1, dt * 12);
+          }
           const targetSpd = maxSpeed * mag;
           state.speed = state.speed < targetSpd ? Math.min(targetSpd, state.speed + accel * dt) : targetSpd;
-          nx += (moveX / (Math.hypot(moveX, moveZ) || 1)) * state.speed * dt;
-          nz += (moveZ / (Math.hypot(moveX, moveZ) || 1)) * state.speed * dt;
+          const moveLen = Math.hypot(moveX, moveZ) || 1;
+          nx += (moveX / moveLen) * state.speed * dt;
+          nz += (moveZ / moveLen) * state.speed * dt;
         } else {
           state.speed *= Math.exp(-10 * dt);
         }
