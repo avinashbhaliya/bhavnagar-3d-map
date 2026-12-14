@@ -299,3 +299,24 @@ export function isClearForHouse(x, z, existingHouses = [], minHouseSpacing = 1.9
 
   return true;
 }
+
+/**
+ * Returns { inLake, waterY } when (x, z) is inside Bortalav Lake or Shetrunji Dam Reservoir.
+ */
+export function getLakeWaterAt(x, z) {
+  // 1. Bortalav (Gaurishankar Lake) near Bhavnagar City
+  if (Math.hypot(x - 84, z + 54.6) < 8.4) {
+    return { inLake: true, waterY: 1.35 };
+  }
+  // 2. Shetrunji Dam Reservoir Lake centered around (-52, 77.5)
+  const lx = x + 52.0;
+  const lz = z - 77.5;
+  if (lx >= -15.2 && lx <= 12.2) {
+    const t = Math.max(0, Math.min(1, (lx + 15.5) / 27.5));
+    const halfW = 1.6 + t * 5.2;
+    if (Math.abs(lz) <= halfW) {
+      return { inLake: true, waterY: 2.59 };
+    }
+  }
+  return { inLake: false, waterY: 0 };
+}

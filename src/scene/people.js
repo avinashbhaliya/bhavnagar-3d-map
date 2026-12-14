@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getCoastX, getTerrainHeight } from './terrain.js';
-import { getRoadSurfaceOffset, getShatrunjayaSurfaceOffset } from './placementCheck.js';
+import { getLakeWaterAt, getRiverFlowAt, getRoadSurfaceOffset, getShatrunjayaSurfaceOffset } from './placementCheck.js';
 
 /**
  * Populates towns, beaches, temples, and ports across Bhavnagar district
@@ -14,6 +14,7 @@ export function createPeople(scene) {
     { x: 144.0, z: 14.0, r: 7, count: 6 },     // Koliyak / Nishkalank road & shore
     { x: 121.0, z: -32.0, r: 9, count: 8 },    // Bhavnagar Coastal Road
     { x: 102.9, z: -46.34, r: 14, count: 18 }, // Bhavnagar City & Takhteshwar
+    { x: 84.0, z: -54.6, r: 6.5, count: 6 },   // Bortalav Lake swimmers & shore visitors
     { x: -36.12, z: 57.12, r: 5.5, count: 6 },  // Shatrunjaya summit temple courtyard pilgrims
     { x: -26.8, z: 47.8, r: 1.2, count: 6, isGhat: true }, // Shatrunjaya Ghat staircase pilgrims
     { x: -18.5, z: 35.5, r: 9, count: 8 },    // Palitana Taleti town
@@ -171,15 +172,92 @@ export function createPeople(scene) {
         }
       }
 
+      const roadOff = getRoadSurfaceOffset(px, pz);
+      const lakeInfo = getLakeWaterAt(px, pz);
+      const riverFlow = getRiverFlowAt(px, pz);
+      const inWater = roadOff === 0 && (lakeInfo.inLake || riverFlow.dist < 1.85);
+
       const py =
         Math.max(0.25, getTerrainHeight(px, pz)) +
-        getRoadSurfaceOffset(px, pz) +
+        roadOff +
         getShatrunjayaSurfaceOffset(px, pz);
       const stride = Math.sin(t * 8.5) * 0.4;
       const bob = Math.abs(Math.sin(t * 8.5)) * 0.035;
       const sc = p.scale;
       const cosY = Math.cos(yaw);
       const sinY = Math.sin(yaw);
+
+      if (inWater) {
+        const swimY = (lakeInfo.inLake ? lakeInfo.waterY - 0.08 : py - 0.12) + Math.sin(t * 5.0) * 0.025;
+        const pitch = 1.22;
+        const swimKick = Math.sin(t * 9.5) * 0.55;
+
+        // Torso & Hips horizontal on water surface
+        dummy.position.set(px + sinY * 0.25 * sc, swimY + 0.04 * sc, pz + cosY * 0.25 * sc);
+        dummy.rotation.set(pitch, yaw, 0);
+        dummy.scale.setScalar(sc);
+        dummy.updateMatrix();
+        torsos.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(px, swimY, pz);
+        dummy.rotation.set(pitch, yaw, 0);
+        dummy.scale.setScalar(sc);
+        dummy.updateMatrix();
+        lowers.setMatrixAt(i, dummy.matrix);
+
+        // Head lifted above water
+        dummy.position.set(px + sinY * 0.64 * sc, swimY + 0.2 * sc, pz + cosY * 0.64 * sc);
+        dummy.rotation.set(0.22, yaw, 0);
+        dummy.scale.setScalar(sc);
+        dummy.updateMatrix();
+        heads.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(px + sinY * 0.64 * sc, swimY + 0.22 * sc, pz + cosY * 0.64 * sc);
+        dummy.rotation.set(0.05, yaw, 0);
+        dummy.scale.setScalar(sc);
+        dummy.updateMatrix();
+        hairs.setMatrixAt(i, dummy.matrix);
+
+        if (backHairs) {
+          dummy.position.set(px + sinY * 0.52 * sc, swimY + 0.16 * sc, pz + cosY * 0.52 * sc);
+          dummy.rotation.set(0.9, yaw, 0);
+          dummy.scale.setScalar(sc);
+          dummy.updateMatrix();
+          backHairs.setMatrixAt(i, dummy.matrix);
+        }
+
+        // Kicking legs behind
+        const legX = cosY * 0.09 * sc;
+        const legZ = -sinY * 0.09 * sc;
+        dummy.position.set(px - sinY * 0.28 * sc + legX, swimY - 0.02 * sc, pz - cosY * 0.28 * sc + legZ);
+        dummy.rotation.set(pitch + swimKick, yaw, 0);
+        dummy.scale.setScalar(sc);
+        dummy.updateMatrix();
+        leftLegs.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(px - sinY * 0.28 * sc - legX, swimY - 0.02 * sc, pz - cosY * 0.28 * sc - legZ);
+        dummy.rotation.set(pitch - swimKick, yaw, 0);
+        dummy.scale.setScalar(sc);
+        dummy.updateMatrix();
+        rightLegs.setMatrixAt(i, dummy.matrix);
+
+        // Paddling arms forward
+        const armOffset = (isFemale ? 0.175 : 0.205) * sc;
+        const armX = cosY * armOffset;
+        const armZ = -sinY * armOffset;
+        dummy.position.set(px + sinY * 0.44 * sc + armX, swimY + 0.06 * sc, pz + cosY * 0.44 * sc + armZ);
+        dummy.rotation.set(pitch - 1.15 + swimKick * 1.35, yaw, 0.2);
+        dummy.scale.setScalar(sc);
+        dummy.updateMatrix();
+        leftArms.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(px + sinY * 0.44 * sc - armX, swimY + 0.06 * sc, pz + cosY * 0.44 * sc - armZ);
+        dummy.rotation.set(pitch - 1.15 - swimKick * 1.35, yaw, -0.2);
+        dummy.scale.setScalar(sc);
+        dummy.updateMatrix();
+        rightArms.setMatrixAt(i, dummy.matrix);
+        continue;
+      }
 
       // Torso
       dummy.position.set(px, py + (1.06 + bob) * sc, pz);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getBankTerrainHeight, getCoastX, getTerrainHeight, isInsideBhavnagarDistrict } from './terrain.js';
-import { getRiverFlowAt, getRoadSurfaceOffset, getShatrunjayaSurfaceOffset } from './placementCheck.js';
+import { getLakeWaterAt, getRiverFlowAt, getRoadSurfaceOffset, getShatrunjayaSurfaceOffset } from './placementCheck.js';
 import { walkAudio } from '../utils/walkAudio.js';
 
 /**
@@ -677,8 +677,10 @@ export function createDriveVehicle(scene) {
 
       const roadOff = getRoadSurfaceOffset(clampedX, resolvedZ);
       const postFlow = getRiverFlowAt(clampedX, resolvedZ);
-      const inWater = isPerson && roadOff === 0 && postFlow.dist < 1.85;
-      const inVehicleRiver = !isPerson && roadOff === 0 && postFlow.dist < 1.85;
+      const lakeInfo = getLakeWaterAt(clampedX, resolvedZ);
+      const inLake = roadOff === 0 && lakeInfo.inLake;
+      const inWater = isPerson && roadOff === 0 && (postFlow.dist < 1.85 || inLake);
+      const inVehicleRiver = !isPerson && roadOff === 0 && (postFlow.dist < 1.85 || inLake);
       const inVehicleSea = !isPerson && roadOff === 0 && clampedX > getCoastX(resolvedZ) - 2.2;
       let bridgeLift = 0;
       if (roadOff > 0 && postFlow.dist < 4.4) {
@@ -695,11 +697,15 @@ export function createDriveVehicle(scene) {
         : onCausewayDeck
           ? 0.42
           : inWater
-            ? Math.max(0.15, bankH - 0.68)
+            ? inLake
+              ? lakeInfo.waterY - 0.14
+              : Math.max(0.15, bankH - 0.68)
             : inVehicleSea
               ? Math.max(0.05, bankH - 0.82)
               : inVehicleRiver
-                ? Math.max(0.15, bankH - 0.48)
+                ? inLake
+                  ? lakeInfo.waterY - 0.24
+                  : Math.max(0.15, bankH - 0.48)
                 : Math.max(0.3, getTerrainHeight(clampedX, resolvedZ)) + shatrunjayaOff;
       const groundY = Math.max(baseH, alangQuayTop);
 
