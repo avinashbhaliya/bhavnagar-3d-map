@@ -315,6 +315,20 @@ export function createDriveVehicle(scene) {
   personGroup.visible = false;
   root.add(personGroup);
 
+  // Ejected NPC Driver figure for GTA-style carjacking
+  const ejectedGroup = personGroup.clone();
+  ejectedGroup.visible = false;
+  scene.add(ejectedGroup);
+  const ejectedState = {
+    timer: 0,
+    x: 0,
+    z: 0,
+    vx: 0,
+    vz: 0,
+    yaw: 0,
+    phase: 0,
+  };
+
   // Soft ground contact shadow under player for crisp grounded look
   const contactShadow = new THREE.Mesh(
     new THREE.CircleGeometry(0.25, 16),
@@ -408,6 +422,9 @@ export function createDriveVehicle(scene) {
       }
     },
     setVehicle(vehicle, camera = null, controls = null) {
+      if (vehicle === 'car' && state.vehicle !== 'car') {
+        lamboMat.color.set('#ff5500');
+      }
       state.vehicle = vehicle;
       syncVisibility();
       if (!state.firstPerson && camera && controls) {
@@ -471,6 +488,55 @@ export function createDriveVehicle(scene) {
     isActive() {
       return state.active;
     },
+    grabNearestTrafficCar() {
+      if (!state.active || state.vehicle !== 'person') return false;
+      const nowMs = performance.now();
+      let best = null;
+      let bestD = 4.8;
+      for (let i = 0; i < trafficObstacles.length; i++) {
+        const tc = trafficObstacles[i];
+        if (!tc || (tc.hijackedUntil && tc.hijackedUntil > nowMs)) continue;
+        const d = Math.hypot(state.pos.x - tc.x, state.pos.z - tc.z);
+        if (d < bestD) {
+          bestD = d;
+          best = tc;
+        }
+      }
+      if (!best) return false;
+
+      best.hijackedUntil = nowMs + 25000;
+      const carYaw = Number.isFinite(best.yaw) ? best.yaw : state.yaw;
+      if (best.color) {
+        lamboMat.color.set(best.color);
+      }
+
+      // Eject the driver out of the left door and make them run away!
+      const sideX = -Math.cos(carYaw);
+      const sideZ = Math.sin(carYaw);
+      ejectedState.x = best.x + sideX * 1.45;
+      ejectedState.z = best.z + sideZ * 1.45;
+      ejectedState.vx = sideX * 4.4;
+      ejectedState.vz = sideZ * 4.4;
+      ejectedState.yaw = Math.atan2(sideX, sideZ);
+      ejectedState.timer = 4.2;
+      ejectedState.phase = 0;
+      ejectedGroup.visible = true;
+
+      // Put player in the driver's seat!
+      const gy = Math.max(0.3, getTerrainHeight(best.x, best.z));
+      state.pos.set(best.x, gy, best.z);
+      state.smoothY = gy;
+      state.yaw = carYaw;
+      state.speed = 5.5;
+      state.vehicle = 'car';
+      state.firstPerson = false;
+      state.camInit = false;
+      syncVisibility();
+
+      walkAudio.playCrash(0.55);
+      walkAudio.playOuch();
+      return true;
+    },
     setInput(key, val) {
       if (key in input) {
         if (key === 'jump' && val && state.vehicle === 'person' && state.jumpY <= 0.01) {
@@ -484,6 +550,18 @@ export function createDriveVehicle(scene) {
       input.joyY = Math.max(-1, Math.min(1, y));
     },
     update(dt, camera, controls) {
+      // Update ejected NPC driver running away after GTA-style carjack
+      if (ejectedState.timer > 0) {
+        ejectedState.timer = Math.max(0, ejectedState.timer - dt);
+        ejectedState.x += ejectedState.vx * dt;
+        ejectedState.z += ejectedState.vz * dt;
+        ejectedState.phase += dt * 13;
+        const ey = Math.max(0.3, getTerrainHeight(ejectedState.x, ejectedState.z));
+        ejectedGroup.position.set(ejectedState.x, ey, ejectedState.z);
+        ejectedGroup.rotation.set(0, ejectedState.yaw, 0);
+        ejectedGroup.visible = ejectedState.timer > 0;
+      }
+
       if (!state.active) return null;
 
       const isPerson = state.vehicle === 'person';
@@ -890,6 +968,7 @@ export function createDriveVehicle(scene) {
         kmh: Math.round(Math.abs(state.speed) * (isPerson ? 1.2 : 3.5)),
         outsideDistrict: !isInsideBhavnagarDistrict(clampedX, resolvedZ) && !onCausewayDeck,
         nearNishkalank: Math.hypot(clampedX - 162.54, resolvedZ - 25.76) < 22,
+        nearTrafficCar: isPerson && nearestTrafficDist < 4.8,
         freeOrbitWalk: !state.firstPerson && state.darshanPhase === 'none',
         vehicleSubmerged: inVehicleSea,
       };

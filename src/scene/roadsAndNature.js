@@ -669,7 +669,15 @@ export function createRoadsAndNature(scene) {
   const tmpPos = new THREE.Vector3();
   const tmpTan = new THREE.Vector3();
   const carDummy = new THREE.Object3D();
-  const trafficColliders = Array.from({ length: carCount }, () => ({ x: 0, z: 0, r: 0.95 }));
+  const trafficColliders = Array.from({ length: carCount }, (_, i) => ({
+    x: 0,
+    z: 0,
+    r: 0.95,
+    idx: i,
+    yaw: 0,
+    color: carColors[i % carColors.length],
+    hijackedUntil: 0,
+  }));
 
   return {
     obstacles,
@@ -678,7 +686,18 @@ export function createRoadsAndNature(scene) {
       riverMat.uniforms.uTime.value = time;
       slowRiverMat.uniforms.uTime.value = time;
       damLakeMat.uniforms.uTime.value = time;
+      const nowMs = performance.now();
       for (let i = 0; i < carCount; i++) {
+        const tc = trafficColliders[i];
+        if (tc.hijackedUntil > nowMs) {
+          carDummy.position.set(0, -50, 0);
+          carDummy.scale.setScalar(0.001);
+          carDummy.updateMatrix();
+          cars.setMatrixAt(i, carDummy.matrix);
+          tc.x = 9999;
+          tc.z = 9999;
+          continue;
+        }
         const curve = nhCurves[i % nhCurves.length]; // Animate along real NH corridors
         const speed = 0.025 + (i % 3) * 0.008;
         const dir = i % 2 === 0 ? 1 : -1;
@@ -687,11 +706,13 @@ export function createRoadsAndNature(scene) {
         curve.getPointAt(t, tmpPos);
         curve.getTangentAt(t, tmpTan);
         carDummy.position.set(tmpPos.x, tmpPos.y + 0.06, tmpPos.z);
+        carDummy.scale.setScalar(1);
         carDummy.lookAt(tmpPos.x + tmpTan.x * dir, tmpPos.y + 0.06, tmpPos.z + tmpTan.z * dir);
         carDummy.updateMatrix();
         cars.setMatrixAt(i, carDummy.matrix);
-        trafficColliders[i].x = tmpPos.x;
-        trafficColliders[i].z = tmpPos.z;
+        tc.x = tmpPos.x;
+        tc.z = tmpPos.z;
+        tc.yaw = Math.atan2(tmpTan.x * dir, tmpTan.z * dir);
       }
       cars.instanceMatrix.needsUpdate = true;
     },

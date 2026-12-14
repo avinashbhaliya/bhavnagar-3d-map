@@ -33,6 +33,7 @@ export default function BhavnagarMap({
   captureRef = null,
   onHeliProgress,
   onDriveSpeed,
+  onVehicleChange,
   onTideChange,
   onDarshanArrive,
   onDarshanExitDone,
@@ -54,6 +55,10 @@ export default function BhavnagarMap({
   onHeliProgressRef.current = onHeliProgress;
   const onDriveSpeedRef = useRef(onDriveSpeed);
   onDriveSpeedRef.current = onDriveSpeed;
+  const onVehicleChangeRef = useRef(onVehicleChange);
+  onVehicleChangeRef.current = onVehicleChange;
+  const driveVehicleRef = useRef(driveVehicle);
+  driveVehicleRef.current = driveVehicle;
   const onTideChangeRef = useRef(onTideChange);
   onTideChangeRef.current = onTideChange;
   const onDarshanArriveRef = useRef(onDarshanArrive);
@@ -534,6 +539,7 @@ export default function BhavnagarMap({
       driveInputRef.current = {
         setInput: (k, v) => sys.driveSystem.setInput(k, v),
         setJoystick: (x, y) => sys.driveSystem.setJoystick(x, y),
+        grabCar: () => sys.driveSystem.grabNearestTrafficCar(),
       };
     }
     if (!driveActive) {
@@ -561,6 +567,18 @@ export default function BhavnagarMap({
       Space: 'jump',
     };
     const onDown = (e) => {
+      if (e.code === 'KeyF' || e.code === 'KeyE') {
+        if (driveVehicleRef.current === 'person' && sys.driveSystem.grabNearestTrafficCar()) {
+          e.preventDefault();
+          onVehicleChangeRef.current?.('car');
+          return;
+        }
+        if (e.code === 'KeyF' && driveVehicleRef.current !== 'person') {
+          e.preventDefault();
+          onVehicleChangeRef.current?.('person');
+          return;
+        }
+      }
       if (keyMap[e.code]) {
         e.preventDefault();
         sys.driveSystem.setInput(keyMap[e.code], true);

@@ -60,6 +60,7 @@ export default function App() {
   const [outsideDistrict, setOutsideDistrict] = useState(false);
   const [vehicleSubmerged, setVehicleSubmerged] = useState(false);
   const [nearNishkalank, setNearNishkalank] = useState(false);
+  const [nearTrafficCar, setNearTrafficCar] = useState(false);
   const [darshanActive, setDarshanActive] = useState(false);
   const [darshanArrived, setDarshanArrived] = useState(false);
   const [darshanExiting, setDarshanExiting] = useState(false);
@@ -409,6 +410,7 @@ export default function App() {
           setDarshanArrived(false);
           setDarshanExiting(false);
         }}
+        onVehicleChange={(v) => setDriveVehicle(v)}
         onDriveSpeed={(info) => {
           if (typeof info === 'number') {
             setDriveSpeed(info);
@@ -416,6 +418,7 @@ export default function App() {
             setDriveSpeed(info.kmh);
             setOutsideDistrict(Boolean(info.outsideDistrict));
             setNearNishkalank(Boolean(info.nearNishkalank));
+            setNearTrafficCar(Boolean(info.nearTrafficCar));
             setVehicleSubmerged(Boolean(info.vehicleSubmerged));
           }
         }}
@@ -625,6 +628,20 @@ export default function App() {
               🙏 {lang === 'gu' ? 'નિષ્કલંક મહાદેવ દર્શન કરો' : 'Take Nishkalank Darshan'}
             </button>
           )}
+          {driveVehicle === 'person' && nearTrafficCar && !darshanActive && (
+            <button
+              type="button"
+              className="darshan-float-btn"
+              style={{ bottom: nearNishkalank ? '156px' : '112px' }}
+              onClick={() => {
+                if (driveInputRef.current?.grabCar?.()) {
+                  setDriveVehicle('car');
+                }
+              }}
+            >
+              🚗 {lang === 'gu' ? 'ડ્રાઈવરને બહાર કાઢી કાર ચલાવો (F)' : 'Pull Driver & Drive Car (F)'}
+            </button>
+          )}
           <div className="drive-hud">
             <div className="drive-top-row">
               {driveVehicle === 'person' ? (
@@ -676,6 +693,17 @@ export default function App() {
                       {driveVehicle === 'car' ? '🚗 Car' : '🏍️ Bike'} ▾
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    className="mini-add-btn"
+                    onClick={() => {
+                      setModeMenuOpen(false);
+                      setDriveVehicle('person');
+                    }}
+                    title="Exit Vehicle (F)"
+                  >
+                    🚶
+                  </button>
                   <button
                     type="button"
                     className="mini-add-btn"
