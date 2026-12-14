@@ -539,7 +539,7 @@ export default function BhavnagarMap({
       driveInputRef.current = {
         setInput: (k, v) => sys.driveSystem.setInput(k, v),
         setJoystick: (x, y) => sys.driveSystem.setJoystick(x, y),
-        grabCar: () => sys.driveSystem.grabNearestTrafficCar(),
+        enterNearest: () => sys.driveSystem.enterNearestVehicle(),
       };
     }
     if (!driveActive) {
@@ -568,10 +568,13 @@ export default function BhavnagarMap({
     };
     const onDown = (e) => {
       if (e.code === 'KeyF' || e.code === 'KeyE') {
-        if (driveVehicleRef.current === 'person' && sys.driveSystem.grabNearestTrafficCar()) {
-          e.preventDefault();
-          onVehicleChangeRef.current?.('car');
-          return;
+        if (driveVehicleRef.current === 'person') {
+          const entered = sys.driveSystem.enterNearestVehicle();
+          if (entered) {
+            e.preventDefault();
+            onVehicleChangeRef.current?.(entered);
+            return;
+          }
         }
         if (e.code === 'KeyF' && driveVehicleRef.current !== 'person') {
           e.preventDefault();

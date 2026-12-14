@@ -737,7 +737,7 @@ export function createRoadsAndNature(scene) {
           continue;
         }
         const curve = nhCurves[i % nhCurves.length]; // Animate along real NH corridors
-        const speed = 0.025 + (i % 3) * 0.008;
+        const speed = 0.011 + (i % 3) * 0.004;
         const dir = i % 2 === 0 ? 1 : -1;
         let t = (time * speed * dir + i / carCount) % 1;
         if (t < 0) t += 1;

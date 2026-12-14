@@ -61,6 +61,7 @@ export default function App() {
   const [vehicleSubmerged, setVehicleSubmerged] = useState(false);
   const [nearNishkalank, setNearNishkalank] = useState(false);
   const [nearTrafficCar, setNearTrafficCar] = useState(false);
+  const [nearParkedVehicle, setNearParkedVehicle] = useState(null);
   const [darshanActive, setDarshanActive] = useState(false);
   const [darshanArrived, setDarshanArrived] = useState(false);
   const [darshanExiting, setDarshanExiting] = useState(false);
@@ -419,6 +420,7 @@ export default function App() {
             setOutsideDistrict(Boolean(info.outsideDistrict));
             setNearNishkalank(Boolean(info.nearNishkalank));
             setNearTrafficCar(Boolean(info.nearTrafficCar));
+            setNearParkedVehicle(info.nearParkedVehicle || null);
             setVehicleSubmerged(Boolean(info.vehicleSubmerged));
           }
         }}
@@ -628,18 +630,21 @@ export default function App() {
               🙏 {lang === 'gu' ? 'નિષ્કલંક મહાદેવ દર્શન કરો' : 'Take Nishkalank Darshan'}
             </button>
           )}
-          {driveVehicle === 'person' && nearTrafficCar && !darshanActive && (
+          {driveVehicle === 'person' && (nearParkedVehicle || nearTrafficCar) && !darshanActive && (
             <button
               type="button"
               className="darshan-float-btn"
               style={{ bottom: nearNishkalank ? '156px' : '112px' }}
               onClick={() => {
-                if (driveInputRef.current?.grabCar?.()) {
-                  setDriveVehicle('car');
-                }
+                const entered = driveInputRef.current?.enterNearest?.();
+                if (entered) setDriveVehicle(entered);
               }}
             >
-              🚗 {lang === 'gu' ? 'ડ્રાઈવરને બહાર કાઢી કાર ચલાવો (F)' : 'Pull Driver & Drive Car (F)'}
+              🛞 {nearParkedVehicle === 'bike'
+                ? (lang === 'gu' ? 'બાઈક ચલાવો' : 'Ride Bike')
+                : nearParkedVehicle === 'car'
+                  ? (lang === 'gu' ? 'કારમાં બેસી ચલાવો' : 'Enter & Drive Car')
+                  : (lang === 'gu' ? 'ડ્રાઈવરને કાઢી કાર ચલાવો' : 'Pull Driver & Drive')}
             </button>
           )}
           <div className="drive-hud">
@@ -695,14 +700,14 @@ export default function App() {
                   </div>
                   <button
                     type="button"
-                    className="mini-add-btn"
+                    className="mini-info-btn"
                     onClick={() => {
                       setModeMenuOpen(false);
                       setDriveVehicle('person');
                     }}
                     title="Exit Vehicle (F)"
                   >
-                    🚶
+                    🚶 {lang === 'gu' ? 'બહાર નીકળો' : 'Exit'}
                   </button>
                   <button
                     type="button"

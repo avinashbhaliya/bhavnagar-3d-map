@@ -329,6 +329,29 @@ export function createDriveVehicle(scene) {
     phase: 0,
   };
 
+  // Persistent parked Car / Bike when player exits into Walk mode
+  const parkedGroup = new THREE.Group();
+  parkedGroup.visible = false;
+  const parkedCar = carGroup.clone();
+  const parkedCarMat = lamboMat.clone();
+  parkedCar.traverse((obj) => {
+    if (obj.isMesh && obj.material === lamboMat) {
+      obj.material = parkedCarMat;
+    }
+  });
+  const parkedBike = bikeGroup.clone();
+  parkedGroup.add(parkedCar, parkedBike);
+  scene.add(parkedGroup);
+  const parked = {
+    active: false,
+    type: 'car',
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    color: '#ff5500',
+  };
+
   // Soft ground contact shadow under player for crisp grounded look
   const contactShadow = new THREE.Mesh(
     new THREE.CircleGeometry(0.25, 16),
@@ -422,7 +445,28 @@ export function createDriveVehicle(scene) {
       }
     },
     setVehicle(vehicle, camera = null, controls = null) {
-      if (vehicle === 'car' && state.vehicle !== 'car') {
+      const prev = state.vehicle;
+      if (vehicle === 'person' && (prev === 'car' || prev === 'bike') && state.active) {
+        // Leave the car/bike parked right where the player exited!
+        parked.active = true;
+        parked.type = prev;
+        parked.x = state.pos.x;
+        parked.y = state.pos.y;
+        parked.z = state.pos.z;
+        parked.yaw = state.yaw;
+        parked.color = '#' + lamboMat.color.getHexString();
+        parkedCarMat.color.copy(lamboMat.color);
+        parkedCar.visible = prev === 'car';
+        parkedBike.visible = prev === 'bike';
+        parkedGroup.position.set(parked.x, parked.y, parked.z);
+        parkedGroup.rotation.set(0, parked.yaw, 0);
+        parkedGroup.visible = true;
+
+        // Step player out to the left side of the parked vehicle
+        state.pos.x -= Math.cos(state.yaw) * 1.45;
+        state.pos.z += Math.sin(state.yaw) * 1.45;
+        state.speed = 0;
+      } else if (vehicle === 'car' && prev !== 'car') {
         lamboMat.color.set('#ff5500');
       }
       state.vehicle = vehicle;
@@ -481,6 +525,10 @@ export function createDriveVehicle(scene) {
       state.speed = 0;
       state.jumpY = 0;
       state.jumpVy = 0;
+      parked.active = false;
+      parkedGroup.visible = false;
+      ejectedState.timer = 0;
+      ejectedGroup.visible = false;
       walkAudio.stopTraffic();
       walkAudio.stopAlang();
       root.visible = false;
@@ -488,8 +536,29 @@ export function createDriveVehicle(scene) {
     isActive() {
       return state.active;
     },
-    grabNearestTrafficCar() {
-      if (!state.active || state.vehicle !== 'person') return false;
+    enterNearestVehicle() {
+      if (!state.active || state.vehicle !== 'person') return null;
+
+      // 1. Re-enter player's own parked Car or Bike if nearby
+      if (parked.active) {
+        const dp = Math.hypot(state.pos.x - parked.x, state.pos.z - parked.z);
+        if (dp < 4.5) {
+          parked.active = false;
+          parkedGroup.visible = false;
+          lamboMat.color.set(parked.color || '#ff5500');
+          state.pos.set(parked.x, parked.y, parked.z);
+          state.smoothY = parked.y;
+          state.yaw = parked.yaw;
+          state.speed = 0;
+          state.vehicle = parked.type;
+          state.firstPerson = false;
+          state.camInit = false;
+          syncVisibility();
+          return parked.type;
+        }
+      }
+
+      // 2. Otherwise hijack the nearest moving highway traffic car (GTA style!)
       const nowMs = performance.now();
       let best = null;
       let bestD = 4.8;
@@ -502,7 +571,7 @@ export function createDriveVehicle(scene) {
           best = tc;
         }
       }
-      if (!best) return false;
+      if (!best) return null;
 
       best.hijackedUntil = nowMs + 25000;
       const carYaw = Number.isFinite(best.yaw) ? best.yaw : state.yaw;
@@ -535,7 +604,7 @@ export function createDriveVehicle(scene) {
 
       walkAudio.playCrash(0.55);
       walkAudio.playOuch();
-      return true;
+      return 'car';
     },
     setInput(key, val) {
       if (key in input) {
@@ -734,6 +803,17 @@ export function createDriveVehicle(scene) {
         resolveAgainst(dynamicObstacles);
         resolveAgainst(animalObstacles);
         resolveAgainst(trafficObstacles, true);
+      }
+      if (isPerson && parked.active) {
+        const dx = clampedX - parked.x;
+        const dz = resolvedZ - parked.z;
+        const minD = (parked.type === 'bike' ? 0.5 : 0.85) + playerRadius;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < minD * minD) {
+          const d = Math.sqrt(d2) || 0.001;
+          clampedX += (dx / d) * (minD - d);
+          resolvedZ += (dz / d) * (minD - d);
+        }
       }
       if (collided) {
         if (Math.abs(state.speed) > 2.4) {
@@ -964,11 +1044,13 @@ export function createDriveVehicle(scene) {
         }
       }
 
+      const nearParkedDist = isPerson && parked.active ? Math.hypot(clampedX - parked.x, resolvedZ - parked.z) : Infinity;
       return {
         kmh: Math.round(Math.abs(state.speed) * (isPerson ? 1.2 : 3.5)),
         outsideDistrict: !isInsideBhavnagarDistrict(clampedX, resolvedZ) && !onCausewayDeck,
         nearNishkalank: Math.hypot(clampedX - 162.54, resolvedZ - 25.76) < 22,
         nearTrafficCar: isPerson && nearestTrafficDist < 4.8,
+        nearParkedVehicle: nearParkedDist < 4.5 ? parked.type : null,
         freeOrbitWalk: !state.firstPerson && state.darshanPhase === 'none',
         vehicleSubmerged: inVehicleSea,
       };
