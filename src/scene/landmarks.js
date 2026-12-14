@@ -894,64 +894,192 @@ export function createLandmarks(scene) {
           });
         }
 
-        // Shipyard Worker 1: Gas Cutter with safety helmet & torch
+        // Helper for realistic, complete human shipyard workers (not cartoon boxes!)
         const quayBaseY = Math.max(0.2, getTerrainHeight(ax - 4, az)) + 0.5;
-        const workerMat1 = new THREE.MeshStandardMaterial({ color: '#ea580c', roughness: 0.7 });
-        const workerMat2 = new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.7 });
-        const helmetMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.4 });
-        const skinMat = new THREE.MeshStandardMaterial({ color: '#9a5b3c', roughness: 0.8 });
+        const bootMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.9 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: '#1c1917', roughness: 0.85 });
+        const gloveMat = new THREE.MeshStandardMaterial({ color: '#374151', roughness: 0.85 });
+        const torsoGeo = new THREE.LatheGeometry([
+          new THREE.Vector2(0, 0.34),
+          new THREE.Vector2(0.06, 0.34),
+          new THREE.Vector2(0.21, 0.25),
+          new THREE.Vector2(0.2, 0.08),
+          new THREE.Vector2(0.155, -0.14),
+          new THREE.Vector2(0.17, -0.34),
+          new THREE.Vector2(0, -0.34),
+        ], 12);
+        const legGeo = new THREE.CylinderGeometry(0.082, 0.064, 0.78, 10);
+        legGeo.translate(0, -0.39, 0);
+        const armGeo = new THREE.CylinderGeometry(0.056, 0.044, 0.56, 8);
+        armGeo.translate(0, -0.28, 0);
 
-        const cutterWorker = new THREE.Group();
-        cutterWorker.position.set(0.35, quayBaseY, 0.4);
-        cutterWorker.rotation.y = Math.PI / 2;
-        const cBody = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.52, 0.24), workerMat1);
-        cBody.position.y = 0.65;
-        cutterWorker.add(cBody);
-        const cHead = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), skinMat);
-        cHead.position.y = 1.05;
-        cutterWorker.add(cHead);
-        const cHelmet = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), helmetMat);
-        cHelmet.position.y = 1.08;
-        cutterWorker.add(cHelmet);
-        const cArmPivot = new THREE.Group();
-        cArmPivot.position.set(0.18, 0.85, 0.1);
-        const cArm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.55), workerMat1);
-        cArm.position.z = 0.26;
-        cArmPivot.add(cArm);
+        const makeWorker = ({
+          shirt = '#0284c7',
+          vest = '#facc15',
+          pant = '#1e293b',
+          skin = '#9a5b3c',
+          helmet = '#facc15',
+        } = {}) => {
+          const wg = new THREE.Group();
+          wg.scale.setScalar(0.58);
+          const shirtM = new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.75 });
+          const vestM = new THREE.MeshStandardMaterial({ color: vest, roughness: 0.5 });
+          const pantM = new THREE.MeshStandardMaterial({ color: pant, roughness: 0.85 });
+          const skinM = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.75 });
+          const helmM = new THREE.MeshStandardMaterial({ color: helmet, roughness: 0.35 });
+
+          const leftLegPivot = new THREE.Group();
+          leftLegPivot.position.set(-0.095, 0.82, 0);
+          const lLeg = new THREE.Mesh(legGeo, pantM);
+          lLeg.castShadow = true;
+          leftLegPivot.add(lLeg);
+          const lBoot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.2), bootMat);
+          lBoot.position.set(0, -0.78, 0.03);
+          leftLegPivot.add(lBoot);
+          wg.add(leftLegPivot);
+
+          const rightLegPivot = new THREE.Group();
+          rightLegPivot.position.set(0.095, 0.82, 0);
+          const rLeg = new THREE.Mesh(legGeo, pantM);
+          rLeg.castShadow = true;
+          rightLegPivot.add(rLeg);
+          const rBoot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.2), bootMat);
+          rBoot.position.set(0, -0.78, 0.03);
+          rightLegPivot.add(rBoot);
+          wg.add(rightLegPivot);
+
+          const torso = new THREE.Mesh(torsoGeo, shirtM);
+          torso.position.y = 1.15;
+          torso.castShadow = true;
+          wg.add(torso);
+
+          // High-visibility safety vest band
+          const vestBand = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.165, 0.32, 12), vestM);
+          vestBand.position.y = 1.14;
+          wg.add(vestBand);
+
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.14, 8), skinM);
+          neck.position.y = 1.51;
+          wg.add(neck);
+
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), skinM);
+          head.position.y = 1.67;
+          head.castShadow = true;
+          wg.add(head);
+
+          const hair = new THREE.Mesh(
+            new THREE.SphereGeometry(0.148, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
+            hairMat
+          );
+          hair.position.y = 1.68;
+          hair.rotation.x = -0.2;
+          wg.add(hair);
+
+          // Safety helmet + front visor brim
+          const helm = new THREE.Mesh(
+            new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
+            helmM
+          );
+          helm.position.y = 1.72;
+          wg.add(helm);
+          const brim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.12), helmM);
+          brim.position.set(0, 1.72, 0.13);
+          wg.add(brim);
+
+          const leftArmPivot = new THREE.Group();
+          leftArmPivot.position.set(-0.24, 1.4, 0);
+          const lArm = new THREE.Mesh(armGeo, shirtM);
+          leftArmPivot.add(lArm);
+          const lHand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), gloveMat);
+          lHand.position.y = -0.57;
+          leftArmPivot.add(lHand);
+          wg.add(leftArmPivot);
+
+          const rightArmPivot = new THREE.Group();
+          rightArmPivot.position.set(0.24, 1.4, 0);
+          const rArm = new THREE.Mesh(armGeo, shirtM);
+          rightArmPivot.add(rArm);
+          const rHand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), gloveMat);
+          rHand.position.y = -0.57;
+          rightArmPivot.add(rHand);
+          wg.add(rightArmPivot);
+
+          return { wg, leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot };
+        };
+
+        // Worker 1: Gas Cutter with oxy-acetylene torch
+        const w1 = makeWorker({ shirt: '#1d4ed8', vest: '#f97316', skin: '#9a5b3c', helmet: '#facc15' });
+        w1.wg.position.set(0.35, quayBaseY, 0.4);
+        w1.wg.rotation.y = Math.PI / 2;
+        w1.rightArmPivot.rotation.x = -1.25;
+        w1.leftArmPivot.rotation.x = -0.85;
         const torchPipe = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.03, 0.03, 0.65, 6),
+          new THREE.CylinderGeometry(0.026, 0.026, 0.85, 6),
           new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7 })
         );
+        torchPipe.position.set(0, -0.58, 0.4);
         torchPipe.rotation.x = Math.PI / 2;
-        torchPipe.position.z = 0.68;
-        cArmPivot.add(torchPipe);
-        cutterWorker.add(cArmPivot);
-        aGroup.add(cutterWorker);
+        w1.rightArmPivot.add(torchPipe);
+        aGroup.add(w1.wg);
 
-        // Shipyard Worker 2: Heavy Sledgehammer Breaker smashing steel plates
-        const hammerWorker = new THREE.Group();
-        hammerWorker.position.set(-1.35, quayBaseY, 2.5);
-        hammerWorker.rotation.y = -0.55;
-        const hBody = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.52, 0.24), workerMat2);
-        hBody.position.y = 0.65;
-        hammerWorker.add(hBody);
-        const hHead = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), skinMat);
-        hHead.position.y = 1.05;
-        hammerWorker.add(hHead);
-        const hHelmet = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), helmetMat);
-        hHelmet.position.y = 1.08;
-        hammerWorker.add(hHelmet);
-        const hammerArmPivot = new THREE.Group();
-        hammerArmPivot.position.set(0, 0.88, 0.14);
-        const hHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.85, 6), new THREE.MeshStandardMaterial({ color: '#78350f' }));
+        // Worker 2: Heavy Sledgehammer Breaker smashing steel plates
+        const w2 = makeWorker({ shirt: '#334155', vest: '#eab308', skin: '#c68642', helmet: '#facc15' });
+        w2.wg.position.set(-1.35, quayBaseY, 2.5);
+        w2.wg.rotation.y = -0.55;
+        const hHandle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.028, 0.028, 1.05, 6),
+          new THREE.MeshStandardMaterial({ color: '#78350f' })
+        );
         hHandle.rotation.x = Math.PI / 2;
-        hHandle.position.z = 0.42;
-        hammerArmPivot.add(hHandle);
-        const hHeadMetal = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.16), new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.8 }));
-        hHeadMetal.position.z = 0.84;
-        hammerArmPivot.add(hHeadMetal);
-        hammerWorker.add(hammerArmPivot);
-        aGroup.add(hammerWorker);
+        hHandle.position.set(-0.22, -0.55, 0.48);
+        w2.rightArmPivot.add(hHandle);
+        const hHeadMetal = new THREE.Mesh(
+          new THREE.BoxGeometry(0.28, 0.16, 0.18),
+          new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.8 })
+        );
+        hHeadMetal.position.set(-0.22, -0.55, 0.98);
+        w2.rightArmPivot.add(hHeadMetal);
+        aGroup.add(w2.wg);
+
+        // Worker 3: Deck Welder / Torch Cutter up on the ship's cut section
+        const w3 = makeWorker({ shirt: '#0f766e', vest: '#f97316', skin: '#8d5524', helmet: '#ffffff' });
+        w3.wg.position.set(2.05, 1.95, -1.25);
+        w3.wg.rotation.y = -0.4;
+        w3.rightArmPivot.rotation.x = -1.1;
+        w3.leftArmPivot.rotation.x = -0.7;
+        aGroup.add(w3.wg);
+
+        // Worker 4: Crane Signalman on the quay guiding the crane boom
+        const w4 = makeWorker({ shirt: '#1e293b', vest: '#fb923c', skin: '#b87a4b', helmet: '#ef4444' });
+        w4.wg.position.set(-4.35, quayBaseY, -1.6);
+        w4.wg.rotation.y = 1.25;
+        aGroup.add(w4.wg);
+
+        // Worker 5: Steel Scrap Carrier walking along the quay
+        const w5 = makeWorker({ shirt: '#475569', vest: '#facc15', skin: '#c68642', helmet: '#facc15' });
+        w5.wg.position.set(-3.2, quayBaseY, 4.2);
+        w5.rightArmPivot.rotation.x = -0.9;
+        w5.leftArmPivot.rotation.x = -0.9;
+        const carriedBeam = new THREE.Mesh(
+          new THREE.BoxGeometry(1.1, 0.1, 0.12),
+          rustHullMat
+        );
+        carriedBeam.position.set(-0.24, -0.56, 0.28);
+        w5.rightArmPivot.add(carriedBeam);
+        aGroup.add(w5.wg);
+
+        // Worker 6: Yard Supervisor inspecting near containers
+        const w6 = makeWorker({ shirt: '#e2e8f0', vest: '#eab308', skin: '#d2996c', helmet: '#ffffff' });
+        w6.wg.position.set(-5.6, quayBaseY, -4.6);
+        w6.wg.rotation.y = 0.7;
+        w6.leftArmPivot.rotation.x = -0.65;
+        const clipboard = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.04, 0.32),
+          new THREE.MeshStandardMaterial({ color: '#78350f' })
+        );
+        clipboard.position.set(0, -0.56, 0.14);
+        w6.leftArmPivot.add(clipboard);
+        aGroup.add(w6.wg);
 
         // Breaking steel hull chunk that cracks off & smashes into smaller scrap pieces ("bhuko")
         const fallingChunk = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.22, 0.9), rustHullMat);
@@ -979,8 +1107,12 @@ export function createLandmarks(scene) {
           liftedPlate,
           torchGlow,
           sparks,
-          cArmPivot,
-          hammerArmPivot,
+          cArmPivot: w1.rightArmPivot,
+          hammerArmPivot: w2.rightArmPivot,
+          hammerLeftArmPivot: w2.leftArmPivot,
+          deckCutterArm: w3.rightArmPivot,
+          signalArm: w4.rightArmPivot,
+          carrier: w5,
           fallingChunk,
           scrapPieces,
           quayBaseY,
@@ -1722,13 +1854,30 @@ export function createLandmarks(scene) {
 
         // Hammer swing: raises up in stage 0, slams down in stage 1
         if (stage === 0) {
-          alangYard.hammerArmPivot.rotation.x = -0.95 * Math.min(1, cyc / 0.35);
+          const lift = -1.75 * Math.min(1, cyc / 0.35);
+          alangYard.hammerArmPivot.rotation.x = -0.6 + lift;
+          alangYard.hammerLeftArmPivot.rotation.x = -0.6 + lift;
         } else if (stage === 1) {
           const ht = (cyc - 0.42) / 0.24;
-          alangYard.hammerArmPivot.rotation.x = -0.95 + Math.min(1, ht * 2.2) * 1.35;
+          const slam = -2.35 + Math.min(1, ht * 2.2) * 1.85;
+          alangYard.hammerArmPivot.rotation.x = slam;
+          alangYard.hammerLeftArmPivot.rotation.x = slam;
         } else {
-          alangYard.hammerArmPivot.rotation.x = 0.2;
+          alangYard.hammerArmPivot.rotation.x = -0.55;
+          alangYard.hammerLeftArmPivot.rotation.x = -0.55;
         }
+
+        // Deck welder subtle arm motion, crane signalman waving, and scrap carrier walking
+        alangYard.deckCutterArm.rotation.y = Math.sin(time * 5.2) * 0.22;
+        alangYard.signalArm.rotation.x = -2.3 + Math.sin(time * 4.5) * 0.35;
+        const walkT = time * 0.55;
+        const wz = 4.2 + Math.sin(walkT) * 2.4;
+        const wDir = Math.cos(walkT) >= 0 ? 0 : Math.PI;
+        alangYard.carrier.wg.position.z = wz;
+        alangYard.carrier.wg.rotation.y = wDir;
+        const stride = Math.sin(time * 5.5) * 0.55;
+        alangYard.carrier.leftLegPivot.rotation.x = stride;
+        alangYard.carrier.rightLegPivot.rotation.x = -stride;
 
         // Falling & smashing steel hull chunk ("bhuko")
         const qy = alangYard.quayBaseY;
