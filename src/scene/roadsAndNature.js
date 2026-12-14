@@ -134,6 +134,35 @@ function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, 
     }
   }
 
+  // Add grounded side skirts for roads so there is never a visible gap between road and terrain
+  if (mode === 'road' && width > 0.2) {
+    const baseVertCount = (segments + 1) * 2;
+    const skirtDepth = 0.45;
+    for (let i = 0; i <= segments; i++) {
+      const idx = i * 6;
+      const lxPos = positions[idx];
+      const ly = positions[idx + 1];
+      const lzPos = positions[idx + 2];
+      const rxPos = positions[idx + 3];
+      const ry = positions[idx + 4];
+      const rzPos = positions[idx + 5];
+      positions.push(lxPos, ly - skirtDepth, lzPos, rxPos, ry - skirtDepth, rzPos);
+      uvs.push(0, 0, 1, 0);
+      if (i < segments) {
+        const topL = i * 2;
+        const topR = topL + 1;
+        const topL2 = (i + 1) * 2;
+        const topR2 = topL2 + 1;
+        const botL = baseVertCount + i * 2;
+        const botR = botL + 1;
+        const botL2 = baseVertCount + (i + 1) * 2;
+        const botR2 = botL2 + 1;
+        indices.push(topL, botL, topL2, topL2, botL, botL2);
+        indices.push(topR, topR2, botR, topR2, botR2, botR);
+      }
+    }
+  }
+
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
@@ -248,26 +277,33 @@ export function createRoadsAndNature(scene) {
 
   HIGHWAY_CORRIDORS.forEach((route) => {
     const segs = 140;
-    const { mesh, curve } = buildTerrainRibbon(route.points, 0.78, 0.28, nhMat, segs, 'road');
+    const { mesh, curve } = buildTerrainRibbon(route.points, 0.78, 0.09, nhMat, segs, 'road');
     group.add(mesh);
     roadCurves.push(curve);
     nhCurves.push(curve);
 
-    const { mesh: stripe } = buildTerrainRibbon(route.points, 0.13, 0.34, centerLineMat, segs, 'road');
+    const { mesh: stripe } = buildTerrainRibbon(route.points, 0.13, 0.115, centerLineMat, segs, 'road');
     group.add(stripe);
     addBridgesForCurve(curve, true);
   });
 
   DISTRICT_ROADS.forEach((pts) => {
-    const { mesh, curve } = buildTerrainRibbon(pts, 0.48, 0.23, shMat, 65, 'road');
+    const { mesh, curve } = buildTerrainRibbon(pts, 0.48, 0.08, shMat, 65, 'road');
     group.add(mesh);
     roadCurves.push(curve);
     addBridgesForCurve(curve, false);
   });
 
   // Rough unpaved dirt safari track leading from the outer highway to Velavadar Watchtower edge
-  const dirtMat = new THREE.MeshStandardMaterial({ color: '#a88e64', roughness: 0.96, side: THREE.DoubleSide });
-  const { mesh: safariTrack } = buildTerrainRibbon(SAFARI_TRACK, 0.48, 0.2, dirtMat, 30);
+  const dirtMat = new THREE.MeshStandardMaterial({
+    color: '#a88e64',
+    roughness: 0.96,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const { mesh: safariTrack } = buildTerrainRibbon(SAFARI_TRACK, 0.48, 0.07, dirtMat, 30, 'road');
   group.add(safariTrack);
 
   // Simple inner unpaved (kaccho) roads inside Bhavnagar & Palitana
@@ -278,16 +314,18 @@ export function createRoadsAndNature(scene) {
     const { mesh: lane1 } = buildTerrainRibbon(
       [[zone.x - zone.r, zone.z], [zone.x, zone.z], [zone.x + zone.r, zone.z]],
       0.38,
-      0.19,
+      0.07,
       dirtMat,
-      16
+      16,
+      'road'
     );
     const { mesh: lane2 } = buildTerrainRibbon(
       [[zone.x, zone.z - zone.r], [zone.x, zone.z], [zone.x, zone.z + zone.r]],
       0.38,
-      0.19,
+      0.07,
       dirtMat,
-      16
+      16,
+      'road'
     );
     group.add(lane1, lane2);
   });
@@ -705,9 +743,9 @@ export function createRoadsAndNature(scene) {
         if (t < 0) t += 1;
         curve.getPointAt(t, tmpPos);
         curve.getTangentAt(t, tmpTan);
-        carDummy.position.set(tmpPos.x, tmpPos.y + 0.06, tmpPos.z);
+        carDummy.position.set(tmpPos.x, tmpPos.y + 0.02, tmpPos.z);
         carDummy.scale.setScalar(1);
-        carDummy.lookAt(tmpPos.x + tmpTan.x * dir, tmpPos.y + 0.06, tmpPos.z + tmpTan.z * dir);
+        carDummy.lookAt(tmpPos.x + tmpTan.x * dir, tmpPos.y + 0.02, tmpPos.z + tmpTan.z * dir);
         carDummy.updateMatrix();
         cars.setMatrixAt(i, carDummy.matrix);
         tc.x = tmpPos.x;

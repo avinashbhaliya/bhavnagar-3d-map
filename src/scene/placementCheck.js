@@ -217,8 +217,8 @@ export function getRiverFlowAt(x, z) {
 
 export function getRoadSurfaceOffset(x, z) {
   ensureSegments();
-  if (distToSegmentsSq(x, z, NH_SEGMENTS) < 0.95 * 0.95) return 0.36;
-  if (distToSegmentsSq(x, z, DIST_SEGMENTS) < 0.65 * 0.65) return 0.26;
+  if (distToSegmentsSq(x, z, NH_SEGMENTS) < 0.95 * 0.95) return 0.11;
+  if (distToSegmentsSq(x, z, DIST_SEGMENTS) < 0.65 * 0.65) return 0.09;
   return 0;
 }
 
