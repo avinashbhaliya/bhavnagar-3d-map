@@ -10,7 +10,7 @@ class WalkAudioEngine {
     this.trafficNodes = null;
     this.prevTrafficDist = null;
     this.alangNodes = null;
-    this.nextAlangClangMs = 0;
+    this.alangDist = Infinity;
     this.lastCrashMs = 0;
   }
 
@@ -148,122 +148,109 @@ class WalkAudioEngine {
     }
   }
 
-  _playAlangEvent(falloff) {
+  setAlangDist(dist) {
+    this.alangDist = Number.isFinite(dist) ? dist : Infinity;
+  }
+
+  playAlangSynced(kind) {
+    const MAX_DIST = 30;
+    if (this.muted || !Number.isFinite(this.alangDist) || this.alangDist >= MAX_DIST) return;
     const ctx = this._ensureCtx();
-    if (!ctx || this.muted || !this.noiseBuffer) return;
+    if (!ctx || !this.noiseBuffer) return;
 
+    const proximity = Math.max(0, Math.min(1, 1 - this.alangDist / MAX_DIST));
+    const falloff = proximity * proximity;
     const now = ctx.currentTime;
-    const vol = Math.max(0.01, 0.11 * falloff);
-    const kind = Math.floor(Math.random() * 4);
+    const vol = Math.max(0.012, 0.13 * falloff);
 
-    if (kind === 0) {
-      // 1. Metallic Hammering (2-3 sharp steel hits: tang-tang!)
-      const hits = 2 + Math.floor(Math.random() * 2);
-      const base = 520 + Math.random() * 260;
-      for (let h = 0; h < hits; h++) {
-        const t = now + h * (0.14 + Math.random() * 0.05);
-        for (const [ratio, amp] of [
-          [1, 0.7],
-          [1.68, 0.4],
-          [2.45, 0.22],
-        ]) {
-          const osc = ctx.createOscillator();
-          const g = ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(base * ratio, t);
-          osc.frequency.exponentialRampToValueAtTime(base * ratio * 0.95, t + 0.22);
-          g.gain.setValueAtTime(0.0005, t);
-          g.gain.linearRampToValueAtTime(vol * amp, t + 0.005);
-          g.gain.exponentialRampToValueAtTime(0.0003, t + 0.24);
-          osc.connect(g);
-          g.connect(ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.25);
-        }
-      }
-    } else if (kind === 1) {
-      // 2. Short Gas-Torch / Grinder Cutting Burst (not continuous!)
+    if (kind === 'cut') {
+      // Gas-torch cutting burst synced to torch sparks
       const src = ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1900 + Math.random() * 900, now);
-      filter.frequency.exponentialRampToValueAtTime(1100, now + 0.32);
-      filter.Q.setValueAtTime(2.2, now);
+      filter.frequency.setValueAtTime(2100 + Math.random() * 650, now);
+      filter.frequency.exponentialRampToValueAtTime(1150, now + 0.42);
+      filter.Q.setValueAtTime(2.0, now);
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0005, now);
-      g.gain.linearRampToValueAtTime(vol * 0.55, now + 0.04);
-      g.gain.exponentialRampToValueAtTime(0.0003, now + 0.34);
+      g.gain.linearRampToValueAtTime(vol * 0.52, now + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0003, now + 0.45);
       src.connect(filter);
       filter.connect(g);
       g.connect(ctx.destination);
       src.start(now);
-    } else if (kind === 2) {
-      // 3. Heavy Steel Hull Creak / Snap
+    } else if (kind === 'break') {
+      // Heavy sledgehammer strike + steel plate tearing/groaning loose
+      const base = 540 + Math.random() * 180;
+      for (const [ratio, amp] of [
+        [1, 0.75],
+        [1.66, 0.45],
+        [2.48, 0.25],
+      ]) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(base * ratio, now);
+        osc.frequency.exponentialRampToValueAtTime(base * ratio * 0.94, now + 0.26);
+        g.gain.setValueAtTime(0.0005, now);
+        g.gain.linearRampToValueAtTime(vol * amp, now + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0003, now + 0.28);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      }
+
       const groan = ctx.createOscillator();
       const gf = ctx.createBiquadFilter();
       const gg = ctx.createGain();
       groan.type = 'sawtooth';
-      groan.frequency.setValueAtTime(115 + Math.random() * 25, now);
-      groan.frequency.exponentialRampToValueAtTime(58, now + 0.42);
+      groan.frequency.setValueAtTime(115, now + 0.05);
+      groan.frequency.exponentialRampToValueAtTime(56, now + 0.38);
       gf.type = 'lowpass';
-      gf.frequency.setValueAtTime(290, now);
-      gg.gain.setValueAtTime(0.0005, now);
-      gg.gain.linearRampToValueAtTime(vol * 0.65, now + 0.06);
-      gg.gain.exponentialRampToValueAtTime(0.0003, now + 0.44);
+      gf.frequency.setValueAtTime(260, now + 0.05);
+      gg.gain.setValueAtTime(0.0005, now + 0.05);
+      gg.gain.linearRampToValueAtTime(vol * 0.55, now + 0.09);
+      gg.gain.exponentialRampToValueAtTime(0.0003, now + 0.4);
       groan.connect(gf);
       gf.connect(gg);
       gg.connect(ctx.destination);
-      groan.start(now);
-      groan.stop(now + 0.46);
-    } else {
-      // 4. Crane Winch Whirr + Heavy Scrap Drop Thud
-      const winch = ctx.createOscillator();
-      const wg = ctx.createGain();
-      winch.type = 'sine';
-      winch.frequency.setValueAtTime(240, now);
-      winch.frequency.linearRampToValueAtTime(320, now + 0.18);
-      wg.gain.setValueAtTime(0.0005, now);
-      wg.gain.linearRampToValueAtTime(vol * 0.35, now + 0.04);
-      wg.gain.exponentialRampToValueAtTime(0.0003, now + 0.22);
-      winch.connect(wg);
-      wg.connect(ctx.destination);
-      winch.start(now);
-      winch.stop(now + 0.24);
-
+      groan.start(now + 0.05);
+      groan.stop(now + 0.42);
+    } else if (kind === 'smash') {
+      // Heavy steel chunk crashing onto scrap pile & shattering ("bhuko")
       const thud = ctx.createOscillator();
       const tg = ctx.createGain();
-      const t0 = now + 0.24;
       thud.type = 'sine';
-      thud.frequency.setValueAtTime(110, t0);
-      thud.frequency.exponentialRampToValueAtTime(36, t0 + 0.16);
-      tg.gain.setValueAtTime(0.0005, t0);
-      tg.gain.linearRampToValueAtTime(vol * 0.85, t0 + 0.01);
-      tg.gain.exponentialRampToValueAtTime(0.0003, t0 + 0.18);
+      thud.frequency.setValueAtTime(125, now);
+      thud.frequency.exponentialRampToValueAtTime(34, now + 0.2);
+      tg.gain.setValueAtTime(0.0005, now);
+      tg.gain.linearRampToValueAtTime(vol * 0.95, now + 0.01);
+      tg.gain.exponentialRampToValueAtTime(0.0003, now + 0.22);
       thud.connect(tg);
       tg.connect(ctx.destination);
-      thud.start(t0);
-      thud.stop(t0 + 0.2);
-    }
-  }
+      thud.start(now);
+      thud.stop(now + 0.24);
 
-  updateAlang(dist) {
-    const MAX_DIST = 30;
-    if (this.muted || !Number.isFinite(dist) || dist >= MAX_DIST) {
-      return;
-    }
-
-    const proximity = Math.max(0, Math.min(1, 1 - dist / MAX_DIST));
-    const falloff = proximity * proximity;
-    const nowMs = performance.now();
-    if (nowMs >= this.nextAlangClangMs) {
-      this._playAlangEvent(falloff);
-      this.nextAlangClangMs = nowMs + 650 + Math.random() * 1100;
+      const crunch = ctx.createBufferSource();
+      crunch.buffer = this.noiseBuffer;
+      const cf = ctx.createBiquadFilter();
+      cf.type = 'bandpass';
+      cf.frequency.setValueAtTime(1100, now);
+      cf.frequency.exponentialRampToValueAtTime(320, now + 0.22);
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(vol * 0.65, now);
+      cg.gain.exponentialRampToValueAtTime(0.0003, now + 0.23);
+      crunch.connect(cf);
+      cf.connect(cg);
+      cg.connect(ctx.destination);
+      crunch.start(now);
     }
   }
 
   stopAlang() {
-    this.nextAlangClangMs = 0;
+    this.alangDist = Infinity;
   }
 
   playStep(inWater = false, isRunning = false) {

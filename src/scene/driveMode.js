@@ -673,7 +673,7 @@ export function createDriveVehicle(scene) {
       }
       walkAudio.updateTraffic(nearestTrafficDist, isPerson);
       const alangDist = Math.hypot(clampedX - 121.24, resolvedZ - 103.6);
-      walkAudio.updateAlang(alangDist);
+      walkAudio.setAlangDist(alangDist);
 
       const roadOff = getRoadSurfaceOffset(clampedX, resolvedZ);
       const postFlow = getRiverFlowAt(clampedX, resolvedZ);

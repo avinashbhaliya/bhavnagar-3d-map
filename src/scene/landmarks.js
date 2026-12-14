@@ -3,6 +3,7 @@ import { getCoastX, getTerrainHeight } from './terrain.js';
 import { isClearForHouse, isOnRoadOrRiver } from './placementCheck.js';
 import { createCityBuildingTextures, createHouseTextures } from './buildingTextures.js';
 import { PLACES } from '../data/bhavnagarData.js';
+import { walkAudio } from '../utils/walkAudio.js';
 
 function addShikhara(group, x, y, z, radius, height, mat, goldMat) {
   const pts = [];
@@ -893,7 +894,98 @@ export function createLandmarks(scene) {
           });
         }
 
-        alangYard = { boomPivot, cable, liftedPlate, torchGlow, sparks };
+        // Shipyard Worker 1: Gas Cutter with safety helmet & torch
+        const quayBaseY = Math.max(0.2, getTerrainHeight(ax - 4, az)) + 0.5;
+        const workerMat1 = new THREE.MeshStandardMaterial({ color: '#ea580c', roughness: 0.7 });
+        const workerMat2 = new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.7 });
+        const helmetMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.4 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: '#9a5b3c', roughness: 0.8 });
+
+        const cutterWorker = new THREE.Group();
+        cutterWorker.position.set(0.35, quayBaseY, 0.4);
+        cutterWorker.rotation.y = Math.PI / 2;
+        const cBody = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.52, 0.24), workerMat1);
+        cBody.position.y = 0.65;
+        cutterWorker.add(cBody);
+        const cHead = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), skinMat);
+        cHead.position.y = 1.05;
+        cutterWorker.add(cHead);
+        const cHelmet = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), helmetMat);
+        cHelmet.position.y = 1.08;
+        cutterWorker.add(cHelmet);
+        const cArmPivot = new THREE.Group();
+        cArmPivot.position.set(0.18, 0.85, 0.1);
+        const cArm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.55), workerMat1);
+        cArm.position.z = 0.26;
+        cArmPivot.add(cArm);
+        const torchPipe = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.03, 0.03, 0.65, 6),
+          new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7 })
+        );
+        torchPipe.rotation.x = Math.PI / 2;
+        torchPipe.position.z = 0.68;
+        cArmPivot.add(torchPipe);
+        cutterWorker.add(cArmPivot);
+        aGroup.add(cutterWorker);
+
+        // Shipyard Worker 2: Heavy Sledgehammer Breaker smashing steel plates
+        const hammerWorker = new THREE.Group();
+        hammerWorker.position.set(-1.35, quayBaseY, 2.5);
+        hammerWorker.rotation.y = -0.55;
+        const hBody = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.52, 0.24), workerMat2);
+        hBody.position.y = 0.65;
+        hammerWorker.add(hBody);
+        const hHead = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), skinMat);
+        hHead.position.y = 1.05;
+        hammerWorker.add(hHead);
+        const hHelmet = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), helmetMat);
+        hHelmet.position.y = 1.08;
+        hammerWorker.add(hHelmet);
+        const hammerArmPivot = new THREE.Group();
+        hammerArmPivot.position.set(0, 0.88, 0.14);
+        const hHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.85, 6), new THREE.MeshStandardMaterial({ color: '#78350f' }));
+        hHandle.rotation.x = Math.PI / 2;
+        hHandle.position.z = 0.42;
+        hammerArmPivot.add(hHandle);
+        const hHeadMetal = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.16), new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.8 }));
+        hHeadMetal.position.z = 0.84;
+        hammerArmPivot.add(hHeadMetal);
+        hammerWorker.add(hammerArmPivot);
+        aGroup.add(hammerWorker);
+
+        // Breaking steel hull chunk that cracks off & smashes into smaller scrap pieces ("bhuko")
+        const fallingChunk = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.22, 0.9), rustHullMat);
+        fallingChunk.castShadow = true;
+        aGroup.add(fallingChunk);
+
+        const scrapPieces = [];
+        for (let p = 0; p < 8; p++) {
+          const piece = new THREE.Mesh(
+            new THREE.BoxGeometry(0.24 + (p % 3) * 0.08, 0.12, 0.2 + (p % 2) * 0.08),
+            rustHullMat
+          );
+          aGroup.add(piece);
+          const ang = (p / 8) * Math.PI * 2;
+          scrapPieces.push({
+            mesh: piece,
+            vx: Math.cos(ang) * (1.1 + (p % 3) * 0.45),
+            vz: Math.sin(ang) * (1.1 + (p % 2) * 0.45),
+          });
+        }
+
+        alangYard = {
+          boomPivot,
+          cable,
+          liftedPlate,
+          torchGlow,
+          sparks,
+          cArmPivot,
+          hammerArmPivot,
+          fallingChunk,
+          scrapPieces,
+          quayBaseY,
+          lastStage: -1,
+        };
       }
 
       crane.add(boomPivot);
@@ -1580,7 +1672,7 @@ export function createLandmarks(scene) {
         }
       }
 
-      // Animate Alang Ship Breaking Yard: swinging crane lifting cut hull plate + cutting torch sparks
+      // Animate Alang Ship Breaking Yard: synchronized cutting, breaking, smashing ("bhuko") & audio!
       if (alangYard) {
         const swing = Math.sin(time * 0.42);
         alangYard.boomPivot.rotation.y = swing * 0.92;
@@ -1590,18 +1682,85 @@ export function createLandmarks(scene) {
         alangYard.liftedPlate.position.y = -drop - 0.1;
         alangYard.liftedPlate.rotation.y = time * 0.35;
 
-        const flicker = 0.75 + Math.sin(time * 28) * 0.25 + Math.cos(time * 43) * 0.15;
-        alangYard.torchGlow.scale.setScalar(Math.max(0.5, flicker));
+        // 3.2-second synchronized ship-breaking cycle:
+        // Stage 0 (0.00-0.42): Gas cutter slices steel & sparks fly ('cut')
+        // Stage 1 (0.42-0.66): Sledgehammer strikes & steel chunk breaks loose ('break')
+        // Stage 2 (0.66-0.90): Steel chunk crashes onto scrap pile & scatters into pieces ('smash')
+        // Stage 3 (0.90-1.00): Brief pause before next cut
+        const cyc = (time * 0.31) % 1;
+        const stage = cyc < 0.42 ? 0 : cyc < 0.66 ? 1 : cyc < 0.9 ? 2 : 3;
+        if (stage !== alangYard.lastStage) {
+          alangYard.lastStage = stage;
+          if (stage === 0) walkAudio.playAlangSynced('cut');
+          else if (stage === 1) walkAudio.playAlangSynced('break');
+          else if (stage === 2) walkAudio.playAlangSynced('smash');
+        }
+
+        const cuttingActive = stage === 0;
+        alangYard.torchGlow.visible = cuttingActive;
+        if (cuttingActive) {
+          const flicker = 0.75 + Math.sin(time * 28) * 0.25 + Math.cos(time * 43) * 0.15;
+          alangYard.torchGlow.scale.setScalar(Math.max(0.5, flicker));
+          alangYard.cArmPivot.rotation.y = Math.sin(time * 9) * 0.25;
+        } else {
+          alangYard.cArmPivot.rotation.y = 0;
+        }
 
         for (const s of alangYard.sparks) {
-          const st = (time * 2.1 + s.phase) % 1;
-          s.mesh.position.set(
-            1.75 + s.vx * st,
-            2.15 + st * 1.45 - st * st * 2.2,
-            0.25 + s.vz * st
+          s.mesh.visible = cuttingActive;
+          if (cuttingActive) {
+            const st = (time * 2.4 + s.phase) % 1;
+            s.mesh.position.set(
+              1.75 + s.vx * st,
+              2.15 + st * 1.45 - st * st * 2.2,
+              0.25 + s.vz * st
+            );
+            s.mat.opacity = 1 - st;
+            s.mesh.scale.setScalar(1 - st * 0.6);
+          }
+        }
+
+        // Hammer swing: raises up in stage 0, slams down in stage 1
+        if (stage === 0) {
+          alangYard.hammerArmPivot.rotation.x = -0.95 * Math.min(1, cyc / 0.35);
+        } else if (stage === 1) {
+          const ht = (cyc - 0.42) / 0.24;
+          alangYard.hammerArmPivot.rotation.x = -0.95 + Math.min(1, ht * 2.2) * 1.35;
+        } else {
+          alangYard.hammerArmPivot.rotation.x = 0.2;
+        }
+
+        // Falling & smashing steel hull chunk ("bhuko")
+        const qy = alangYard.quayBaseY;
+        if (stage === 0) {
+          alangYard.fallingChunk.position.set(0.8, qy + 1.55, 0.8);
+          alangYard.fallingChunk.rotation.set(0, 0, 0);
+        } else if (stage === 1) {
+          const ft = (cyc - 0.42) / 0.24;
+          alangYard.fallingChunk.position.set(
+            0.8 - ft * 3.0,
+            qy + 1.55 - ft * ft * 1.25,
+            0.8 + ft * 2.3
           );
-          s.mat.opacity = 1 - st;
-          s.mesh.scale.setScalar(1 - st * 0.6);
+          alangYard.fallingChunk.rotation.set(ft * 1.4, ft * 0.8, ft * 1.1);
+        } else {
+          alangYard.fallingChunk.position.set(-2.2, qy + 0.3, 3.1);
+          alangYard.fallingChunk.rotation.set(0.15, 0.4, 0.1);
+        }
+
+        // Broken metal pieces scattering on impact in stage 2
+        const showPieces = stage === 2;
+        const pt = showPieces ? (cyc - 0.66) / 0.24 : 0;
+        for (const sp of alangYard.scrapPieces) {
+          sp.mesh.visible = showPieces;
+          if (showPieces) {
+            sp.mesh.position.set(
+              -2.2 + sp.vx * pt,
+              qy + 0.25 + Math.max(0, Math.sin(pt * Math.PI) * 0.95),
+              3.1 + sp.vz * pt
+            );
+            sp.mesh.rotation.set(pt * 6, pt * 4, pt * 5);
+          }
         }
       }
     },
