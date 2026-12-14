@@ -688,6 +688,8 @@ export function createDriveVehicle(scene) {
       const bankH = Math.max(0.3, getBankTerrainHeight(clampedX, resolvedZ));
       const shatrunjayaOff = getShatrunjayaSurfaceOffset(clampedX, resolvedZ);
       const onCausewayDeck = onNishkalankCauseway && clampedX > getCoastX(resolvedZ) - 2.0;
+      const onAlangQuay = clampedX >= 110.8 && clampedX <= 120.6 && resolvedZ >= 87.6 && resolvedZ <= 119.6;
+      const alangQuayTop = onAlangQuay ? Math.max(0.2, getTerrainHeight(117.24, 103.6)) + 0.52 : 0;
       const baseH = roadOff > 0
         ? bankH + roadOff + bridgeLift
         : onCausewayDeck
@@ -699,7 +701,7 @@ export function createDriveVehicle(scene) {
               : inVehicleRiver
                 ? Math.max(0.15, bankH - 0.48)
                 : Math.max(0.3, getTerrainHeight(clampedX, resolvedZ)) + shatrunjayaOff;
-      const groundY = baseH;
+      const groundY = Math.max(baseH, alangQuayTop);
 
       // Slow down in rivers (still crosses cleanly); full stop & sink only in deep sea
       if (inVehicleRiver) {
