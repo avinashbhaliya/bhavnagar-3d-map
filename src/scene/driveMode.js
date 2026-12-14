@@ -392,6 +392,8 @@ export function createDriveVehicle(scene) {
         const isP = vehicle === 'person';
         const dist = isP ? 8.2 : 9.0;
         const height = isP ? 4.2 : 4.6;
+        const prevDamp = controls.enableDamping;
+        controls.enableDamping = false;
         controls.target.set(startX, gy + 0.95, startZ);
         camera.position.set(
           startX - Math.sin(startYaw) * dist,
@@ -399,6 +401,7 @@ export function createDriveVehicle(scene) {
           startZ - Math.cos(startYaw) * dist
         );
         controls.update();
+        controls.enableDamping = prevDamp;
         state.camInit = true;
       }
     },
@@ -409,6 +412,8 @@ export function createDriveVehicle(scene) {
         const isP = vehicle === 'person';
         const dist = isP ? 8.2 : 9.0;
         const height = isP ? 4.2 : 4.6;
+        const prevDamp = controls.enableDamping;
+        controls.enableDamping = false;
         controls.target.set(state.pos.x, state.smoothY + 0.95, state.pos.z);
         camera.position.set(
           state.pos.x - Math.sin(state.yaw) * dist,
@@ -416,6 +421,7 @@ export function createDriveVehicle(scene) {
           state.pos.z - Math.cos(state.yaw) * dist
         );
         controls.update();
+        controls.enableDamping = prevDamp;
         state.camInit = true;
       }
     },
