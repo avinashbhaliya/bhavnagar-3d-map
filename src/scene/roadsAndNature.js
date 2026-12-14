@@ -147,8 +147,7 @@ function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, 
       return Math.max(0.18, getBankTerrainHeight(x, z)) + sampleBridgeLift(x, z) + yOffset;
     }
     if (mode === 'river') {
-      const bankH = getBankTerrainHeight(x, z);
-      return Math.max(0.04, bankH + yOffset);
+      return Math.max(0.05, getTerrainHeight(x, z)) + yOffset;
     }
     return Math.max(0.18, getTerrainHeight(x, z)) + yOffset;
   };
@@ -199,8 +198,8 @@ function buildTerrainRibbon(pointsXZ, width, yOffset, material, segments = 100, 
     }
   }
 
-  // Add grounded side skirts for roads so there is never a visible gap between road and terrain
-  if (mode === 'road' && width > 0.2) {
+  // Add grounded side skirts for roads and rivers so there is never a visible gap with terrain
+  if ((mode === 'road' || mode === 'river') && width > 0.2) {
     const baseVertCount = (segments + 1) * 2;
     const skirtDepth = 0.45;
     for (let i = 0; i <= segments; i++) {
@@ -448,6 +447,9 @@ export function createRoadsAndNature(scene) {
   const riverMat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     transparent: true,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
     uniforms: { uTime: { value: 0 } },
     vertexShader: `
       varying vec2 vUv;
@@ -478,6 +480,9 @@ export function createRoadsAndNature(scene) {
   const slowRiverMat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     transparent: true,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
     uniforms: { uTime: { value: 0 } },
     vertexShader: `
       varying vec2 vUv;
@@ -532,7 +537,7 @@ export function createRoadsAndNature(scene) {
   });
 
   // 2a. Upstream Shatrunji River flowing INTO the western tail of Shetrunji Dam
-  const shatrunjiUp = buildTerrainRibbon(SHETRUNJI_UPSTREAM, 2.0, -0.36, riverMat, 55, 'river');
+  const shatrunjiUp = buildTerrainRibbon(SHETRUNJI_UPSTREAM, 2.0, 0.08, riverMat, 75, 'river');
   group.add(shatrunjiUp.mesh);
 
   // 2b. Realistic Elongated Shetrunji Dam Reservoir & Concrete Spillway Dam
@@ -638,15 +643,15 @@ export function createRoadsAndNature(scene) {
   }
 
   // 2c. Downstream Shatrunji River flowing gently ("dhimu dhimu") from Dam -> Talaja -> Gulf
-  const shatrunjiDown = buildTerrainRibbon(SHETRUNJI_DOWNSTREAM, 1.7, -0.36, slowRiverMat, 85, 'river');
+  const shatrunjiDown = buildTerrainRibbon(SHETRUNJI_DOWNSTREAM, 1.7, 0.08, slowRiverMat, 130, 'river');
   group.add(shatrunjiDown.mesh);
 
   // Kalubhar River (Umrala -> Vallabhipur -> Gulf of Khambhat)
-  const kalubhar = buildTerrainRibbon(RIVER_POLYLINES[1], 1.55, -0.36, riverMat, 80, 'river');
+  const kalubhar = buildTerrainRibbon(RIVER_POLYLINES[1], 1.55, 0.08, riverMat, 110, 'river');
   group.add(kalubhar.mesh);
 
   // Ghelo River (Northern Bhal border, cleanly north of Velavadar sanctuary -> Gulf)
-  const ghelo = buildTerrainRibbon(RIVER_POLYLINES[2], 1.4, -0.36, riverMat, 70, 'river');
+  const ghelo = buildTerrainRibbon(RIVER_POLYLINES[2], 1.4, 0.08, riverMat, 100, 'river');
   group.add(ghelo.mesh);
 
   // ==========================================
