@@ -193,10 +193,22 @@ export function createHelicopter(scene) {
 
   let flightProgress = 0;
   let flying = false;
+  let nightActive = false;
+  const syncLight = () => {
+    lampLens.visible = nightActive;
+    lightCone.visible = nightActive;
+    spot.visible = nightActive;
+    spot.intensity = nightActive ? 8 : 0;
+  };
+  syncLight();
   const tmpPos = new THREE.Vector3();
   const tmpTan = new THREE.Vector3();
 
   return {
+    setNightMode(isNight) {
+      nightActive = Boolean(isNight);
+      syncLight();
+    },
     startDistrictTour() {
       flightProgress = 0;
       flying = true;
@@ -214,7 +226,7 @@ export function createHelicopter(scene) {
 
       mainRotor.rotation.y = time * 28;
       tailRotor.rotation.x = time * 32;
-      strobe.visible = Math.sin(time * 9) > 0.35;
+      strobe.visible = nightActive && Math.sin(time * 9) > 0.35;
 
       flightProgress = (flightProgress + dt * 0.016) % 1; // ~62s full district grand loop
 

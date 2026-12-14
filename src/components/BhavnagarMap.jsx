@@ -486,6 +486,7 @@ export default function BhavnagarMap({
     }
     sys.terrain.setAtmosphere(timeOfDay);
     sys.landmarks.setTimeOfDay(timeOfDay);
+    sys.helicopter?.setNightMode(timeOfDay === 'night');
 
     if (timeOfDay === 'night') {
       sys.scene.fog.color.set('#0b1626');
