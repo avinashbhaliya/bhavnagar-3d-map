@@ -9,6 +9,8 @@ class WalkAudioEngine {
     this.stepToggle = 0;
     this.trafficNodes = null;
     this.prevTrafficDist = null;
+    this.alangNodes = null;
+    this.nextAlangClangMs = 0;
     this.lastCrashMs = 0;
   }
 
@@ -35,6 +37,7 @@ class WalkAudioEngine {
     this.muted = Boolean(muted);
     if (this.muted) {
       this.stopTraffic();
+      this.stopAlang();
     }
   }
 
@@ -142,6 +145,122 @@ class WalkAudioEngine {
       const now = this.ctx.currentTime;
       this.trafficNodes.whooshGain.gain.setTargetAtTime(0.0001, now, 0.08);
       this.trafficNodes.humGain.gain.setTargetAtTime(0.0001, now, 0.08);
+    }
+  }
+
+  _ensureAlangNodes() {
+    if (this.alangNodes) return this.alangNodes;
+    const ctx = this._ensureCtx();
+    if (!ctx) return null;
+
+    const now = ctx.currentTime;
+    const sr = ctx.sampleRate;
+    const len = Math.floor(sr * 1.2);
+    const buf = ctx.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+
+    const torchSrc = ctx.createBufferSource();
+    torchSrc.buffer = buf;
+    torchSrc.loop = true;
+
+    const torchFilter = ctx.createBiquadFilter();
+    torchFilter.type = 'bandpass';
+    torchFilter.frequency.setValueAtTime(2200, now);
+    torchFilter.Q.setValueAtTime(1.8, now);
+
+    const torchGain = ctx.createGain();
+    torchGain.gain.setValueAtTime(0.0001, now);
+
+    torchSrc.connect(torchFilter);
+    torchFilter.connect(torchGain);
+    torchGain.connect(ctx.destination);
+    torchSrc.start(now);
+
+    this.alangNodes = { torchSrc, torchFilter, torchGain };
+    return this.alangNodes;
+  }
+
+  _playAlangClang(falloff) {
+    const ctx = this.ctx;
+    if (!ctx || this.muted) return;
+    const now = ctx.currentTime;
+    const vol = Math.max(0.005, 0.095 * falloff);
+
+    // Metallic hull clang / hammer ring (inharmonic steel partials)
+    const base = 430 + Math.random() * 190;
+    for (const [ratio, amp] of [
+      [1, 0.65],
+      [1.62, 0.42],
+      [2.41, 0.25],
+    ]) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(base * ratio, now);
+      osc.frequency.exponentialRampToValueAtTime(base * ratio * 0.96, now + 0.32);
+      g.gain.setValueAtTime(0.0005, now);
+      g.gain.linearRampToValueAtTime(vol * amp, now + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0003, now + 0.34);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.36);
+    }
+
+    // Occasional deep steel plate groan/snap
+    if (Math.random() < 0.42) {
+      const groan = ctx.createOscillator();
+      const gg = ctx.createGain();
+      groan.type = 'sawtooth';
+      groan.frequency.setValueAtTime(98, now + 0.04);
+      groan.frequency.exponentialRampToValueAtTime(62, now + 0.36);
+      const gf = ctx.createBiquadFilter();
+      gf.type = 'lowpass';
+      gf.frequency.setValueAtTime(240, now + 0.04);
+      gg.gain.setValueAtTime(0.0005, now + 0.04);
+      gg.gain.linearRampToValueAtTime(vol * 0.55, now + 0.08);
+      gg.gain.exponentialRampToValueAtTime(0.0003, now + 0.38);
+      groan.connect(gf);
+      gf.connect(gg);
+      gg.connect(ctx.destination);
+      groan.start(now + 0.04);
+      groan.stop(now + 0.4);
+    }
+  }
+
+  updateAlang(dist) {
+    const MAX_DIST = 30;
+    if (this.muted || !Number.isFinite(dist) || dist >= MAX_DIST) {
+      if (this.alangNodes && this.ctx) {
+        this.alangNodes.torchGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.14);
+      }
+      return;
+    }
+
+    const nodes = this._ensureAlangNodes();
+    if (!nodes || !this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const proximity = Math.max(0, Math.min(1, 1 - dist / MAX_DIST));
+    const falloff = proximity * proximity;
+    const torchPulse = 0.78 + Math.sin(now * 9.5) * 0.22;
+
+    nodes.torchFilter.frequency.setTargetAtTime(1850 + proximity * 850, now, 0.1);
+    nodes.torchGain.gain.setTargetAtTime(Math.max(0.0001, falloff * 0.032 * torchPulse), now, 0.1);
+
+    const nowMs = performance.now();
+    if (nowMs >= this.nextAlangClangMs) {
+      this._playAlangClang(falloff);
+      this.nextAlangClangMs = nowMs + 780 + Math.random() * 950;
+    }
+  }
+
+  stopAlang() {
+    if (this.alangNodes && this.ctx) {
+      this.alangNodes.torchGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.08);
     }
   }
 

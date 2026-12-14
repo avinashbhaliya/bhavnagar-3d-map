@@ -47,6 +47,7 @@ export function createLandmarks(scene) {
     { x: 46.76, z: -162.82, r: 1.5 }, // Velavadar Watchtower
   ];
   let roroFerry = null;
+  let alangYard = null;
   let lighthouseBeam = null;
   let nishDarshan = null;
 
@@ -778,8 +779,9 @@ export function createLandmarks(scene) {
       funnel.position.set(-4.3, 3.9, 0);
       ship.add(funnel);
 
-      // Cargo containers / deck hatches on foredeck
-      for (let c = 0; c < 3; c++) {
+      // Cargo containers / deck hatches on foredeck (middle ship i === 1 is actively being dismantled)
+      const contLimit = i === 1 ? 2 : 3;
+      for (let c = 0; c < contLimit; c++) {
         const cont = new THREE.Mesh(
           new THREE.BoxGeometry(1.6, 0.75, 1.9),
           new THREE.MeshStandardMaterial({ color: contColors[(i + c) % contColors.length], roughness: 0.75 })
@@ -787,6 +789,29 @@ export function createLandmarks(scene) {
         cont.position.set(-0.6 + c * 1.9, 2.45, 0);
         cont.castShadow = true;
         ship.add(cont);
+      }
+
+      // Active dismantling visuals on middle vessel (i === 1): cut hull ribs + tilted broken bow section
+      if (i === 1) {
+        const scrapSteelMat = new THREE.MeshStandardMaterial({ color: '#7c2d12', roughness: 0.85, metalness: 0.35 });
+        const cutGlowMat = new THREE.MeshBasicMaterial({ color: '#fb923c' });
+        for (let r = 0; r < 4; r++) {
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.35, 2.55), scrapSteelMat);
+          rib.position.set(2.3 + r * 0.65, 1.85, 0);
+          rib.rotation.z = (r % 2 === 0 ? 1 : -1) * 0.08;
+          ship.add(rib);
+        }
+        // Cut/tilted bow plate falling forward into shallow water
+        const brokenBow = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.15, 2.2), rustHullMat);
+        brokenBow.position.set(5.3, 0.55, 0.25);
+        brokenBow.rotation.set(0.18, 0.14, -0.42);
+        brokenBow.castShadow = true;
+        ship.add(brokenBow);
+
+        // Glowing oxy-acetylene cutting seam
+        const cutSeam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.9, 2.25), cutGlowMat);
+        cutSeam.position.set(4.15, 1.45, 0);
+        ship.add(cutSeam);
       }
 
       aGroup.add(ship);
@@ -798,12 +823,63 @@ export function createLandmarks(scene) {
       mast.position.y = 2.9;
       mast.castShadow = true;
       crane.add(mast);
+
+      const boomPivot = new THREE.Group();
+      boomPivot.position.set(0, 5.6, 0);
       const boom = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.45, 0.45), i === 1 ? craneBlue : craneRed);
-      boom.position.set(2.4, 5.8, 0);
-      crane.add(boom);
+      boom.position.set(2.4, 0.2, 0);
+      boomPivot.add(boom);
       const cab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 1.0), marbleMat);
-      cab.position.set(-0.6, 5.4, 0);
-      crane.add(cab);
+      cab.position.set(-0.6, -0.2, 0);
+      boomPivot.add(cab);
+
+      if (i === 1) {
+        // Hanging steel cable + cut ship hull plate being lifted off the vessel
+        const cable = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.05, 0.05, 2.8, 6),
+          new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7, roughness: 0.3 })
+        );
+        cable.position.set(5.4, -1.4, 0);
+        boomPivot.add(cable);
+
+        const liftedPlate = new THREE.Mesh(
+          new THREE.BoxGeometry(1.75, 0.22, 1.35),
+          rustHullMat
+        );
+        liftedPlate.position.set(5.4, -2.85, 0);
+        liftedPlate.castShadow = true;
+        boomPivot.add(liftedPlate);
+
+        // Gas-cutting sparks & torch glow at the ship cut seam
+        const torchGlow = new THREE.Mesh(
+          new THREE.SphereGeometry(0.26, 8, 8),
+          new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.9 })
+        );
+        torchGlow.position.set(7.4, 1.65, 0.4);
+        aGroup.add(torchGlow);
+
+        const sparks = [];
+        for (let sp = 0; sp < 10; sp++) {
+          const spMat = new THREE.MeshBasicMaterial({
+            color: sp % 2 === 0 ? '#fb923c' : '#fef08a',
+            transparent: true,
+            opacity: 0.9,
+          });
+          const spMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.11), spMat);
+          aGroup.add(spMesh);
+          sparks.push({
+            mesh: spMesh,
+            mat: spMat,
+            phase: sp * 0.19,
+            vx: (Math.random() - 0.5) * 1.8,
+            vz: (Math.random() - 0.5) * 1.8,
+          });
+        }
+
+        alangYard = { boomPivot, cable, liftedPlate, torchGlow, sparks };
+      }
+
+      crane.add(boomPivot);
       aGroup.add(crane);
     }
 
@@ -1467,6 +1543,31 @@ export function createLandmarks(scene) {
           );
           p.mesh.scale.setScalar(sc);
           p.mat.opacity = (1 - t) * 0.55;
+        }
+      }
+
+      // Animate Alang Ship Breaking Yard: swinging crane lifting cut hull plate + cutting torch sparks
+      if (alangYard) {
+        const swing = Math.sin(time * 0.42);
+        alangYard.boomPivot.rotation.y = swing * 0.52;
+        const drop = 1.1 + (Math.cos(time * 0.84) * 0.5 + 0.5) * 1.35;
+        alangYard.cable.scale.y = drop / 2.8;
+        alangYard.cable.position.y = -drop * 0.5;
+        alangYard.liftedPlate.position.y = -drop - 0.1;
+        alangYard.liftedPlate.rotation.y = time * 0.35;
+
+        const flicker = 0.75 + Math.sin(time * 28) * 0.25 + Math.cos(time * 43) * 0.15;
+        alangYard.torchGlow.scale.setScalar(Math.max(0.5, flicker));
+
+        for (const s of alangYard.sparks) {
+          const st = (time * 1.9 + s.phase) % 1;
+          s.mesh.position.set(
+            7.4 + s.vx * st,
+            1.65 + st * 1.35 - st * st * 2.1,
+            0.4 + s.vz * st
+          );
+          s.mat.opacity = 1 - st;
+          s.mesh.scale.setScalar(1 - st * 0.6);
         }
       }
     },

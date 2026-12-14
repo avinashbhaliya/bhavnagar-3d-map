@@ -465,6 +465,7 @@ export function createDriveVehicle(scene) {
       state.jumpY = 0;
       state.jumpVy = 0;
       walkAudio.stopTraffic();
+      walkAudio.stopAlang();
       root.visible = false;
     },
     isActive() {
@@ -671,6 +672,8 @@ export function createDriveVehicle(scene) {
         if (d < nearestTrafficDist) nearestTrafficDist = d;
       }
       walkAudio.updateTraffic(nearestTrafficDist, isPerson);
+      const alangDist = Math.hypot(clampedX - 121.24, resolvedZ - 103.6);
+      walkAudio.updateAlang(alangDist);
 
       const roadOff = getRoadSurfaceOffset(clampedX, resolvedZ);
       const postFlow = getRiverFlowAt(clampedX, resolvedZ);
