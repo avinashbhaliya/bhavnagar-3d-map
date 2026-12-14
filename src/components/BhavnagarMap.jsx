@@ -208,6 +208,11 @@ export default function BhavnagarMap({
       if (driveSystem.isActive()) {
         const dInfo = driveSystem.update(dt, camera, controls);
         if (dInfo?.freeOrbitWalk) {
+          // Lock polar angle to elevated 3rd-person view (Image 1) — never allow top-down overhead (Image 2)
+          controls.minPolarAngle = 0.88;
+          controls.maxPolarAngle = 1.28;
+          controls.minDistance = 5.5;
+          controls.maxDistance = 13.5;
           controls.enabled = true;
           controls.update();
         } else {
@@ -217,6 +222,10 @@ export default function BhavnagarMap({
           onDriveSpeedRef.current(dInfo);
         }
       } else {
+        controls.minPolarAngle = 0;
+        controls.maxPolarAngle = Math.PI * 0.46;
+        controls.minDistance = 4.5;
+        controls.maxDistance = 780;
         controls.enabled = true;
         controls.update();
       }

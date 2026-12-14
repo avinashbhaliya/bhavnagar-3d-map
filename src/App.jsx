@@ -1215,7 +1215,7 @@ export default function App() {
         </div>
       )}
 
-      <div className="hint-bar">{ui.hint}</div>
+      {!driveActive && !darshanActive && <div className="hint-bar">{ui.hint}</div>}
     </div>
   );
 }
