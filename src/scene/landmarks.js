@@ -738,6 +738,8 @@ export function createLandmarks(scene) {
     const upperHullGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 1.2, bevelEnabled: false });
     upperHullGeo.rotateX(-Math.PI / 2);
 
+    const alangCranes = [];
+
     // 3 Realistic Beached Ocean Vessels along the Alang coast
     for (let i = 0; i < 3; i++) {
       const ship = new THREE.Group();
@@ -851,22 +853,31 @@ export function createLandmarks(scene) {
       cab.position.set(-0.6, -0.2, 0);
       boomPivot.add(cab);
 
-      if (i === 1) {
-        // Hanging steel cable + cut ship hull plate being lifted off the vessel
-        const cable = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.05, 0.05, 2.8, 6),
-          new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7, roughness: 0.3 })
-        );
-        cable.position.set(5.4, -1.4, 0);
-        boomPivot.add(cable);
+      // Hanging steel cable + lifted hull plate / salvage crate on EVERY shipyard crane!
+      const cable = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.05, 2.8, 6),
+        new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7, roughness: 0.3 })
+      );
+      cable.position.set(5.4, -1.4, 0);
+      boomPivot.add(cable);
 
-        const liftedPlate = new THREE.Mesh(
-          new THREE.BoxGeometry(1.75, 0.22, 1.35),
-          rustHullMat
-        );
-        liftedPlate.position.set(5.4, -2.85, 0);
-        liftedPlate.castShadow = true;
-        boomPivot.add(liftedPlate);
+      const liftedPlate = new THREE.Mesh(
+        i === 1 ? new THREE.BoxGeometry(1.75, 0.22, 1.35) : new THREE.BoxGeometry(1.35, 0.65, 1.15),
+        i === 1 ? rustHullMat : new THREE.MeshStandardMaterial({ color: contColors[i], roughness: 0.7 })
+      );
+      liftedPlate.position.set(5.4, -2.85, 0);
+      liftedPlate.castShadow = true;
+      boomPivot.add(liftedPlate);
+
+      alangCranes.push({
+        boomPivot,
+        cable,
+        liftedPlate,
+        speed: 0.38 + i * 0.11,
+        phase: i * 1.9,
+      });
+
+      if (i === 1) {
 
         // Gas-cutting sparks & torch glow on the quay-facing cut seam (clearly visible from the yard!)
         const torchGlow = new THREE.Mesh(
@@ -1171,10 +1182,57 @@ export function createLandmarks(scene) {
     aGroup.add(ship2PlacedCrate);
 
     if (alangYard) {
+      alangYard.alangCranes = alangCranes;
       alangYard.transferPivot = transferPivot;
       alangYard.tCable = tCable;
       alangYard.transferCargo = transferCargo;
       alangYard.ship2PlacedCrate = ship2PlacedCrate;
+
+      // 3 Small Port Tug / Fishing Boats ("nani hodiyo") bobbing near Alang ships for a real port feel
+      const smallBoats = [];
+      const boatConfigs = [
+        { x: 6.2, z: -15.6, rot: 0.45, hull: '#0284c7', trim: '#f8fafc', phase: 0.0 },
+        { x: 9.8, z: 4.8, rot: -0.35, hull: '#b45309', trim: '#fef08a', phase: 1.7 },
+        { x: 7.4, z: 16.0, rot: 0.25, hull: '#0f766e', trim: '#e2e8f0', phase: 3.1 },
+      ];
+      const boatShape = new THREE.Shape();
+      boatShape.moveTo(-1.1, -0.42);
+      boatShape.lineTo(0.65, -0.42);
+      boatShape.quadraticCurveTo(1.25, -0.24, 1.45, 0);
+      boatShape.quadraticCurveTo(1.25, 0.24, 0.65, 0.42);
+      boatShape.lineTo(-1.1, 0.42);
+      boatShape.closePath();
+      const boatHullGeo = new THREE.ExtrudeGeometry(boatShape, { depth: 0.38, bevelEnabled: false });
+      boatHullGeo.rotateX(-Math.PI / 2);
+
+      for (const bc of boatConfigs) {
+        const boat = new THREE.Group();
+        boat.position.set(bc.x, 0.12, bc.z);
+        boat.rotation.y = bc.rot;
+
+        const bHull = new THREE.Mesh(boatHullGeo, new THREE.MeshStandardMaterial({ color: bc.hull, roughness: 0.7 }));
+        bHull.castShadow = true;
+        boat.add(bHull);
+
+        const bCabin = new THREE.Mesh(
+          new THREE.BoxGeometry(0.75, 0.48, 0.54),
+          new THREE.MeshStandardMaterial({ color: bc.trim, roughness: 0.6 })
+        );
+        bCabin.position.set(-0.28, 0.56, 0);
+        bCabin.castShadow = true;
+        boat.add(bCabin);
+
+        const bMast = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.03, 0.035, 0.95, 6),
+          new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.5 })
+        );
+        bMast.position.set(0.35, 0.72, 0);
+        boat.add(bMast);
+
+        aGroup.add(boat);
+        smallBoats.push({ mesh: boat, baseRot: bc.rot, phase: bc.phase });
+      }
+      alangYard.smallBoats = smallBoats;
     }
 
     // Concrete Coastal Port Quay / Wharf & Shipyard Containers behind the ships
@@ -1934,15 +1992,22 @@ export function createLandmarks(scene) {
         }
       }
 
-      // Animate Alang Ship Breaking Yard: synchronized cutting, breaking, smashing ("bhuko") & audio!
+      // Animate Alang Ship Breaking Yard: ALL cranes active, small port boats, cutting, breaking & smashing!
       if (alangYard) {
-        const swing = Math.sin(time * 0.42);
-        alangYard.boomPivot.rotation.y = swing * 0.92;
-        const drop = 1.0 + (Math.cos(time * 0.84) * 0.5 + 0.5) * 1.65;
-        alangYard.cable.scale.y = drop / 2.8;
-        alangYard.cable.position.y = -drop * 0.5;
-        alangYard.liftedPlate.position.y = -drop - 0.1;
-        alangYard.liftedPlate.rotation.y = time * 0.35;
+        for (const cr of alangYard.alangCranes || []) {
+          const swing = Math.sin(time * cr.speed + cr.phase);
+          cr.boomPivot.rotation.y = swing * 0.95;
+          const drop = 1.0 + (Math.cos(time * cr.speed * 2 + cr.phase) * 0.5 + 0.5) * 1.7;
+          cr.cable.scale.y = drop / 2.8;
+          cr.cable.position.y = -drop * 0.5;
+          cr.liftedPlate.position.y = -drop - 0.18;
+          cr.liftedPlate.rotation.y = time * 0.4 + cr.phase;
+        }
+        for (const sb of alangYard.smallBoats || []) {
+          sb.mesh.position.y = 0.12 + Math.sin(time * 2.2 + sb.phase) * 0.06;
+          sb.mesh.rotation.z = Math.sin(time * 1.8 + sb.phase) * 0.05;
+          sb.mesh.rotation.x = Math.cos(time * 1.5 + sb.phase) * 0.04;
+        }
 
         // 3.2-second synchronized ship-breaking cycle:
         // Stage 0 (0.00-0.42): Gas cutter slices steel & sparks fly ('cut')
