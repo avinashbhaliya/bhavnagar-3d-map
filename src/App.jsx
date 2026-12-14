@@ -7,6 +7,7 @@ import { generateStoryPoster } from './utils/shareCard.js';
 import { heliAudio } from './utils/heliAudio.js';
 import { vehicleAudio } from './utils/vehicleAudio.js';
 import { darshanAudio } from './utils/darshanAudio.js';
+import { walkAudio } from './utils/walkAudio.js';
 
 const STORAGE_KEY = 'bhavnagar_citizens_v1';
 
@@ -682,12 +683,28 @@ export default function App() {
                       const next = !driveMuted;
                       setDriveMuted(next);
                       vehicleAudio.setMuted(next);
+                      walkAudio.setMuted(next);
                     }}
-                    aria-label="Toggle vehicle sound"
+                    aria-label="Toggle sound"
                   >
                     {driveMuted ? '🔇' : '🔊'}
                   </button>
                 </>
+              )}
+              {driveVehicle === 'person' && (
+                <button
+                  type="button"
+                  className="mini-add-btn"
+                  onClick={() => {
+                    const next = !driveMuted;
+                    setDriveMuted(next);
+                    vehicleAudio.setMuted(next);
+                    walkAudio.setMuted(next);
+                  }}
+                  aria-label="Toggle walking sound"
+                >
+                  {driveMuted ? '🔇' : '🔊'}
+                </button>
               )}
               <button
                 type="button"

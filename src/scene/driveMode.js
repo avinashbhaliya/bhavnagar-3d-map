@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getBankTerrainHeight, getCoastX, getTerrainHeight, isInsideBhavnagarDistrict } from './terrain.js';
 import { getRiverFlowAt, getRoadSurfaceOffset, getShatrunjayaSurfaceOffset } from './placementCheck.js';
+import { walkAudio } from '../utils/walkAudio.js';
 
 /**
  * Lightweight 3D Arcade Drive Mode (Car or Bike) across Bhavnagar District.
@@ -725,7 +726,11 @@ export function createDriveVehicle(scene) {
           rightArmPivot.rotation.z = 0.08;
         } else if (inWater) {
           // ~70-degree horizontal swimming/swept-in-current pose!
+          const prevSplash = Math.floor(state.walkPhase / Math.PI);
           state.walkPhase += dt * 11.5;
+          if (Math.floor(state.walkPhase / Math.PI) !== prevSplash) {
+            walkAudio.playStep(true, false);
+          }
           personGroup.rotation.x = 1.22 + Math.sin(state.walkPhase * 0.65) * 0.08;
           personGroup.position.y = 0.42 + Math.sin(state.walkPhase) * 0.05;
           leftLegPivot.rotation.x = Math.sin(state.walkPhase) * 0.65;
@@ -748,7 +753,12 @@ export function createDriveVehicle(scene) {
         } else {
           personGroup.rotation.x = 0;
           const moveRatio = Math.min(1, Math.abs(state.speed) / 8);
+          const prevStepIdx = Math.floor(state.walkPhase / Math.PI);
           state.walkPhase += dt * (4 + Math.abs(state.speed) * 0.9);
+          const nextStepIdx = Math.floor(state.walkPhase / Math.PI);
+          if (nextStepIdx !== prevStepIdx && moveRatio > 0.18 && state.jumpY <= 0.02) {
+            walkAudio.playStep(false, input.sprint);
+          }
           const swing = Math.sin(state.walkPhase) * 0.72 * moveRatio;
           leftLegPivot.rotation.x = swing;
           rightLegPivot.rotation.x = -swing;
