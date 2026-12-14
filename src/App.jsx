@@ -61,6 +61,7 @@ export default function App() {
   const [vehicleSubmerged, setVehicleSubmerged] = useState(false);
   const [nearNishkalank, setNearNishkalank] = useState(false);
   const [nearTrafficCar, setNearTrafficCar] = useState(false);
+  const [nearTrafficType, setNearTrafficType] = useState(null);
   const [nearParkedVehicle, setNearParkedVehicle] = useState(null);
   const [darshanActive, setDarshanActive] = useState(false);
   const [darshanArrived, setDarshanArrived] = useState(false);
@@ -420,6 +421,7 @@ export default function App() {
             setOutsideDistrict(Boolean(info.outsideDistrict));
             setNearNishkalank(Boolean(info.nearNishkalank));
             setNearTrafficCar(Boolean(info.nearTrafficCar));
+            setNearTrafficType(info.nearTrafficType || null);
             setNearParkedVehicle(info.nearParkedVehicle || null);
             setVehicleSubmerged(Boolean(info.vehicleSubmerged));
           }
@@ -644,7 +646,9 @@ export default function App() {
                 ? (lang === 'gu' ? 'બાઈક ચલાવો' : 'Ride Bike')
                 : nearParkedVehicle === 'car'
                   ? (lang === 'gu' ? 'કારમાં બેસી ચલાવો' : 'Enter & Drive Car')
-                  : (lang === 'gu' ? 'ડ્રાઈવરને કાઢી કાર ચલાવો' : 'Pull Driver & Drive')}
+                  : nearTrafficType === 'bike'
+                    ? (lang === 'gu' ? 'રાઈડરને ઉતારી બાઈક ચલાવો' : 'Take & Ride Bike')
+                    : (lang === 'gu' ? 'ડ્રાઈવરને કાઢી કાર ચલાવો' : 'Pull Driver & Drive')}
             </button>
           )}
           <div className="drive-hud">

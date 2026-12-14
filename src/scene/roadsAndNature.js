@@ -64,6 +64,71 @@ function createCarGeometry() {
   return mergeGeometries(parts, false);
 }
 
+/**
+ * Builds distinct motorcycle geometries (sport, cruiser, commuter) with rider & helmet.
+ */
+function createTrafficBikeGeometry(variant = 'sport') {
+  const parts = [];
+  const addPart = (geo, r, g, b) => {
+    const count = geo.attributes.position.count;
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      colors[i * 3] = r;
+      colors[i * 3 + 1] = g;
+      colors[i * 3 + 2] = b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    parts.push(geo);
+  };
+
+  // Wheels
+  const wheelR = variant === 'commuter' ? 0.14 : 0.17;
+  for (const wz of [-0.38, 0.38]) {
+    const w = new THREE.CylinderGeometry(wheelR, wheelR, 0.08, 10);
+    w.rotateZ(Math.PI / 2);
+    w.translate(0, wheelR, wz);
+    addPart(w, 0.1, 0.1, 0.12);
+  }
+
+  // Tank / body fairing (instance color multiplies white 1,1,1)
+  if (variant === 'sport') {
+    const fairing = new THREE.BoxGeometry(0.22, 0.24, 0.68);
+    fairing.translate(0, 0.34, 0.04);
+    addPart(fairing, 1, 1, 1);
+    const visor = new THREE.BoxGeometry(0.2, 0.16, 0.22);
+    visor.rotateX(-0.45);
+    visor.translate(0, 0.48, 0.32);
+    addPart(visor, 0.08, 0.12, 0.2);
+  } else if (variant === 'cruiser') {
+    const tank = new THREE.BoxGeometry(0.24, 0.2, 0.56);
+    tank.translate(0, 0.35, 0.02);
+    addPart(tank, 1, 1, 1);
+    const exhaust = new THREE.CylinderGeometry(0.035, 0.04, 0.62, 6);
+    exhaust.rotateX(Math.PI / 2);
+    exhaust.translate(0.14, 0.2, -0.18);
+    addPart(exhaust, 0.8, 0.84, 0.88);
+  } else {
+    const body = new THREE.BoxGeometry(0.26, 0.24, 0.66);
+    body.translate(0, 0.3, -0.02);
+    addPart(body, 1, 1, 1);
+    const apron = new THREE.BoxGeometry(0.24, 0.32, 0.14);
+    apron.translate(0, 0.34, 0.28);
+    addPart(apron, 1, 1, 1);
+  }
+
+  // Rider torso + helmet
+  const rider = new THREE.BoxGeometry(0.24, 0.34, 0.18);
+  rider.rotateX(variant === 'sport' ? 0.38 : 0.12);
+  rider.translate(0, 0.6, -0.08);
+  addPart(rider, 0.12, 0.16, 0.24);
+
+  const helm = new THREE.SphereGeometry(0.11, 8, 8);
+  helm.translate(0, variant === 'sport' ? 0.8 : 0.84, variant === 'sport' ? 0.04 : -0.04);
+  addPart(helm, 0.94, 0.96, 0.98);
+
+  return mergeGeometries(parts, false);
+}
+
 function sampleBridgeLift(x, z) {
   const rDist = getRiverFlowAt(x, z).dist;
   if (rDist >= 4.4) return 0;
@@ -347,6 +412,35 @@ export function createRoadsAndNature(scene) {
     cars.setColorAt(i, cCol.set(carColors[i % carColors.length]));
   }
   group.add(cars);
+
+  // Moving 3D Bikes (3 distinct company/model styles: Sport, Cruiser, Commuter)
+  const bikeModels = [
+    { variant: 'sport', count: 4, colors: ['#f97316', '#22c55e', '#2563eb', '#dc2626'] },
+    { variant: 'cruiser', count: 4, colors: ['#18181b', '#7f1d1d', '#334155', '#a16207'] },
+    { variant: 'commuter', count: 4, colors: ['#0284c7', '#e2e8f0', '#b91c1c', '#0d9488'] },
+  ];
+  const bikeEntries = [];
+  bikeModels.forEach((bm) => {
+    const bGeo = createTrafficBikeGeometry(bm.variant);
+    const bMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      vertexColors: true,
+      roughness: 0.35,
+      metalness: 0.3,
+    });
+    const bInst = new THREE.InstancedMesh(bGeo, bMat, bm.count);
+    bInst.castShadow = true;
+    for (let j = 0; j < bm.count; j++) {
+      bInst.setColorAt(j, cCol.set(bm.colors[j % bm.colors.length]));
+      bikeEntries.push({
+        inst: bInst,
+        localIdx: j,
+        color: bm.colors[j % bm.colors.length],
+        variant: bm.variant,
+      });
+    }
+    group.add(bInst);
+  });
 
   // ==========================================
   // 2. MAJOR RIVERS (Animated Flowing Water) & SHETRUNJI DAM
@@ -707,15 +801,28 @@ export function createRoadsAndNature(scene) {
   const tmpPos = new THREE.Vector3();
   const tmpTan = new THREE.Vector3();
   const carDummy = new THREE.Object3D();
-  const trafficColliders = Array.from({ length: carCount }, (_, i) => ({
-    x: 0,
-    z: 0,
-    r: 0.95,
-    idx: i,
-    yaw: 0,
-    color: carColors[i % carColors.length],
-    hijackedUntil: 0,
-  }));
+  const trafficColliders = [
+    ...Array.from({ length: carCount }, (_, i) => ({
+      x: 0,
+      z: 0,
+      r: 0.95,
+      idx: i,
+      vehicleType: 'car',
+      yaw: 0,
+      color: carColors[i % carColors.length],
+      hijackedUntil: 0,
+    })),
+    ...bikeEntries.map((be, bi) => ({
+      x: 0,
+      z: 0,
+      r: 0.65,
+      idx: carCount + bi,
+      vehicleType: 'bike',
+      yaw: 0,
+      color: be.color,
+      hijackedUntil: 0,
+    })),
+  ];
 
   return {
     obstacles,
@@ -753,6 +860,39 @@ export function createRoadsAndNature(scene) {
         tc.yaw = Math.atan2(tmpTan.x * dir, tmpTan.z * dir);
       }
       cars.instanceMatrix.needsUpdate = true;
+
+      // Animate all 12 highway & district bikes
+      for (let bi = 0; bi < bikeEntries.length; bi++) {
+        const be = bikeEntries[bi];
+        const tc = trafficColliders[carCount + bi];
+        if (tc.hijackedUntil > nowMs) {
+          carDummy.position.set(0, -50, 0);
+          carDummy.scale.setScalar(0.001);
+          carDummy.updateMatrix();
+          be.inst.setMatrixAt(be.localIdx, carDummy.matrix);
+          tc.x = 9999;
+          tc.z = 9999;
+          continue;
+        }
+        const curve = roadCurves[(bi * 2 + 1) % roadCurves.length];
+        const speed = 0.014 + (bi % 3) * 0.004;
+        const dir = bi % 2 === 0 ? 1 : -1;
+        let t = (time * speed * dir + (bi + 0.35) / bikeEntries.length) % 1;
+        if (t < 0) t += 1;
+        curve.getPointAt(t, tmpPos);
+        curve.getTangentAt(t, tmpTan);
+        carDummy.position.set(tmpPos.x, tmpPos.y + 0.02, tmpPos.z);
+        carDummy.scale.setScalar(1);
+        carDummy.lookAt(tmpPos.x + tmpTan.x * dir, tmpPos.y + 0.02, tmpPos.z + tmpTan.z * dir);
+        carDummy.updateMatrix();
+        be.inst.setMatrixAt(be.localIdx, carDummy.matrix);
+        tc.x = tmpPos.x;
+        tc.z = tmpPos.z;
+        tc.yaw = Math.atan2(tmpTan.x * dir, tmpTan.z * dir);
+      }
+      for (let bi = 0; bi < bikeEntries.length; bi += 4) {
+        bikeEntries[bi].inst.instanceMatrix.needsUpdate = true;
+      }
     },
   };
 }

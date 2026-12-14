@@ -91,6 +91,32 @@ export function createDriveVehicle(scene) {
     tl.position.set(hx, 0.46, -1.36);
     carGroup.add(tl);
   }
+
+  // Twin rear titanium exhaust pipes + animated supercar nitro flame & gas puffs
+  const exhaustMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.85, roughness: 0.2 });
+  const nitroFlames = [];
+  const exhaustPuffs = [];
+  const flameMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.88 });
+  for (const ex of [-0.26, 0.26]) {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.22, 10), exhaustMat);
+    pipe.rotation.x = Math.PI / 2;
+    pipe.position.set(ex, 0.24, -1.4);
+    carGroup.add(pipe);
+
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.55, 8), flameMat);
+    flame.rotation.x = -Math.PI / 2;
+    flame.position.set(ex, 0.24, -1.72);
+    flame.visible = false;
+    carGroup.add(flame);
+    nitroFlames.push(flame);
+  }
+  for (let p = 0; p < 8; p++) {
+    const pMat = new THREE.MeshBasicMaterial({ color: '#cbd5e1', transparent: true, opacity: 0.45 });
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.14, 7, 7), pMat);
+    puff.visible = false;
+    carGroup.add(puff);
+    exhaustPuffs.push({ mesh: puff, mat: pMat, offset: p / 8, side: p % 2 === 0 ? -0.26 : 0.26 });
+  }
   carGroup.scale.setScalar(0.58);
   root.add(carGroup);
 
@@ -575,11 +601,14 @@ export function createDriveVehicle(scene) {
 
       best.hijackedUntil = nowMs + 25000;
       const carYaw = Number.isFinite(best.yaw) ? best.yaw : state.yaw;
-      if (best.color) {
+      const vType = best.vehicleType === 'bike' ? 'bike' : 'car';
+      if (vType === 'car' && best.color) {
         lamboMat.color.set(best.color);
+      } else if (vType === 'bike' && best.color) {
+        bikeRedMat.color.set(best.color);
       }
 
-      // Eject the driver out of the left door and make them run away!
+      // Eject the driver/rider out of the left side and make them run away!
       const sideX = -Math.cos(carYaw);
       const sideZ = Math.sin(carYaw);
       ejectedState.x = best.x + sideX * 1.45;
@@ -591,20 +620,20 @@ export function createDriveVehicle(scene) {
       ejectedState.phase = 0;
       ejectedGroup.visible = true;
 
-      // Put player in the driver's seat!
+      // Put player in the driver's seat / on the bike!
       const gy = Math.max(0.3, getTerrainHeight(best.x, best.z));
       state.pos.set(best.x, gy, best.z);
       state.smoothY = gy;
       state.yaw = carYaw;
       state.speed = 5.5;
-      state.vehicle = 'car';
+      state.vehicle = vType;
       state.firstPerson = false;
       state.camInit = false;
       syncVisibility();
 
       walkAudio.playCrash(0.55);
       walkAudio.playOuch();
-      return 'car';
+      return vType;
     },
     setInput(key, val) {
       if (key in input) {
@@ -824,10 +853,14 @@ export function createDriveVehicle(scene) {
 
       // Subtle passing-car sound when a highway vehicle drives close by
       let nearestTrafficDist = Infinity;
+      let nearestTrafficType = null;
       for (let i = 0; i < trafficObstacles.length; i++) {
         const ob = trafficObstacles[i];
         const d = Math.hypot(clampedX - ob.x, resolvedZ - ob.z);
-        if (d < nearestTrafficDist) nearestTrafficDist = d;
+        if (d < nearestTrafficDist) {
+          nearestTrafficDist = d;
+          nearestTrafficType = ob.vehicleType === 'bike' ? 'bike' : 'car';
+        }
       }
       walkAudio.updateTraffic(nearestTrafficDist, isPerson);
       const alangDist = Math.hypot(clampedX - 121.24, resolvedZ - 103.6);
@@ -903,6 +936,36 @@ export function createDriveVehicle(scene) {
         state.yaw,
         inVehicleSea ? 0.1 : state.vehicle === 'bike' ? steerDir * -0.22 * Math.min(1, Math.abs(state.speed) / 15) : 0
       );
+
+      // Animate Supercar rear nitro flame + exhaust gas puffs when driving
+      if (state.vehicle === 'car') {
+        const spdAbs = Math.abs(state.speed);
+        const boosting = input.forward && state.speed > 2.5;
+        const nowSec = performance.now() * 0.001;
+        flameMat.color.set(state.speed > 16 ? '#38bdf8' : '#fb923c');
+        for (const fl of nitroFlames) {
+          fl.visible = boosting;
+          if (boosting) {
+            const flick = 0.7 + Math.sin(nowSec * 45 + fl.position.x * 10) * 0.35;
+            fl.scale.set(1, flick * Math.min(1.8, 0.7 + spdAbs / 18), 1);
+            fl.position.z = -1.55 - fl.scale.y * 0.22;
+          }
+        }
+        for (const ep of exhaustPuffs) {
+          const showPuff = spdAbs > 1.2;
+          ep.mesh.visible = showPuff;
+          if (showPuff) {
+            const pt = (nowSec * (1.2 + spdAbs * 0.08) + ep.offset) % 1;
+            ep.mesh.position.set(
+              ep.side + Math.sin(pt * 8 + ep.offset * 6) * 0.08,
+              0.24 + pt * 0.28,
+              -1.52 - pt * (1.1 + spdAbs * 0.06)
+            );
+            ep.mesh.scale.setScalar(0.6 + pt * 1.45);
+            ep.mat.opacity = (1 - pt) * 0.42;
+          }
+        }
+      }
 
       // Animate walking limbs, swimming-in-current action, OR fall-and-stand-up pose
       if (isPerson) {
@@ -1050,6 +1113,7 @@ export function createDriveVehicle(scene) {
         outsideDistrict: !isInsideBhavnagarDistrict(clampedX, resolvedZ) && !onCausewayDeck,
         nearNishkalank: Math.hypot(clampedX - 162.54, resolvedZ - 25.76) < 22,
         nearTrafficCar: isPerson && nearestTrafficDist < 4.8,
+        nearTrafficType: isPerson && nearestTrafficDist < 4.8 ? nearestTrafficType : null,
         nearParkedVehicle: nearParkedDist < 4.5 ? parked.type : null,
         freeOrbitWalk: !state.firstPerson && state.darshanPhase === 'none',
         vehicleSubmerged: inVehicleSea,
