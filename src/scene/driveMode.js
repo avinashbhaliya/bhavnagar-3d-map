@@ -635,6 +635,8 @@ export function createDriveVehicle(scene) {
               state.knockVz = nzDir * 11.5;
               state.jumpVy = 7.8;
               state.jumpY = Math.max(0.05, state.jumpY);
+              walkAudio.playCrash(1.0);
+              walkAudio.playOuch();
             }
           }
         }
@@ -646,6 +648,9 @@ export function createDriveVehicle(scene) {
         resolveAgainst(trafficObstacles, true);
       }
       if (collided) {
+        if (Math.abs(state.speed) > 2.4) {
+          walkAudio.playCrash(Math.min(1.0, Math.abs(state.speed) / 14));
+        }
         state.speed *= 0.85;
       }
 

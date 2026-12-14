@@ -9,6 +9,7 @@ class WalkAudioEngine {
     this.stepToggle = 0;
     this.trafficNodes = null;
     this.prevTrafficDist = null;
+    this.lastCrashMs = 0;
   }
 
   _ensureCtx() {
@@ -182,6 +183,88 @@ class WalkAudioEngine {
     filter.connect(nGain);
     nGain.connect(ctx.destination);
     src.start(now);
+  }
+
+  playCrash(intensity = 1) {
+    if (this.muted) return;
+    const nowMs = performance.now();
+    if (nowMs - this.lastCrashMs < 350) return;
+    this.lastCrashMs = nowMs;
+
+    const ctx = this._ensureCtx();
+    if (!ctx || !this.noiseBuffer) return;
+
+    const now = ctx.currentTime;
+    const scale = Math.max(0.35, Math.min(1.2, intensity));
+
+    // Heavy impact thump ("athdavano")
+    const thump = ctx.createOscillator();
+    const tGain = ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(145, now);
+    thump.frequency.exponentialRampToValueAtTime(34, now + 0.18);
+    tGain.gain.setValueAtTime(0.001, now);
+    tGain.gain.linearRampToValueAtTime(0.22 * scale, now + 0.01);
+    tGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.22);
+    thump.connect(tGain);
+    tGain.connect(ctx.destination);
+    thump.start(now);
+    thump.stop(now + 0.23);
+
+    // Metallic crunch / scrape burst
+    const crunch = ctx.createBufferSource();
+    crunch.buffer = this.noiseBuffer;
+    const cFilter = ctx.createBiquadFilter();
+    cFilter.type = 'bandpass';
+    cFilter.frequency.setValueAtTime(980, now);
+    cFilter.frequency.exponentialRampToValueAtTime(280, now + 0.15);
+    cFilter.Q.setValueAtTime(1.1, now);
+    const cGain = ctx.createGain();
+    cGain.gain.setValueAtTime(0.18 * scale, now);
+    cGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.16);
+    crunch.connect(cFilter);
+    cFilter.connect(cGain);
+    cGain.connect(ctx.destination);
+    crunch.start(now);
+  }
+
+  playOuch() {
+    if (this.muted) return;
+    const ctx = this._ensureCtx();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + 0.045;
+
+    // Expressive "ouuuch!" vocal formant glide
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(335, now);
+    osc.frequency.linearRampToValueAtTime(375, now + 0.05);
+    osc.frequency.exponentialRampToValueAtTime(155, now + 0.34);
+
+    const formant1 = ctx.createBiquadFilter();
+    formant1.type = 'bandpass';
+    formant1.frequency.setValueAtTime(760, now);
+    formant1.frequency.exponentialRampToValueAtTime(390, now + 0.32);
+    formant1.Q.setValueAtTime(3.2, now);
+
+    const formant2 = ctx.createBiquadFilter();
+    formant2.type = 'lowpass';
+    formant2.frequency.setValueAtTime(1450, now);
+
+    const vGain = ctx.createGain();
+    vGain.gain.setValueAtTime(0.0005, now);
+    vGain.gain.linearRampToValueAtTime(0.15, now + 0.025);
+    vGain.gain.setValueAtTime(0.13, now + 0.14);
+    vGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.36);
+
+    osc.connect(formant1);
+    formant1.connect(formant2);
+    formant2.connect(vGain);
+    vGain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.37);
   }
 }
 
