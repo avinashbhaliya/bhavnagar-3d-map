@@ -60,6 +60,7 @@ export default function App() {
   const [outsideDistrict, setOutsideDistrict] = useState(false);
   const [vehicleSubmerged, setVehicleSubmerged] = useState(false);
   const [nearNishkalank, setNearNishkalank] = useState(false);
+  const [nearAlang, setNearAlang] = useState(false);
   const [nearTrafficCar, setNearTrafficCar] = useState(false);
   const [nearTrafficType, setNearTrafficType] = useState(null);
   const [nearParkedVehicle, setNearParkedVehicle] = useState(null);
@@ -420,6 +421,7 @@ export default function App() {
             setDriveSpeed(info.kmh);
             setOutsideDistrict(Boolean(info.outsideDistrict));
             setNearNishkalank(Boolean(info.nearNishkalank));
+            setNearAlang(Boolean(info.nearAlang));
             setNearTrafficCar(Boolean(info.nearTrafficCar));
             setNearTrafficType(info.nearTrafficType || null);
             setNearParkedVehicle(info.nearParkedVehicle || null);
@@ -621,6 +623,13 @@ export default function App() {
               🚧 {lang === 'gu'
                 ? 'અંડર ડેવલપમેન્ટ · ભાવનગર જિલ્લાની બહાર (અમરેલી / બોટાદ / અમદાવાદ ટૂંક સમયમાં!)'
                 : 'Under Development · Outside Bhavnagar District (Coming Soon!)'}
+            </div>
+          )}
+          {nearAlang && !darshanActive && (
+            <div className="outside-district-badge" style={{ top: '64px', background: 'rgba(15, 23, 42, 0.88)', borderColor: '#f59e0b', color: '#fef08a' }}>
+              🚢 {lang === 'gu'
+                ? 'આ જુઓ અલંગ! જહાજ તૂટે છે, તણખા ઉડે છે, ક્રેન ચાલે છે, મજૂરો કામ કરે છે.'
+                : 'Look at Alang! Ships breaking, sparks flying, cranes running, workers in action.'}
             </div>
           )}
           {nearNishkalank && !darshanActive && (

@@ -1112,6 +1112,7 @@ export function createDriveVehicle(scene) {
         kmh: Math.round(Math.abs(state.speed) * (isPerson ? 1.2 : 3.5)),
         outsideDistrict: !isInsideBhavnagarDistrict(clampedX, resolvedZ) && !onCausewayDeck,
         nearNishkalank: Math.hypot(clampedX - 162.54, resolvedZ - 25.76) < 22,
+        nearAlang: alangDist < 30,
         nearTrafficCar: isPerson && nearestTrafficDist < 4.8,
         nearTrafficType: isPerson && nearestTrafficDist < 4.8 ? nearestTrafficType : null,
         nearParkedVehicle: nearParkedDist < 4.5 ? parked.type : null,
