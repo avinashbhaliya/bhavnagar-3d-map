@@ -879,29 +879,80 @@ export function createLandmarks(scene) {
 
       if (i === 1) {
 
-        // Gas-cutting sparks & torch glow on the quay-facing cut seam (clearly visible from the yard!)
+        // Gas-cutting sparks & torch glow on the quay-facing cut seam + upper ship deck welder
         const torchGlow = new THREE.Mesh(
-          new THREE.SphereGeometry(0.3, 8, 8),
-          new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.92 })
+          new THREE.SphereGeometry(0.42, 10, 10),
+          new THREE.MeshBasicMaterial({
+            color: '#fef08a',
+            transparent: true,
+            opacity: 0.95,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
         );
-        torchGlow.position.set(1.75, 2.15, 0.25);
+        torchGlow.position.set(1.75, 2.2, 0.25);
         aGroup.add(torchGlow);
 
+        const sparkLight = new THREE.PointLight('#ff9e2c', 3.2, 14);
+        sparkLight.position.set(1.9, 2.5, 0.25);
+        aGroup.add(sparkLight);
+
         const sparks = [];
-        for (let sp = 0; sp < 14; sp++) {
+        for (let sp = 0; sp < 26; sp++) {
           const spMat = new THREE.MeshBasicMaterial({
-            color: sp % 2 === 0 ? '#fb923c' : '#fef08a',
+            color: sp % 3 === 0 ? '#ffffff' : sp % 2 === 0 ? '#fb923c' : '#facc15',
             transparent: true,
-            opacity: 0.92,
+            opacity: 0.98,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
           });
-          const spMesh = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.13), spMat);
+          const spMesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.16), spMat);
           aGroup.add(spMesh);
+          const ang = (sp / 26) * Math.PI * 2 + (sp % 3) * 0.35;
+          const spd = 1.4 + (sp % 5) * 0.55;
           sparks.push({
             mesh: spMesh,
             mat: spMat,
-            phase: sp * 0.14,
-            vx: (Math.random() - 0.5) * 2.4,
-            vz: (Math.random() - 0.5) * 2.4,
+            phase: sp / 26,
+            vx: Math.cos(ang) * spd,
+            vz: Math.sin(ang) * spd,
+            vy: 2.1 + (sp % 4) * 0.55,
+          });
+        }
+
+        const deckTorchGlow = new THREE.Mesh(
+          new THREE.SphereGeometry(0.36, 10, 10),
+          new THREE.MeshBasicMaterial({
+            color: '#fde047',
+            transparent: true,
+            opacity: 0.92,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        deckTorchGlow.position.set(2.55, 2.35, -0.95);
+        aGroup.add(deckTorchGlow);
+
+        const deckSparks = [];
+        for (let sp = 0; sp < 18; sp++) {
+          const spMat = new THREE.MeshBasicMaterial({
+            color: sp % 2 === 0 ? '#f97316' : '#fef08a',
+            transparent: true,
+            opacity: 0.95,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          });
+          const spMesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.3, 0.15), spMat);
+          aGroup.add(spMesh);
+          const ang = (sp / 18) * Math.PI * 2;
+          const spd = 1.2 + (sp % 4) * 0.5;
+          deckSparks.push({
+            mesh: spMesh,
+            mat: spMat,
+            phase: sp / 18,
+            vx: Math.cos(ang) * spd,
+            vz: Math.sin(ang) * spd,
+            vy: 1.9 + (sp % 3) * 0.55,
           });
         }
 
@@ -1117,7 +1168,10 @@ export function createLandmarks(scene) {
           cable,
           liftedPlate,
           torchGlow,
+          sparkLight,
           sparks,
+          deckTorchGlow,
+          deckSparks,
           cArmPivot: w1.rightArmPivot,
           hammerArmPivot: w2.rightArmPivot,
           hammerLeftArmPivot: w2.leftArmPivot,
@@ -2025,9 +2079,12 @@ export function createLandmarks(scene) {
 
         const cuttingActive = stage === 0;
         alangYard.torchGlow.visible = cuttingActive;
+        alangYard.sparkLight.intensity = cuttingActive
+          ? 2.8 + Math.sin(time * 32) * 1.1
+          : 1.4 + Math.sin(time * 24) * 0.6;
         if (cuttingActive) {
-          const flicker = 0.75 + Math.sin(time * 28) * 0.25 + Math.cos(time * 43) * 0.15;
-          alangYard.torchGlow.scale.setScalar(Math.max(0.5, flicker));
+          const flicker = 0.8 + Math.sin(time * 28) * 0.25 + Math.cos(time * 43) * 0.15;
+          alangYard.torchGlow.scale.setScalar(Math.max(0.55, flicker));
           alangYard.cArmPivot.rotation.y = Math.sin(time * 9) * 0.25;
         } else {
           alangYard.cArmPivot.rotation.y = 0;
@@ -2036,15 +2093,31 @@ export function createLandmarks(scene) {
         for (const s of alangYard.sparks) {
           s.mesh.visible = cuttingActive;
           if (cuttingActive) {
-            const st = (time * 2.4 + s.phase) % 1;
+            const st = (time * 2.6 + s.phase) % 1;
             s.mesh.position.set(
               1.75 + s.vx * st,
-              2.15 + st * 1.45 - st * st * 2.2,
+              2.2 + st * s.vy - st * st * 2.8,
               0.25 + s.vz * st
             );
+            s.mesh.rotation.set(st * 5, st * 4, Math.atan2(s.vx, s.vy));
             s.mat.opacity = 1 - st;
-            s.mesh.scale.setScalar(1 - st * 0.6);
+            s.mesh.scale.setScalar(1.15 - st * 0.65);
           }
+        }
+
+        // Continuous upper-deck welding sparks on the ship hull so sparks are always flying!
+        const deckFlick = 0.75 + Math.sin(time * 34) * 0.3;
+        alangYard.deckTorchGlow.scale.setScalar(Math.max(0.5, deckFlick));
+        for (const s of alangYard.deckSparks) {
+          const st = (time * 2.8 + s.phase) % 1;
+          s.mesh.position.set(
+            2.55 + s.vx * st,
+            2.35 + st * s.vy - st * st * 2.6,
+            -0.95 + s.vz * st
+          );
+          s.mesh.rotation.set(st * 6, st * 3, st * 4);
+          s.mat.opacity = 1 - st;
+          s.mesh.scale.setScalar(1.1 - st * 0.6);
         }
 
         // Hammer swing: raises up in stage 0, slams down in stage 1

@@ -98,6 +98,34 @@ export default function App() {
   const [newTaluka, setNewTaluka] = useState('taluka-talaja');
   const [copiedMsg, setCopiedMsg] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
+  const isReelMode = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('reel') === '1';
+  const [reelCaption, setReelCaption] = useState({ text: '', badge: '' });
+
+  useEffect(() => {
+    if (!isReelMode) return;
+    window.__REEL_APP__ = {
+      setTimeOfDay,
+      setHeliActive,
+      setDriveActive,
+      setDriveVehicle,
+      setDarshanActive,
+      setBiliBurst,
+      setGarlandBurst,
+      setPetalBurst,
+      setSelectedId,
+      setFlyCounter,
+      setCaption: (text, badge = '') => setReelCaption({ text, badge }),
+      enterNearest: () => {
+        const v = driveInputRef.current?.enterNearest?.();
+        if (v) setDriveVehicle(v);
+        return v;
+      },
+      setDriveInput: (k, v) => driveInputRef.current?.setInput?.(k, v),
+    };
+    return () => {
+      delete window.__REEL_APP__;
+    };
+  }, [isReelMode]);
 
   const normalizedInputHandle = useMemo(() => {
     let clean = newHandle.trim().replace(/\s+/g, '').toLowerCase();
@@ -382,7 +410,96 @@ export default function App() {
   };
 
   return (
-    <div className="map-root">
+    <div className={isReelMode ? 'map-root reel-mode' : 'map-root'}>
+      {isReelMode && (
+        <style>{`
+          .map-root.reel-mode .hud-top,
+          .map-root.reel-mode .hud-bottom,
+          .map-root.reel-mode .drive-hud,
+          .map-root.reel-mode .drive-arrows,
+          .map-root.reel-mode .virtual-joystick,
+          .map-root.reel-mode .drive-action-cluster,
+          .map-root.reel-mode .modal-backdrop,
+          .map-root.reel-mode .darshan-float-btn,
+          .map-root.reel-mode .outside-district-badge,
+          .map-root.reel-mode .heli-hud,
+          .map-root.reel-mode .toast-pill,
+          .map-root.reel-mode .places-toggle,
+          .map-root.reel-mode .places-drawer,
+          .map-root.reel-mode .darshan-bar,
+          .map-root.reel-mode .hud-side-drawer {
+            display: none !important;
+          }
+        `}</style>
+      )}
+      {isReelMode && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            pointerEvents: 'none',
+            zIndex: 90,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            padding: '28px 20px 64px',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div
+              style={{
+                background: 'rgba(15, 23, 42, 0.78)',
+                border: '1.5px solid rgba(250, 204, 21, 0.7)',
+                borderRadius: '999px',
+                padding: '6px 14px',
+                color: '#fef08a',
+                fontWeight: 800,
+                fontSize: '13px',
+                letterSpacing: '0.04em',
+                backdropFilter: 'blur(8px)',
+              }}
+            >
+              🗺️ BHAVNAGAR 3D · LIVE
+            </div>
+            {reelCaption.badge && (
+              <div
+                style={{
+                  background: 'rgba(234, 88, 12, 0.9)',
+                  borderRadius: '999px',
+                  padding: '6px 12px',
+                  color: '#ffffff',
+                  fontWeight: 800,
+                  fontSize: '12px',
+                }}
+              >
+                {reelCaption.badge}
+              </div>
+            )}
+          </div>
+          {reelCaption.text && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '26px' }}>
+              <div
+                style={{
+                  background: 'rgba(10, 15, 28, 0.84)',
+                  border: '1.5px solid rgba(250, 204, 21, 0.55)',
+                  borderRadius: '16px',
+                  padding: '12px 18px',
+                  color: '#ffffff',
+                  fontWeight: 800,
+                  fontSize: '20px',
+                  lineHeight: 1.35,
+                  textAlign: 'center',
+                  maxWidth: '92%',
+                  textShadow: '0 2px 6px rgba(0,0,0,0.8)',
+                  boxShadow: '0 8px 28px rgba(0,0,0,0.45)',
+                }}
+              >
+                {reelCaption.text}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       <BhavnagarMap
         lang={lang}
         selectedId={selectedId}

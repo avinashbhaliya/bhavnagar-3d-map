@@ -156,7 +156,37 @@ export default function BhavnagarMap({
     driveSystem.setAnimalObstacles(landmarks.animalColliders || []);
     people.setObstacles(allStaticObstacles);
 
-    sceneSystemsRef.current = { scene, camera, controls, renderer, hemi, sun, terrain, landmarks, helicopter, driveSystem };
+    sceneSystemsRef.current = { scene, camera, controls, renderer, hemi, sun, terrain, landmarks, roadsAndNature, helicopter, driveSystem };
+
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('reel') === '1') {
+      window.__REEL_CAM__ = {
+        setCam(x, y, z, tx, ty, tz) {
+          window.__REEL_CAM_LOCKED__ = true;
+          flyStateRef.current.active = false;
+          camera.position.set(x, y, z);
+          controls.target.set(tx, ty, tz);
+          camera.lookAt(tx, ty, tz);
+        },
+        unlockCam() {
+          window.__REEL_CAM_LOCKED__ = false;
+        },
+        getFerryCam() {
+          const out = new THREE.Vector3();
+          if (landmarks.getFerryPosition(out)) {
+            return { x: out.x, y: out.y - 7.5, z: out.z };
+          }
+          return { x: 185, y: 1.5, z: 12 };
+        },
+        getNearestTrafficCar() {
+          const list = roadsAndNature.trafficColliders || [];
+          return list.find((c) => c && c.vehicleType === 'car' && Math.abs(c.x) < 160 && Math.abs(c.z) < 160) || null;
+        },
+        spawnWalkAt(x, z, yaw = 0) {
+          window.__REEL_CAM_LOCKED__ = false;
+          driveSystem.start('person', x, z, yaw, camera, controls);
+        },
+      };
+    }
 
     const citizenGroup = new THREE.Group();
     scene.add(citizenGroup);
@@ -226,7 +256,7 @@ export default function BhavnagarMap({
         if (dInfo && onDriveSpeedRef.current && Math.floor(elapsed * 5) !== Math.floor((elapsed - dt) * 5)) {
           onDriveSpeedRef.current(dInfo);
         }
-      } else {
+      } else if (!window.__REEL_CAM_LOCKED__) {
         controls.minPolarAngle = 0;
         controls.maxPolarAngle = Math.PI * 0.46;
         controls.minDistance = 4.5;
