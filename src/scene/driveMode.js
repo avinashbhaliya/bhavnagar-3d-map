@@ -1055,10 +1055,10 @@ export function createDriveVehicle(scene) {
           camera.position.copy(state.camPos);
           controls.target.copy(state.camTarget);
           camera.lookAt(state.camTarget);
-        } else if (!state.firstPerson && state.darshanPhase === 'none') {
+        } else if (isPerson && !state.firstPerson && state.darshanPhase === 'none') {
           if (!state.camInit) {
-            const dist = isPerson ? 8.2 : 9.0;
-            const height = isPerson ? 4.2 : 4.6;
+            const dist = 8.2;
+            const height = 4.2;
             controls.target.set(state.pos.x, state.smoothY + 0.95, state.pos.z);
             camera.position.set(
               state.pos.x - Math.sin(state.yaw) * dist,
@@ -1070,7 +1070,7 @@ export function createDriveVehicle(scene) {
             camera.position.x += dX;
             camera.position.y += dY;
             camera.position.z += dZ;
-            controls.target.set(state.pos.x, state.smoothY + (isPerson ? 0.85 : 0.95), state.pos.z);
+            controls.target.set(state.pos.x, state.smoothY + 0.85, state.pos.z);
           }
           state.camPos.copy(camera.position);
           state.camTarget.copy(controls.target);
@@ -1094,24 +1094,26 @@ export function createDriveVehicle(scene) {
           controls.target.copy(state.camTarget);
           camera.lookAt(state.camTarget);
         } else {
-          const dist = isPerson ? 3.5 : 9.0;
-          const height = isPerson ? 1.8 : 4.6;
+          // Close MR-Racer style low chase camera behind Car / Bike
+          const dist = isPerson ? 3.5 : state.vehicle === 'bike' ? 3.2 : 3.85;
+          const height = isPerson ? 1.8 : state.vehicle === 'bike' ? 1.35 : 1.55;
+          const ahead = isPerson ? 1.4 : 4.4;
           const desiredCam = new THREE.Vector3(
             state.pos.x - Math.sin(state.yaw) * dist,
             state.smoothY + height,
             state.pos.z - Math.cos(state.yaw) * dist
           );
           const lookAhead = new THREE.Vector3(
-            state.pos.x + Math.sin(state.yaw) * (isPerson ? 1.4 : 2.6),
-            state.smoothY + (isPerson ? 0.85 : 0.95),
-            state.pos.z + Math.cos(state.yaw) * (isPerson ? 1.4 : 2.6)
+            state.pos.x + Math.sin(state.yaw) * ahead,
+            state.smoothY + (isPerson ? 0.85 : 0.72),
+            state.pos.z + Math.cos(state.yaw) * ahead
           );
           if (!state.camInit) {
             state.camPos.copy(desiredCam);
             state.camTarget.copy(lookAhead);
             state.camInit = true;
           } else {
-            const alpha = 1 - Math.exp(-dt * 7.5);
+            const alpha = 1 - Math.exp(-dt * 8.5);
             state.camPos.lerp(desiredCam, alpha);
             state.camTarget.lerp(lookAhead, alpha);
           }
@@ -1130,7 +1132,7 @@ export function createDriveVehicle(scene) {
         nearTrafficCar: isPerson && nearestTrafficDist < 4.8,
         nearTrafficType: isPerson && nearestTrafficDist < 4.8 ? nearestTrafficType : null,
         nearParkedVehicle: nearParkedDist < 4.5 ? parked.type : null,
-        freeOrbitWalk: !state.firstPerson && state.darshanPhase === 'none',
+        freeOrbitWalk: isPerson && !state.firstPerson && state.darshanPhase === 'none',
         vehicleSubmerged: inVehicleSea,
       };
     },

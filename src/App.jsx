@@ -55,6 +55,10 @@ export default function App() {
   const [sprintOn, setSprintOn] = useState(false);
   const [joyKnob, setJoyKnob] = useState({ x: 0, y: 0 });
   const joyDragRef = useRef({ active: false, pointerId: null, cx: 0, cy: 0 });
+  const [steerDeg, setSteerDeg] = useState(0);
+  const steerDragRef = useRef({ active: false, pointerId: null, startX: 0 });
+  const [pedalGas, setPedalGas] = useState(false);
+  const [pedalBrake, setPedalBrake] = useState(false);
   const heliActiveRef = useRef(false);
   heliActiveRef.current = heliActive;
   const selectedIdRef = useRef(selectedId);
@@ -395,8 +399,9 @@ export default function App() {
     }
   };
 
+  const isRacingMode = driveActive && driveVehicle !== 'person' && !darshanActive;
   return (
-    <div className={isReelMode ? 'map-root reel-mode' : 'map-root'}>
+    <div className={`map-root${isReelMode ? ' reel-mode' : ''}${isRacingMode ? ' racing-mode' : ''}`}>
       {isReelMode && (
         <style>{`
           .map-root.reel-mode .hud-top,
@@ -568,7 +573,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Top HUD */}
+      {/* Top HUD (hidden when driving Car/Bike for a clean racing-game view) */}
+      {!(driveActive && driveVehicle !== 'person' && !darshanActive) && (
       <header className="hud-top">
         <div className="brand-card">
           <div className="brand-row">
@@ -684,6 +690,7 @@ export default function App() {
           </button>
         </div>
       </header>
+      )}
 
       {/* Leaderboard Dropdown */}
       {showLeaderboard && (
@@ -795,27 +802,64 @@ export default function App() {
                     : (lang === 'gu' ? 'ડ્રાઈવરને કાઢી કાર ચલાવો' : 'Pull Driver & Drive')}
             </button>
           )}
-          <div className="drive-hud">
-            <div className="drive-top-row">
-              {driveVehicle === 'person' ? (
-                <>
-                  <span className="mini-info-btn active" style={{ cursor: 'default' }}>
-                    🚶 {lang === 'gu' ? 'ફરો (ટચથી જુઓ)' : 'Walk (Drag to Look)'}
-                  </span>
+          {driveVehicle === 'person' ? (
+            <div className="drive-hud">
+              <div className="drive-top-row">
+                <span className="mini-info-btn active" style={{ cursor: 'default' }}>
+                  🚶 {lang === 'gu' ? 'ફરો (ટચથી જુઓ)' : 'Walk (Drag to Look)'}
+                </span>
+                <button
+                  type="button"
+                  className={`mini-info-btn ${firstPerson ? 'active' : ''}`}
+                  onClick={() => setFirstPerson((f) => !f)}
+                  title="Toggle 1st / 3rd Person Camera"
+                >
+                  {firstPerson ? '👁️ 1st' : '🎥 3rd'}
+                </button>
+                <button
+                  type="button"
+                  className="mini-add-btn"
+                  onClick={() => {
+                    const next = !driveMuted;
+                    setDriveMuted(next);
+                    vehicleAudio.setMuted(next);
+                    walkAudio.setMuted(next);
+                  }}
+                  aria-label="Toggle walking sound"
+                >
+                  {driveMuted ? '🔇' : '🔊'}
+                </button>
+                <button
+                  type="button"
+                  className="mini-add-btn"
+                  onClick={() => {
+                    setModeMenuOpen(false);
+                    setDriveActive(false);
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Clean Racing-Game Top HUD (MR RACER style) */}
+              <div className="race-top-bar">
+                <div className="race-top-left">
                   <button
                     type="button"
-                    className={`mini-info-btn ${firstPerson ? 'active' : ''}`}
-                    onClick={() => setFirstPerson((f) => !f)}
-                    title="Toggle 1st / 3rd Person Camera"
+                    className="race-icon-btn"
+                    onClick={() => {
+                      setModeMenuOpen(false);
+                      setDriveActive(false);
+                    }}
+                    title={lang === 'gu' ? 'મેપ પર પાછા જાઓ' : 'Back to Map'}
                   >
-                    {firstPerson ? '👁️ 1st' : '🎥 3rd'}
+                    ‹
                   </button>
-                </>
-              ) : (
-                <>
                   <div className="mode-picker-wrap">
                     {modeMenuOpen && (
-                      <div className="mode-picker-menu">
+                      <div className="mode-picker-menu race-menu-down">
                         <button
                           type="button"
                           className={`mode-option-btn ${driveVehicle === 'car' ? 'active' : ''}`}
@@ -840,26 +884,26 @@ export default function App() {
                     )}
                     <button
                       type="button"
-                      className="mini-info-btn active"
+                      className="race-pill-btn"
                       onClick={() => setModeMenuOpen((o) => !o)}
                     >
-                      {driveVehicle === 'car' ? '🚗 Car' : '🏍️ Bike'} ▾
+                      {driveVehicle === 'car' ? '🚗' : '🏍️'} ▾
                     </button>
                   </div>
                   <button
                     type="button"
-                    className="mini-info-btn"
+                    className="race-pill-btn"
                     onClick={() => {
                       setModeMenuOpen(false);
                       setDriveVehicle('person');
                     }}
                     title="Exit Vehicle (F)"
                   >
-                    🚶 {lang === 'gu' ? 'બહાર નીકળો' : 'Exit'}
+                    🚶 {lang === 'gu' ? 'બહાર' : 'Exit'}
                   </button>
                   <button
                     type="button"
-                    className="mini-add-btn"
+                    className="race-pill-btn"
                     onClick={() => {
                       const next = !driveMuted;
                       setDriveMuted(next);
@@ -870,83 +914,116 @@ export default function App() {
                   >
                     {driveMuted ? '🔇' : '🔊'}
                   </button>
-                </>
-              )}
-              {driveVehicle === 'person' && (
-                <button
-                  type="button"
-                  className="mini-add-btn"
-                  onClick={() => {
-                    const next = !driveMuted;
-                    setDriveMuted(next);
-                    vehicleAudio.setMuted(next);
-                    walkAudio.setMuted(next);
-                  }}
-                  aria-label="Toggle walking sound"
-                >
-                  {driveMuted ? '🔇' : '🔊'}
-                </button>
-              )}
-              <button
-                type="button"
-                className="mini-add-btn"
-                onClick={() => {
-                  setModeMenuOpen(false);
-                  setDriveActive(false);
+                </div>
+
+                <div className="race-telemetry">
+                  <div className="race-stat">
+                    <span className="race-lbl">GEAR</span>
+                    <strong className="race-val">
+                      {Math.min(6, Math.max(1, Math.floor(driveSpeed / 16) + 1))}/6
+                    </strong>
+                  </div>
+                  <div className="race-stat">
+                    <span className="race-lbl">KPH</span>
+                    <strong className="race-val gold">{driveSpeed}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom-Left: Rotatable Sport Steering Wheel */}
+              <div
+                className="race-steering-wrap"
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  steerDragRef.current = { active: true, pointerId: e.pointerId, startX: e.clientX };
                 }}
+                onPointerMove={(e) => {
+                  if (!steerDragRef.current.active || steerDragRef.current.pointerId !== e.pointerId) return;
+                  const dx = e.clientX - steerDragRef.current.startX;
+                  const norm = Math.max(-1, Math.min(1, dx / 58));
+                  setSteerDeg(norm * 110);
+                  driveInputRef.current?.setJoystick?.(norm, 0);
+                }}
+                onPointerUp={(e) => {
+                  if (steerDragRef.current.pointerId !== e.pointerId) return;
+                  steerDragRef.current.active = false;
+                  setSteerDeg(0);
+                  driveInputRef.current?.setJoystick?.(0, 0);
+                }}
+                onPointerCancel={() => {
+                  steerDragRef.current.active = false;
+                  setSteerDeg(0);
+                  driveInputRef.current?.setJoystick?.(0, 0);
+                }}
+                aria-label="Steering Wheel"
               >
-                ✕
-              </button>
-            </div>
-            {driveVehicle !== 'person' && (
-              <div className="drive-controls-row">
-                <button
-                  type="button"
-                  className="drive-pad-btn"
-                  onPointerDown={() => driveInputRef.current?.setInput?.('left', true)}
-                  onPointerUp={() => driveInputRef.current?.setInput?.('left', false)}
-                  onPointerLeave={() => driveInputRef.current?.setInput?.('left', false)}
-                  onPointerCancel={() => driveInputRef.current?.setInput?.('left', false)}
-                  aria-label="Steer Left"
+                <svg
+                  viewBox="0 0 120 120"
+                  className="race-steering-svg"
+                  style={{ transform: `rotate(${steerDeg}deg)` }}
                 >
-                  ◀️
-                </button>
+                  <circle cx="60" cy="60" r="50" fill="none" stroke="#1e293b" strokeWidth="14" />
+                  <circle cx="60" cy="60" r="50" fill="none" stroke="#475569" strokeWidth="8" />
+                  <path d="M52 10 A50 50 0 0 1 68 10" fill="none" stroke="#ef4444" strokeWidth="10" strokeLinecap="round" />
+                  <path d="M14 58 L46 58 M74 58 L106 58 M60 72 L60 106" stroke="#334155" strokeWidth="10" strokeLinecap="round" />
+                  <circle cx="60" cy="60" r="16" fill="#0f172a" stroke="#facc15" strokeWidth="3" />
+                  <circle cx="60" cy="60" r="5" fill="#facc15" />
+                </svg>
+              </div>
+
+              {/* Bottom-Right: Brake & Accelerator Pedals ONLY */}
+              <div className="race-pedals">
                 <button
                   type="button"
-                  className="drive-pad-btn"
-                  onPointerDown={() => driveInputRef.current?.setInput?.('right', true)}
-                  onPointerUp={() => driveInputRef.current?.setInput?.('right', false)}
-                  onPointerLeave={() => driveInputRef.current?.setInput?.('right', false)}
-                  onPointerCancel={() => driveInputRef.current?.setInput?.('right', false)}
-                  aria-label="Steer Right"
-                >
-                  ▶️
-                </button>
-                <button
-                  type="button"
-                  className="drive-pad-btn brake"
-                  onPointerDown={() => driveInputRef.current?.setInput?.('backward', true)}
-                  onPointerUp={() => driveInputRef.current?.setInput?.('backward', false)}
-                  onPointerLeave={() => driveInputRef.current?.setInput?.('backward', false)}
-                  onPointerCancel={() => driveInputRef.current?.setInput?.('backward', false)}
+                  className={`race-pedal brake ${pedalBrake ? 'pressed' : ''}`}
+                  onPointerDown={() => {
+                    setPedalBrake(true);
+                    driveInputRef.current?.setInput?.('backward', true);
+                  }}
+                  onPointerUp={() => {
+                    setPedalBrake(false);
+                    driveInputRef.current?.setInput?.('backward', false);
+                  }}
+                  onPointerLeave={() => {
+                    setPedalBrake(false);
+                    driveInputRef.current?.setInput?.('backward', false);
+                  }}
+                  onPointerCancel={() => {
+                    setPedalBrake(false);
+                    driveInputRef.current?.setInput?.('backward', false);
+                  }}
                   aria-label="Brake or Reverse"
                 >
-                  ⬇️
+                  <span className="pedal-ribs" />
+                  <span className="pedal-tag">{lang === 'gu' ? 'બ્રેક' : 'BRAKE'}</span>
                 </button>
                 <button
                   type="button"
-                  className="drive-pad-btn gas"
-                  onPointerDown={() => driveInputRef.current?.setInput?.('forward', true)}
-                  onPointerUp={() => driveInputRef.current?.setInput?.('forward', false)}
-                  onPointerLeave={() => driveInputRef.current?.setInput?.('forward', false)}
-                  onPointerCancel={() => driveInputRef.current?.setInput?.('forward', false)}
-                  aria-label="Accelerate"
+                  className={`race-pedal gas ${pedalGas ? 'pressed' : ''}`}
+                  onPointerDown={() => {
+                    setPedalGas(true);
+                    driveInputRef.current?.setInput?.('forward', true);
+                  }}
+                  onPointerUp={() => {
+                    setPedalGas(false);
+                    driveInputRef.current?.setInput?.('forward', false);
+                  }}
+                  onPointerLeave={() => {
+                    setPedalGas(false);
+                    driveInputRef.current?.setInput?.('forward', false);
+                  }}
+                  onPointerCancel={() => {
+                    setPedalGas(false);
+                    driveInputRef.current?.setInput?.('forward', false);
+                  }}
+                  aria-label="Accelerator"
                 >
-                  ⬆️
+                  <span className="pedal-ribs tall" />
+                  <span className="pedal-tag">{lang === 'gu' ? 'રેસ' : 'GAS'}</span>
                 </button>
               </div>
-            )}
-          </div>
+            </>
+          )}
 
           {/* Virtual Joystick ONLY in Walk mode (paired with camera-relative movement & 360° look!) */}
           {driveVehicle === 'person' && (
