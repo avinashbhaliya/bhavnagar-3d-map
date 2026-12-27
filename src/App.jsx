@@ -609,7 +609,9 @@ export default function App() {
               });
             }}
           >
-            {heliActive ? '⏹ 🚁 Stop' : '🚁 Tour'}
+            {heliActive
+              ? (lang === 'gu' ? '⏹ 🚁 બંધ' : '⏹ 🚁 Stop')
+              : (lang === 'gu' ? '🚁 હેલિકોપ્ટર' : '🚁 Tour')}
           </button>
           <button
             type="button"
@@ -627,7 +629,9 @@ export default function App() {
               }
             }}
           >
-            {driveActive && driveVehicle === 'person' ? '⏹ Walk' : '🚶 Walk'}
+            {driveActive && driveVehicle === 'person'
+              ? (lang === 'gu' ? '⏹ બંધ' : '⏹ Walk')
+              : (lang === 'gu' ? '🚶 ચાલો' : '🚶 Walk')}
           </button>
           <button
             type="button"
@@ -646,10 +650,16 @@ export default function App() {
               }
             }}
           >
-            {driveActive && driveVehicle !== 'person' ? '⏹ Drive' : '🚗 Drive'}
+            {driveActive && driveVehicle !== 'person'
+              ? (lang === 'gu' ? '⏹ બંધ' : '⏹ Drive')
+              : (lang === 'gu' ? '🚗 ચલાવો' : '🚗 Drive')}
           </button>
           <button type="button" className="pill-btn" onClick={cycleTimeOfDay}>
-            {timeOfDay === 'day' ? '☀️ Day' : timeOfDay === 'sunset' ? '🌅 Sunset' : '🌙 Night'}
+            {timeOfDay === 'day'
+              ? (lang === 'gu' ? '☀️ દિવસ' : '☀️ Day')
+              : timeOfDay === 'sunset'
+                ? (lang === 'gu' ? '🌅 સાંજ' : '🌅 Sunset')
+                : (lang === 'gu' ? '🌙 રાત' : '🌙 Night')}
           </button>
           <button
             type="button"
