@@ -488,9 +488,23 @@ export function createDriveVehicle(scene) {
         parkedGroup.rotation.set(0, parked.yaw, 0);
         parkedGroup.visible = true;
 
-        // Step player out to the left side of the parked vehicle
-        state.pos.x -= Math.cos(state.yaw) * 1.45;
-        state.pos.z += Math.sin(state.yaw) * 1.45;
+        // Step player safely off-road onto the shoulder (left or right side clear of asphalt)
+        const leftX = state.pos.x - Math.cos(state.yaw) * 1.85;
+        const leftZ = state.pos.z + Math.sin(state.yaw) * 1.85;
+        const rightX = state.pos.x + Math.cos(state.yaw) * 1.85;
+        const rightZ = state.pos.z - Math.sin(state.yaw) * 1.85;
+        const leftSafe = getRoadSurfaceOffset(leftX, leftZ) === 0 && leftX < getCoastX(leftZ) - 1.8;
+        const rightSafe = getRoadSurfaceOffset(rightX, rightZ) === 0 && rightX < getCoastX(rightZ) - 1.8;
+        if (leftSafe) {
+          state.pos.x = leftX;
+          state.pos.z = leftZ;
+        } else if (rightSafe) {
+          state.pos.x = rightX;
+          state.pos.z = rightZ;
+        } else {
+          state.pos.x -= Math.cos(state.yaw) * 2.4;
+          state.pos.z += Math.sin(state.yaw) * 2.4;
+        }
         state.speed = 0;
       } else if (vehicle === 'car' && prev !== 'car') {
         lamboMat.color.set('#ff5500');

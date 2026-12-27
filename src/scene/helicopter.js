@@ -237,9 +237,15 @@ export function createHelicopter(scene) {
       heli.position.y += Math.sin(time * 2.5) * 0.4;
       heli.lookAt(tmpPos.x + tmpTan.x, heli.position.y, tmpPos.z + tmpTan.z);
 
+      const isPortrait = camera && camera.aspect < 1;
+      heli.scale.setScalar(isPortrait ? 0.68 : 1.0);
+
       // Smooth wide follow-cam showing the helicopter + surrounding city/district
       if (camera && controls) {
-        const camOffset = tmpTan.clone().multiplyScalar(-34).add(new THREE.Vector3(14, 24, 14));
+        const backDist = isPortrait ? -42 : -34;
+        const sideX = isPortrait ? 8 : 14;
+        const liftY = isPortrait ? 26 : 24;
+        const camOffset = tmpTan.clone().multiplyScalar(backDist).add(new THREE.Vector3(sideX, liftY, isPortrait ? 10 : 14));
         const desiredCam = heli.position.clone().add(camOffset);
         camera.position.lerp(desiredCam, 1 - Math.exp(-dt * 2.8));
         controls.target.lerp(heli.position, 1 - Math.exp(-dt * 3.8));

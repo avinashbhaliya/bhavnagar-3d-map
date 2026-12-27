@@ -320,3 +320,37 @@ export function getLakeWaterAt(x, z) {
   }
   return { inLake: false, waterY: 0 };
 }
+
+/**
+ * Finds the closest point on any Highway or District road and its tangent yaw,
+ * so Drive/Walk mode always spawns cleanly on a real road.
+ */
+export function getNearestRoadPoint(x, z) {
+  ensureSegments();
+  let bestDistSq = Infinity;
+  let bestX = x;
+  let bestZ = z;
+  let bestYaw = 0;
+
+  for (const poly of [...NH_SEGMENTS, ...DIST_SEGMENTS]) {
+    for (let i = 0; i < poly.length - 1; i++) {
+      const [ax, az] = poly[i];
+      const [bx, bz] = poly[i + 1];
+      const vx = bx - ax;
+      const vz = bz - az;
+      const lenSq = vx * vx + vz * vz;
+      if (lenSq < 1e-6) continue;
+      const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / lenSq));
+      const px = ax + t * vx;
+      const pz = az + t * vz;
+      const dSq = (x - px) * (x - px) + (z - pz) * (z - pz);
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestX = px;
+        bestZ = pz;
+        bestYaw = Math.atan2(vx, vz);
+      }
+    }
+  }
+  return { x: bestX, z: bestZ, yaw: bestYaw };
+}

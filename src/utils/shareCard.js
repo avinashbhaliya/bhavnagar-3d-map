@@ -18,25 +18,26 @@ export function generateStoryPoster({ canvasDataUrl, handle, talukaName, lang })
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, 1080, 1920);
 
-      // Title
+      // Title (safe maxWidth so it never clips in portrait)
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffcf5a';
-      ctx.font = '800 76px "Plus Jakarta Sans", "Baloo Bhai 2", sans-serif';
-      ctx.fillText(lang === 'gu' ? 'ભાવનગર જિલ્લો 3D 🗺️' : 'Bhavnagar 3D Map 🗺️', 540, 145);
+      ctx.font = '800 66px "Plus Jakarta Sans", "Baloo Bhai 2", sans-serif';
+      ctx.fillText(lang === 'gu' ? 'ભાવનગર જિલ્લો 3D 🗺️' : 'Bhavnagar 3D Map 🗺️', 540, 140, 960);
 
       ctx.fillStyle = '#cbd5e1';
-      ctx.font = '700 36px "Plus Jakarta Sans", "Baloo Bhai 2", sans-serif';
+      ctx.font = '700 34px "Plus Jakarta Sans", "Baloo Bhai 2", sans-serif';
       ctx.fillText(
         lang === 'gu' ? 'મારું ઘર ભાવનગરના 3D નકશામાં!' : 'My House on Bhavnagar 3D Map!',
         540,
-        215
+        205,
+        960
       );
 
-      // Cropped 3D Map Frame
-      const fw = 960;
-      const fh = 1140;
-      const fx = 60;
-      const fy = 270;
+      // Centered Cropped 3D Map Frame
+      const fw = 920;
+      const fh = 1080;
+      const fx = 80;
+      const fy = 260;
       const imgAspect = img.width / img.height;
       const frameAspect = fw / fh;
       let sx = 0,
@@ -66,20 +67,20 @@ export function generateStoryPoster({ canvasDataUrl, handle, talukaName, lang })
 
       // Citizen Badge
       ctx.fillStyle = '#fbcfe8';
-      ctx.font = '800 62px "Plus Jakarta Sans", "Baloo Bhai 2", sans-serif';
-      ctx.fillText(`🏠 ${handle || '@bhavnagar_citizen'}`, 540, 1525);
+      ctx.font = '800 58px "Plus Jakarta Sans", "Baloo Bhai 2", sans-serif';
+      ctx.fillText(`🏠 ${handle || '@bhavnagar_citizen'}`, 540, 1470, 960);
 
       ctx.fillStyle = '#6ee7b7';
-      ctx.font = '700 46px "Plus Jakarta Sans", "Baloo Bhai 2", sans-serif';
-      ctx.fillText(`📍 ${talukaName || 'Bhavnagar'}`, 540, 1605);
+      ctx.font = '700 44px "Plus Jakarta Sans", "Baloo Bhai 2", sans-serif';
+      ctx.fillText(`📍 ${talukaName || 'Bhavnagar'}`, 540, 1550, 960);
 
       ctx.fillStyle = '#ffcf5a';
-      ctx.font = '700 36px "Plus Jakarta Sans", "Baloo Bhai 2", sans-serif';
-      ctx.fillText('તમારું ઘર બનાવો 👉 bhavnagar-3d-map.vercel.app', 540, 1730);
+      ctx.font = '700 32px "Plus Jakarta Sans", "Baloo Bhai 2", sans-serif';
+      ctx.fillText('તમારું ઘર બનાવો 👉 bhavnagar-3d-map.vercel.app', 540, 1685, 960);
 
       ctx.fillStyle = '#94a3b8';
-      ctx.font = '600 30px "Plus Jakarta Sans", "Baloo Bhai 2", sans-serif';
-      ctx.fillText('જય ભવાની · સૌરાષ્ટ્ર, ગુજરાત 🙏', 540, 1810);
+      ctx.font = '600 28px "Plus Jakarta Sans", "Baloo Bhai 2", sans-serif';
+      ctx.fillText('જય ભવાની · સૌરાષ્ટ્ર, ગુજરાત 🙏', 540, 1765, 960);
 
       out.toBlob((blob) => resolve(blob), 'image/jpeg', 0.92);
     };

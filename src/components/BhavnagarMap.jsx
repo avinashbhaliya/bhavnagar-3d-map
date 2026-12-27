@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createTerrain, getCoastX, getTerrainHeight } from '../scene/terrain.js';
-import { isClearForHouse } from '../scene/placementCheck.js';
+import { isClearForHouse, getNearestRoadPoint } from '../scene/placementCheck.js';
 import { createHouseTextures } from '../scene/buildingTextures.js';
 import { createLandmarks } from '../scene/landmarks.js';
 import { createRoadsAndNature } from '../scene/roadsAndNature.js';
@@ -39,6 +39,8 @@ export default function BhavnagarMap({
   onDarshanExitDone,
   onSelectPlace,
   onSelectCitizen,
+  onReady,
+  onError,
 }) {
   const mountRef = useRef(null);
   const pinRefs = useRef({});
@@ -47,6 +49,7 @@ export default function BhavnagarMap({
   const citizenAnchorsRef = useRef([]);
   const citizenGroupRef = useRef(null);
   const sceneSystemsRef = useRef({});
+  const wasDriveActiveRef = useRef(false);
   const selectedIdRef = useRef(selectedId);
   selectedIdRef.current = selectedId;
   const highlightedCitizenRef = useRef(highlightedCitizen);
@@ -65,6 +68,10 @@ export default function BhavnagarMap({
   onDarshanArriveRef.current = onDarshanArrive;
   const onDarshanExitDoneRef = useRef(onDarshanExitDone);
   onDarshanExitDoneRef.current = onDarshanExitDone;
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
   const flyStateRef = useRef({
     active: false,
     progress: 0,
@@ -82,31 +89,41 @@ export default function BhavnagarMap({
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2('#9dc3d8', 0.00085);
 
-    const camera = new THREE.PerspectiveCamera(
-      52,
-      container.clientWidth / container.clientHeight,
-      0.5,
-      3200
-    );
-    camera.position.set(...OVERVIEW_CAMERA.pos);
+    let renderer;
+    let controls;
+    let rafId = 0;
+    let contextLostHandler;
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: 'high-performance',
-      preserveDrawingBuffer: true,
-    });
-    if (captureRef) {
-      captureRef.current = () => renderer.domElement.toDataURL('image/jpeg', 0.92);
-    }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    container.appendChild(renderer.domElement);
+    try {
+      const containerW = Math.max(1, container.clientWidth);
+      const containerH = Math.max(1, container.clientHeight);
+      const camera = new THREE.PerspectiveCamera(52, containerW / containerH, 0.5, 3200);
+      camera.position.set(...OVERVIEW_CAMERA.pos);
 
-    const controls = new OrbitControls(camera, renderer.domElement);
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance',
+        preserveDrawingBuffer: true,
+      });
+      if (captureRef) {
+        captureRef.current = () => renderer.domElement.toDataURL('image/jpeg', 0.92);
+      }
+      renderer.setClearColor('#9dc3d8', 1);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(containerW, containerH);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      contextLostHandler = (ev) => {
+        ev.preventDefault();
+        onErrorRef.current?.('WebGL rendering context was lost. Please reload the 3D map.');
+      };
+      renderer.domElement.addEventListener('webglcontextlost', contextLostHandler);
+
+      controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(...OVERVIEW_CAMERA.target);
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
@@ -222,6 +239,7 @@ export default function BhavnagarMap({
     let elapsed = 0;
     let rafId = 0;
 
+    let firstFrameNotified = false;
     const animate = () => {
       const now = performance.now();
       const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -280,12 +298,20 @@ export default function BhavnagarMap({
       }
 
       renderer.render(scene, camera);
+      if (!firstFrameNotified) {
+        firstFrameNotified = true;
+        onReadyRef.current?.();
+      }
 
-      // Project 3D pins to 2D screen coordinates with zoom-level LOD (Google Maps style)
+      // Project 3D pins to 2D screen coordinates with zoom-level LOD & viewport safe clamping
       const camDist = camera.position.distanceTo(controls.target);
       const isZoomedIn = camDist <= 230;
       const w = container.clientWidth;
       const h = container.clientHeight;
+      const padX = w < 768 ? 58 : 72;
+      const safeTop = w < 768 ? 116 : 86;
+      const safeBot = w < 768 ? h - 66 : h - 42;
+
       for (const anchor of placeAnchors) {
         const el = pinRefs.current[anchor.id];
         if (!el) continue;
@@ -299,14 +325,16 @@ export default function BhavnagarMap({
         projVec.copy(anchor.pos).project(camera);
         const visible =
           projVec.z < 1 &&
-          Math.abs(projVec.x) <= 1.05 &&
-          Math.abs(projVec.y) <= 1.05;
+          Math.abs(projVec.x) <= 1.02 &&
+          Math.abs(projVec.y) <= 1.02;
         if (!visible) {
           el.style.display = 'none';
         } else {
+          const rawLeft = (projVec.x * 0.5 + 0.5) * w;
+          const rawTop = (-projVec.y * 0.5 + 0.5) * h;
           el.style.display = 'inline-flex';
-          el.style.left = `${(projVec.x * 0.5 + 0.5) * w}px`;
-          el.style.top = `${(-projVec.y * 0.5 + 0.5) * h}px`;
+          el.style.left = `${Math.max(padX, Math.min(w - padX, rawLeft))}px`;
+          el.style.top = `${Math.max(safeTop, Math.min(safeBot, rawTop))}px`;
         }
       }
 
@@ -315,14 +343,16 @@ export default function BhavnagarMap({
         projVec.project(camera);
         const fVisible =
           projVec.z < 1 &&
-          Math.abs(projVec.x) <= 1.05 &&
-          Math.abs(projVec.y) <= 1.05;
+          Math.abs(projVec.x) <= 1.02 &&
+          Math.abs(projVec.y) <= 1.02;
         if (!fVisible) {
           ferryLabelRef.current.style.display = 'none';
         } else {
+          const rawLeft = (projVec.x * 0.5 + 0.5) * w;
+          const rawTop = (-projVec.y * 0.5 + 0.5) * h;
           ferryLabelRef.current.style.display = 'inline-flex';
-          ferryLabelRef.current.style.left = `${(projVec.x * 0.5 + 0.5) * w}px`;
-          ferryLabelRef.current.style.top = `${(-projVec.y * 0.5 + 0.5) * h}px`;
+          ferryLabelRef.current.style.left = `${Math.max(padX, Math.min(w - padX, rawLeft))}px`;
+          ferryLabelRef.current.style.top = `${Math.max(safeTop, Math.min(safeBot, rawTop))}px`;
         }
       }
 
@@ -378,9 +408,9 @@ export default function BhavnagarMap({
 
     const onResize = () => {
       if (!container) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.aspect = Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight);
       camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setSize(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight));
     };
     window.addEventListener('resize', onResize);
 
@@ -388,12 +418,24 @@ export default function BhavnagarMap({
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
       controls.removeEventListener('start', stopFly);
+      if (contextLostHandler && renderer?.domElement) {
+        renderer.domElement.removeEventListener('webglcontextlost', contextLostHandler);
+      }
       controls.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
     };
+    } catch (err) {
+      console.error('3D Map initialization error:', err);
+      onErrorRef.current?.(err?.message || 'Unable to initialize 3D WebGL map.');
+      return () => {
+        cancelAnimationFrame(rafId);
+        controls?.dispose();
+        renderer?.dispose();
+      };
+    }
   }, []);
 
   // Rebuild 3D citizen houses using InstancedMesh (3 draw calls for 1,000+ houses)
@@ -524,15 +566,17 @@ export default function BhavnagarMap({
     sys.helicopter?.setNightMode(timeOfDay === 'night');
 
     if (timeOfDay === 'night') {
-      sys.scene.fog.color.set('#0b1626');
-      sys.hemi.color.set('#385780');
-      sys.hemi.groundColor.set('#141824');
-      sys.hemi.intensity = 0.55;
-      sys.sun.color.set('#93c5fd');
-      sys.sun.intensity = 0.65;
-      sys.renderer.toneMappingExposure = 0.92;
+      sys.scene.fog.color.set('#13243b');
+      sys.renderer.setClearColor('#13243b', 1);
+      sys.hemi.color.set('#6088bd');
+      sys.hemi.groundColor.set('#222a3d');
+      sys.hemi.intensity = 0.92;
+      sys.sun.color.set('#bfdbfe');
+      sys.sun.intensity = 1.05;
+      sys.renderer.toneMappingExposure = 1.15;
     } else if (timeOfDay === 'sunset') {
       sys.scene.fog.color.set('#d98a6c');
+      sys.renderer.setClearColor('#d98a6c', 1);
       sys.hemi.color.set('#ffd2a6');
       sys.hemi.groundColor.set('#6b483b');
       sys.hemi.intensity = 0.95;
@@ -541,6 +585,7 @@ export default function BhavnagarMap({
       sys.renderer.toneMappingExposure = 1.02;
     } else {
       sys.scene.fog.color.set('#9dc3d8');
+      sys.renderer.setClearColor('#9dc3d8', 1);
       sys.hemi.color.set('#dff2ff');
       sys.hemi.groundColor.set('#7b6d52');
       sys.hemi.intensity = 1.05;
@@ -574,13 +619,29 @@ export default function BhavnagarMap({
     }
     if (!driveActive) {
       sys.driveSystem.stop();
+      if (wasDriveActiveRef.current) {
+        wasDriveActiveRef.current = false;
+        const fs = flyStateRef.current;
+        if (fs.camera && fs.controls) {
+          fs.startPos.copy(fs.camera.position);
+          fs.startTarget.copy(fs.controls.target);
+          fs.endPos.set(...OVERVIEW_CAMERA.pos);
+          fs.endTarget.set(...OVERVIEW_CAMERA.target);
+          fs.progress = 0;
+          fs.active = true;
+        }
+      }
       return;
     }
 
+    wasDriveActiveRef.current = true;
     const startPlace = PLACES.find((p) => p.id === selectedIdRef.current && p.id !== 'nishkalank-mahadev');
-    const sx = startPlace ? startPlace.x : 144.15;
-    const sz = startPlace ? startPlace.z : 11.24;
-    const syaw = startPlace ? Math.PI : -0.08;
+    const refX = startPlace ? startPlace.x : 115;
+    const refZ = startPlace ? startPlace.z : -42;
+    const roadPt = getNearestRoadPoint(refX, refZ);
+    const sx = roadPt.x;
+    const sz = roadPt.z;
+    const syaw = roadPt.yaw;
     sys.driveSystem.start(driveVehicle, sx, sz, syaw, sys.camera, sys.controls);
 
     const keyMap = {

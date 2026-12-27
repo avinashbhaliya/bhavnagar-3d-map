@@ -10,6 +10,9 @@ import { darshanAudio } from './utils/darshanAudio.js';
 import { walkAudio } from './utils/walkAudio.js';
 
 const STORAGE_KEY = 'bhavnagar_citizens_v1';
+const LANG_STORAGE_KEY = 'bhavnagar_lang_v1';
+const SKIP_MODAL_KEY = 'bhavnagar_modal_skipped_v1';
+const MY_CITIZEN_KEY = 'bhavnagar_my_citizen_v1';
 
 function loadLocalCitizens() {
   try {
@@ -27,7 +30,16 @@ function loadLocalCitizens() {
 }
 
 export default function App() {
-  const [lang, setLang] = useState('gu');
+  const [lang, setLang] = useState(() => {
+    try {
+      const saved = localStorage.getItem(LANG_STORAGE_KEY);
+      return saved === 'en' || saved === 'gu' ? saved : 'gu';
+    } catch {
+      return 'gu';
+    }
+  });
+  const [mapReady, setMapReady] = useState(false);
+  const [mapError, setMapError] = useState('');
   const [tab, setTab] = useState('all'); // 'all' | 'landmark' | 'taluka'
   const [selectedId, setSelectedId] = useState(null);
   const [flyCounter, setFlyCounter] = useState(0);
@@ -95,7 +107,7 @@ export default function App() {
   const [storyBlob, setStoryBlob] = useState(null);
   const captureRef = useRef(null);
   const [newHandle, setNewHandle] = useState('');
-  const [newTaluka, setNewTaluka] = useState('taluka-talaja');
+  const [newTaluka, setNewTaluka] = useState('');
   const [copiedMsg, setCopiedMsg] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
   const isReelMode = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('reel') === '1';
@@ -216,24 +228,29 @@ export default function App() {
     };
   }, []);
 
-  // Show normal 3D map overview for 5 seconds, then auto-transition into Walk mode on a normal road
   useEffect(() => {
-    const walkIntroTimer = setTimeout(() => {
-      if (!heliActiveRef.current && !selectedIdRef.current) {
-        setDriveVehicle('person');
-        setDriveActive(true);
-      }
-    }, 5000);
-    return () => clearTimeout(walkIntroTimer);
-  }, []);
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {
+      // ignore
+    }
+  }, [lang]);
 
-  // Show "Build a house in your name" prompt 10 seconds after opening (optional, skippable)
+  // Show "Build a house in your name" prompt 12s after opening only if not skipped before
   useEffect(() => {
+    if (isReelMode) return;
+    try {
+      if (localStorage.getItem(SKIP_MODAL_KEY) === '1') return;
+    } catch {
+      // ignore
+    }
     const timer = setTimeout(() => {
-      setShowAddModal(true);
-    }, 10000);
+      if (!heliActiveRef.current && !selectedIdRef.current) {
+        setShowAddModal(true);
+      }
+    }, 12000);
     return () => clearTimeout(timer);
-  }, []);
+  }, [isReelMode]);
 
   const ui = DISTRICT_INFO[lang];
   const landmarks = useMemo(() => PLACES.filter((p) => p.kind === 'landmark'), []);
@@ -323,7 +340,20 @@ export default function App() {
   const handleCreateStory = async (citizenObj) => {
     if (!captureRef.current) return;
     const dataUrl = captureRef.current();
-    const targetCitizen = citizenObj || activeCitizen || citizens[0] || { handle: '@bhavnagar_3d', taluka: 'taluka-bhavnagar' };
+    let savedSelf = null;
+    try {
+      const raw = localStorage.getItem(MY_CITIZEN_KEY);
+      if (raw) savedSelf = JSON.parse(raw);
+    } catch {
+      // ignore
+    }
+    const nonTestCitizen = citizens.find((c) => c?.handle && !c.handle.toLowerCase().includes('test'));
+    const targetCitizen =
+      citizenObj ||
+      activeCitizen ||
+      savedSelf ||
+      nonTestCitizen ||
+      { handle: '@bhavnagar_citizen', taluka: selectedPlace?.id || 'taluka-bhavnagar' };
     const talukaObj = PLACES.find((p) => p.id === (selectedPlace?.id || targetCitizen.taluka));
     const blob = await generateStoryPoster({
       canvasDataUrl: dataUrl,
@@ -359,13 +389,37 @@ export default function App() {
     setTimeOfDay((m) => (m === 'day' ? 'sunset' : m === 'sunset' ? 'night' : 'day'));
   };
 
+  const dismissAddModal = (rememberSkip = true) => {
+    setShowAddModal(false);
+    if (rememberSkip) {
+      try {
+        localStorage.setItem(SKIP_MODAL_KEY, '1');
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  const openAddModal = (talukaId = '') => {
+    const resolvedTaluka =
+      talukaId || (selectedPlace?.kind === 'taluka' ? selectedPlace.id : '');
+    setNewTaluka(resolvedTaluka);
+    setShowAddModal(true);
+  };
+
   const handleAddCitizen = async (e) => {
     e.preventDefault();
-    if (!normalizedInputHandle) return;
+    if (!normalizedInputHandle || !newTaluka) return;
     const clean = normalizedInputHandle;
     const isUpdate = Boolean(existingCitizen);
 
     const entry = { handle: clean, taluka: newTaluka };
+    try {
+      localStorage.setItem(MY_CITIZEN_KEY, JSON.stringify(entry));
+      localStorage.setItem(SKIP_MODAL_KEY, '1');
+    } catch {
+      // ignore
+    }
     setCitizens((prev) => {
       const filtered = prev.filter((c) => c.handle.toLowerCase() !== clean);
       return [...filtered, entry];
@@ -546,6 +600,8 @@ export default function App() {
           }
         }}
         onSelectPlace={handleSelectPlace}
+        onReady={() => setMapReady(true)}
+        onError={(msg) => setMapError(msg)}
         onSelectCitizen={(c) => {
           setAutoTour(false);
           setHeliActive(false);
@@ -556,6 +612,30 @@ export default function App() {
           setFlyCounter((n) => n + 1);
         }}
       />
+
+      {/* 3D Map Loading & Error Recovery Overlay */}
+      {!mapReady && !mapError && !isReelMode && (
+        <div className="map-loading-overlay">
+          <div className="map-loading-card">
+            <div className="map-spinner" />
+            <strong>
+              {lang === 'gu' ? '🗺️ ભાવનગર 3D નકશો લોડ થઈ રહ્યો છે...' : '🗺️ Loading Bhavnagar 3D Map...'}
+            </strong>
+            <span>{lang === 'gu' ? 'કૃપા કરીને થોડી સેકન્ડ રાહ જુઓ' : 'Preparing terrain, roads & landmarks'}</span>
+          </div>
+        </div>
+      )}
+      {mapError && (
+        <div className="map-loading-overlay">
+          <div className="map-loading-card">
+            <strong>⚠️ {lang === 'gu' ? '3D નકશો લોડ કરવામાં સમસ્યા આવી' : 'Unable to load 3D Map'}</strong>
+            <span>{mapError}</span>
+            <button type="button" className="pill-btn gold" onClick={() => window.location.reload()}>
+              🔄 {lang === 'gu' ? 'ફરી લોડ કરો' : 'Reload 3D Map'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Top HUD */}
       <header className="hud-top">
@@ -582,7 +662,7 @@ export default function App() {
           <button
             type="button"
             className="pill-btn insta"
-            onClick={() => setShowAddModal(true)}
+            onClick={() => openAddModal()}
           >
             🏠 {lang === 'gu' ? 'તમારું ઘર બનાવો' : 'Build Your House'}
           </button>
@@ -1117,7 +1197,7 @@ export default function App() {
       )}
 
       {/* Selected Place: Compact Bar by default (doesn't block 3D map), expandable via Info */}
-      {selectedPlace && !detailExpanded && !darshanActive && (
+      {selectedPlace && !detailExpanded && !darshanActive && !mobileListOpen && (
         <div className="compact-place-bar">
           <div className="compact-place-title">
             <span>{selectedPlace.icon}</span>
@@ -1140,10 +1220,7 @@ export default function App() {
               <button
                 type="button"
                 className="mini-add-btn"
-                onClick={() => {
-                  setNewTaluka(selectedPlace.id);
-                  setShowAddModal(true);
-                }}
+                onClick={() => openAddModal(selectedPlace.id)}
               >
                 + 🏠
               </button>
@@ -1208,10 +1285,7 @@ export default function App() {
                 <button
                   type="button"
                   className="mini-add-btn"
-                  onClick={() => {
-                    setNewTaluka(selectedPlace.id);
-                    setShowAddModal(true);
-                  }}
+                  onClick={() => openAddModal(selectedPlace.id)}
                 >
                   + {lang === 'gu' ? 'ઉમેરો' : 'Add'}
                 </button>
@@ -1295,9 +1369,9 @@ export default function App() {
         </div>
       )}
 
-      {/* Build Your House Modal (10s welcome prompt & manual trigger) */}
+      {/* Build Your House Modal (12s welcome prompt & manual trigger) */}
       {showAddModal && (
-        <div className="modal-backdrop" onClick={() => setShowAddModal(false)}>
+        <div className="modal-backdrop" onClick={() => dismissAddModal(true)}>
           <form
             className="add-modal"
             onClick={(e) => e.stopPropagation()}
@@ -1310,7 +1384,7 @@ export default function App() {
               <button
                 type="button"
                 className="close-btn"
-                onClick={() => setShowAddModal(false)}
+                onClick={() => dismissAddModal(true)}
               >
                 ×
               </button>
@@ -1328,12 +1402,15 @@ export default function App() {
                 autoFocus
                 value={newHandle}
                 onChange={(e) => setNewHandle(e.target.value)}
-                placeholder="@avinash_bhaliya_"
+                placeholder={lang === 'gu' ? '@તમારું_insta_id' : '@your_insta_id'}
               />
             </label>
             <label className="field-label">
               {lang === 'gu' ? 'તમારો તાલુકો પસંદ કરો' : 'Select Your Taluka'}
-              <select value={newTaluka} onChange={(e) => setNewTaluka(e.target.value)}>
+              <select required value={newTaluka} onChange={(e) => setNewTaluka(e.target.value)}>
+                <option value="" disabled>
+                  {lang === 'gu' ? '-- તમારો તાલુકો પસંદ કરો --' : '-- Select Your Taluka --'}
+                </option>
                 {talukas.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t[lang].name}
@@ -1350,12 +1427,17 @@ export default function App() {
               <button
                 type="button"
                 className="pill-btn"
-                onClick={() => setShowAddModal(false)}
+                onClick={() => dismissAddModal(true)}
               >
                 {lang === 'gu' ? 'પછી કરીશ (Skip)' : 'Skip for now'}
               </button>
-              <button type="button" className="pill-btn" onClick={handleCopyCitizensCode}>
-                {copiedMsg ? '✅ Copied!' : '📋 Copy'}
+              <button
+                type="button"
+                className="pill-btn"
+                onClick={handleCopyCitizensCode}
+                title={lang === 'gu' ? 'બધા નાગરિકોની યાદી (JSON) કોપી કરો' : 'Copy all citizens list (JSON)'}
+              >
+                {copiedMsg ? '✅ Copied!' : lang === 'gu' ? '📋 યાદી કોપી' : '📋 Copy List'}
               </button>
             </div>
             {existingCitizen && (
