@@ -98,9 +98,9 @@ export default function App() {
   };
   const [driveMuted, setDriveMuted] = useState(false);
   const driveInputRef = useRef(null);
+  const miniMapRef = useRef(null);
   const [newHandle, setNewHandle] = useState('');
   const [newTaluka, setNewTaluka] = useState('');
-  const [copiedMsg, setCopiedMsg] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
   const isReelMode = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('reel') === '1';
   const [reelCaption, setReelCaption] = useState({ text: '', badge: '' });
@@ -388,17 +388,6 @@ export default function App() {
     }
   };
 
-  const handleCopyCitizensCode = async () => {
-    const code = `export const INITIAL_CITIZENS = ${JSON.stringify(citizens, null, 2)};`;
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopiedMsg(true);
-      setTimeout(() => setCopiedMsg(false), 2000);
-    } catch {
-      // ignore clipboard errors
-    }
-  };
-
   const isRacingMode = driveActive && driveVehicle !== 'person' && !darshanActive;
   return (
     <div className={`map-root${isReelMode ? ' reel-mode' : ''}${isRacingMode ? ' racing-mode' : ''}`}>
@@ -509,6 +498,7 @@ export default function App() {
         biliBurst={biliBurst}
         petalBurst={petalBurst}
         driveInputRef={driveInputRef}
+        miniMapRef={miniMapRef}
         onHeliProgress={setHeliInfo}
         onTideChange={setTideLevel}
         onDarshanArrive={() => {
@@ -916,17 +906,19 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="race-telemetry">
-                  <div className="race-stat">
-                    <span className="race-lbl">GEAR</span>
-                    <strong className="race-val">
-                      {Math.min(6, Math.max(1, Math.floor(driveSpeed / 16) + 1))}/6
-                    </strong>
+                <div className="race-top-right">
+                  <div className="race-telemetry">
+                    <div className="race-stat">
+                      <span className="race-lbl">KPH</span>
+                      <strong className="race-val gold">{driveSpeed}</strong>
+                    </div>
                   </div>
-                  <div className="race-stat">
-                    <span className="race-lbl">KPH</span>
-                    <strong className="race-val gold">{driveSpeed}</strong>
-                  </div>
+                  <canvas
+                    ref={miniMapRef}
+                    width={104}
+                    height={104}
+                    className="race-minimap"
+                  />
                 </div>
               </div>
 
@@ -1402,9 +1394,11 @@ export default function App() {
                 ? 'તમારો તાલુકો પસંદ કરો અને 3D નકશામાં તમારા નામનું ઘર & Instagram ID ઉમેરો (ના કરવું હોય તો Skip કરી શકો છો).'
                 : 'Pick your Taluka to build your own 3D house & @ID on the map (optional — you can skip anytime).'}
             </p>
-            <label className="field-label">
+            <label className="field-label" htmlFor="citizen-handle-input">
               {lang === 'gu' ? 'તમારું નામ / Instagram ID' : 'Your Name / Instagram Handle'}
               <input
+                id="citizen-handle-input"
+                name="citizenHandle"
                 type="text"
                 required
                 autoFocus
@@ -1413,9 +1407,15 @@ export default function App() {
                 placeholder={lang === 'gu' ? '@તમારું_insta_id' : '@your_insta_id'}
               />
             </label>
-            <label className="field-label">
+            <label className="field-label" htmlFor="citizen-taluka-select">
               {lang === 'gu' ? 'તમારો તાલુકો પસંદ કરો' : 'Select Your Taluka'}
-              <select required value={newTaluka} onChange={(e) => setNewTaluka(e.target.value)}>
+              <select
+                id="citizen-taluka-select"
+                name="citizenTaluka"
+                required
+                value={newTaluka}
+                onChange={(e) => setNewTaluka(e.target.value)}
+              >
                 <option value="" disabled>
                   {lang === 'gu' ? '-- તમારો તાલુકો પસંદ કરો --' : '-- Select Your Taluka --'}
                 </option>
@@ -1438,14 +1438,6 @@ export default function App() {
                 onClick={() => dismissAddModal(true)}
               >
                 {lang === 'gu' ? 'પછી કરીશ (Skip)' : 'Skip for now'}
-              </button>
-              <button
-                type="button"
-                className="pill-btn"
-                onClick={handleCopyCitizensCode}
-                title={lang === 'gu' ? 'બધા નાગરિકોની યાદી (JSON) કોપી કરો' : 'Copy all citizens list (JSON)'}
-              >
-                {copiedMsg ? '✅ Copied!' : lang === 'gu' ? '📋 યાદી કોપી' : '📋 Copy List'}
               </button>
             </div>
             {existingCitizen && (

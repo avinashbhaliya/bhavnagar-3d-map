@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createTerrain, getCoastX, getTerrainHeight } from '../scene/terrain.js';
-import { isClearForHouse, getNearestRoadPoint } from '../scene/placementCheck.js';
+import { isClearForHouse, getNearestRoadPoint, HIGHWAY_CORRIDORS, DISTRICT_ROADS } from '../scene/placementCheck.js';
 import { createHouseTextures } from '../scene/buildingTextures.js';
 import { createLandmarks } from '../scene/landmarks.js';
 import { createRoadsAndNature } from '../scene/roadsAndNature.js';
@@ -30,6 +30,7 @@ export default function BhavnagarMap({
   biliBurst = 0,
   petalBurst = 0,
   driveInputRef = null,
+  miniMapRef = null,
   captureRef = null,
   onHeliProgress,
   onDriveSpeed,
@@ -72,6 +73,8 @@ export default function BhavnagarMap({
   onReadyRef.current = onReady;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
+  const miniMapCanvasRef = useRef(miniMapRef);
+  miniMapCanvasRef.current = miniMapRef;
   const flyStateRef = useRef({
     active: false,
     progress: 0,
@@ -273,6 +276,84 @@ export default function BhavnagarMap({
         }
         if (dInfo && onDriveSpeedRef.current && Math.floor(elapsed * 5) !== Math.floor((elapsed - dt) * 5)) {
           onDriveSpeedRef.current(dInfo);
+        }
+        // Lightweight 10-FPS Mini Road Map draw (zero React re-renders)
+        const mmCanvas = miniMapCanvasRef.current?.current;
+        if (mmCanvas && Math.floor(elapsed * 10) !== Math.floor((elapsed - dt) * 10)) {
+          const ctx = mmCanvas.getContext('2d');
+          const ds = driveSystem.getState();
+          if (ctx && ds.active) {
+            const mw = mmCanvas.width;
+            const mh = mmCanvas.height;
+            const scale = 0.85;
+            const cx = mw * 0.5;
+            const cy = mh * 0.5;
+            ctx.clearRect(0, 0, mw, mh);
+            ctx.fillStyle = 'rgba(11, 28, 42, 0.92)';
+            ctx.fillRect(0, 0, mw, mh);
+
+            // District roads
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            for (const pts of DISTRICT_ROADS) {
+              ctx.beginPath();
+              pts.forEach(([rx, rz], idx) => {
+                const sx = cx + (rx - ds.x) * scale;
+                const sy = cy + (rz - ds.z) * scale;
+                if (idx === 0) ctx.moveTo(sx, sy);
+                else ctx.lineTo(sx, sy);
+              });
+              ctx.stroke();
+            }
+
+            // Highways
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 3.2;
+            for (const route of HIGHWAY_CORRIDORS) {
+              ctx.beginPath();
+              route.points.forEach(([rx, rz], idx) => {
+                const sx = cx + (rx - ds.x) * scale;
+                const sy = cy + (rz - ds.z) * scale;
+                if (idx === 0) ctx.moveTo(sx, sy);
+                else ctx.lineTo(sx, sy);
+              });
+              ctx.stroke();
+            }
+
+            // Nearby traffic dots
+            const tList = roadsAndNature.trafficColliders || [];
+            for (let ti = 0; ti < tList.length; ti++) {
+              const tc = tList[ti];
+              if (!tc || Math.abs(tc.x) > 500) continue;
+              const tx = cx + (tc.x - ds.x) * scale;
+              const ty = cy + (tc.z - ds.z) * scale;
+              if (tx >= 2 && tx <= mw - 2 && ty >= 2 && ty <= mh - 2) {
+                ctx.fillStyle = tc.vehicleType === 'bike' ? '#38bdf8' : '#f87171';
+                ctx.beginPath();
+                ctx.arc(tx, ty, 2.2, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+
+            // Player directional arrow at center
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(-ds.yaw + Math.PI);
+            ctx.fillStyle = '#34d399';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(0, -6.5);
+            ctx.lineTo(4.8, 5);
+            ctx.lineTo(0, 2.6);
+            ctx.lineTo(-4.8, 5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
         }
       } else if (!window.__REEL_CAM_LOCKED__) {
         controls.minPolarAngle = 0;

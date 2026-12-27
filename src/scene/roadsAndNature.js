@@ -342,20 +342,22 @@ export function createRoadsAndNature(scene) {
 
   HIGHWAY_CORRIDORS.forEach((route) => {
     const segs = 140;
-    const { mesh, curve } = buildTerrainRibbon(route.points, 0.78, 0.09, nhMat, segs, 'road');
+    const { mesh, curve } = buildTerrainRibbon(route.points, 1.18, 0.09, nhMat, segs, 'road');
     group.add(mesh);
     roadCurves.push(curve);
     nhCurves.push(curve);
 
-    const { mesh: stripe } = buildTerrainRibbon(route.points, 0.13, 0.115, centerLineMat, segs, 'road');
+    const { mesh: stripe } = buildTerrainRibbon(route.points, 0.09, 0.115, centerLineMat, segs, 'road');
     group.add(stripe);
     addBridgesForCurve(curve, true);
   });
 
   DISTRICT_ROADS.forEach((pts) => {
-    const { mesh, curve } = buildTerrainRibbon(pts, 0.48, 0.08, shMat, 65, 'road');
+    const { mesh, curve } = buildTerrainRibbon(pts, 0.72, 0.08, shMat, 65, 'road');
     group.add(mesh);
     roadCurves.push(curve);
+    const { mesh: dStripe } = buildTerrainRibbon(pts, 0.055, 0.105, centerLineMat, 65, 'road');
+    group.add(dStripe);
     addBridgesForCurve(curve, false);
   });
 
@@ -856,18 +858,23 @@ export function createRoadsAndNature(scene) {
         if (t < 0) t += 1;
         curve.getPointAt(t, tmpPos);
         curve.getTangentAt(t, tmpTan);
-        carDummy.position.set(tmpPos.x, tmpPos.y + 0.02, tmpPos.z);
+        const hLen = Math.hypot(tmpTan.x, tmpTan.z) || 1;
+        const laneX = (-tmpTan.z / hLen) * 0.48 * dir;
+        const laneZ = (tmpTan.x / hLen) * 0.48 * dir;
+        const cx = tmpPos.x + laneX;
+        const cz = tmpPos.z + laneZ;
+        carDummy.position.set(cx, tmpPos.y + 0.02, cz);
         carDummy.scale.setScalar(1);
-        carDummy.lookAt(tmpPos.x + tmpTan.x * dir, tmpPos.y + 0.02, tmpPos.z + tmpTan.z * dir);
+        carDummy.lookAt(cx + tmpTan.x * dir, tmpPos.y + 0.02, cz + tmpTan.z * dir);
         carDummy.updateMatrix();
         cars.setMatrixAt(i, carDummy.matrix);
-        tc.x = tmpPos.x;
-        tc.z = tmpPos.z;
+        tc.x = cx;
+        tc.z = cz;
         tc.yaw = Math.atan2(tmpTan.x * dir, tmpTan.z * dir);
       }
       cars.instanceMatrix.needsUpdate = true;
 
-      // Animate all 12 highway & district bikes
+      // Animate all 12 highway & district bikes in proper left/right lanes
       for (let bi = 0; bi < bikeEntries.length; bi++) {
         const be = bikeEntries[bi];
         const tc = trafficColliders[carCount + bi];
@@ -887,13 +894,19 @@ export function createRoadsAndNature(scene) {
         if (t < 0) t += 1;
         curve.getPointAt(t, tmpPos);
         curve.getTangentAt(t, tmpTan);
-        carDummy.position.set(tmpPos.x, tmpPos.y + 0.02, tmpPos.z);
+        const hLen = Math.hypot(tmpTan.x, tmpTan.z) || 1;
+        const laneOffset = (bi * 2 + 1) % roadCurves.length < nhCurves.length ? 0.56 : 0.32;
+        const laneX = (-tmpTan.z / hLen) * laneOffset * dir;
+        const laneZ = (tmpTan.x / hLen) * laneOffset * dir;
+        const bx = tmpPos.x + laneX;
+        const bz = tmpPos.z + laneZ;
+        carDummy.position.set(bx, tmpPos.y + 0.02, bz);
         carDummy.scale.setScalar(1);
-        carDummy.lookAt(tmpPos.x + tmpTan.x * dir, tmpPos.y + 0.02, tmpPos.z + tmpTan.z * dir);
+        carDummy.lookAt(bx + tmpTan.x * dir, tmpPos.y + 0.02, bz + tmpTan.z * dir);
         carDummy.updateMatrix();
         be.inst.setMatrixAt(be.localIdx, carDummy.matrix);
-        tc.x = tmpPos.x;
-        tc.z = tmpPos.z;
+        tc.x = bx;
+        tc.z = bz;
         tc.yaw = Math.atan2(tmpTan.x * dir, tmpTan.z * dir);
       }
       for (let bi = 0; bi < bikeEntries.length; bi += 4) {

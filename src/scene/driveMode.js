@@ -53,22 +53,47 @@ export function createDriveVehicle(scene) {
   canopy.rotation.x = 0.18;
   carGroup.add(canopy);
 
-  // Rear carbon-fiber GT wing spoiler
-  const wing = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.07, 0.32), carbonMat);
-  wing.position.set(0, 0.86, -1.24);
+  // Rear carbon-fiber GT wing spoiler + twin endplates
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.06, 0.34), carbonMat);
+  wing.position.set(0, 0.87, -1.25);
   carGroup.add(wing);
   for (const sx of [-0.42, 0.42]) {
     const strut = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.26, 0.14), carbonMat);
     strut.position.set(sx, 0.72, -1.22);
     carGroup.add(strut);
   }
+  for (const ex of [-0.69, 0.69]) {
+    const endplate = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.2, 0.38), carbonMat);
+    endplate.position.set(ex, 0.86, -1.25);
+    carGroup.add(endplate);
+  }
 
-  // Front carbon splitter & rear diffuser
+  // Front carbon splitter, side skirts, side air intakes, side mirrors & rear diffuser fins
   const splitter = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.06, 0.3), carbonMat);
   splitter.position.set(0, 0.16, 1.32);
   carGroup.add(splitter);
 
-  // Wide sport wheels + gold alloy rims
+  for (const side of [-1, 1]) {
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.9), carbonMat);
+    skirt.position.set(side * 0.65, 0.17, 0);
+    carGroup.add(skirt);
+
+    const intake = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.44), carbonMat);
+    intake.position.set(side * 0.63, 0.42, -0.35);
+    carGroup.add(intake);
+
+    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.12), lamboMat);
+    mirror.position.set(side * 0.72, 0.62, 0.42);
+    carGroup.add(mirror);
+  }
+
+  for (const fx of [-0.42, -0.14, 0.14, 0.42]) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.22), carbonMat);
+    fin.position.set(fx, 0.2, -1.36);
+    carGroup.add(fin);
+  }
+
+  // Wide sport wheels + gold alloy rims + brake calipers
   for (const [wx, wz] of [[-0.64, 0.82], [0.64, 0.82], [-0.66, -0.82], [0.66, -0.82]]) {
     const w = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.2, 14), wheelMat);
     w.rotation.z = Math.PI / 2;
@@ -81,16 +106,25 @@ export function createDriveVehicle(scene) {
     carGroup.add(rim);
   }
 
-  // Angular Y-style LED headlights & red taillights
+  // Angular Y-style LED headlights & glowing quad LED taillights
+  const tailGlowMat = new THREE.MeshStandardMaterial({
+    color: '#ff1f1f',
+    emissive: '#ef4444',
+    emissiveIntensity: 1.4,
+    roughness: 0.2,
+  });
   for (const hx of [-0.44, 0.44]) {
     const hl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.08), headMat);
     hl.position.set(hx, 0.36, 1.38);
     carGroup.add(hl);
 
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.08), tailMat);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.08), tailGlowMat);
     tl.position.set(hx, 0.46, -1.36);
     carGroup.add(tl);
   }
+  const tailBar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 0.06), tailGlowMat);
+  tailBar.position.set(0, 0.46, -1.36);
+  carGroup.add(tailBar);
 
   // Twin rear titanium exhaust pipes + animated supercar nitro flame & gas puffs
   const exhaustMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.85, roughness: 0.2 });
@@ -175,36 +209,63 @@ export function createDriveVehicle(scene) {
     bikeGroup.add(hl);
   }
 
-  // Sharp upswept tail section + twin silver exhausts
+  // Sharp upswept tail section, LED taillight, rear swingarm, side mirrors & twin silver exhausts
   const tailCowl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.65), bikeRedMat);
   tailCowl.position.set(0, 0.82, -0.62);
   tailCowl.rotation.x = 0.28;
   bikeGroup.add(tailCowl);
+
+  const bikeTailLight = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.06), tailGlowMat);
+  bikeTailLight.position.set(0, 0.86, -0.94);
+  bikeGroup.add(bikeTailLight);
+
+  const swingarm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.72), frameMat);
+  swingarm.position.set(0, 0.34, -0.45);
+  bikeGroup.add(swingarm);
+
+  const sportSeat = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.52), frameMat);
+  sportSeat.position.set(0, 0.84, -0.18);
+  bikeGroup.add(sportSeat);
 
   for (const ex of [-0.14, 0.14]) {
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.55, 8), rimGoldMat);
     pipe.rotation.x = Math.PI / 2.3;
     pipe.position.set(ex, 0.52, -0.78);
     bikeGroup.add(pipe);
+
+    const bMirror = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.08), frameMat);
+    bMirror.position.set(ex * 2.3, 1.0, 0.62);
+    bikeGroup.add(bMirror);
   }
 
   const handleBar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.05, 0.07), frameMat);
   handleBar.position.set(0, 0.88, 0.45);
   bikeGroup.add(handleBar);
 
-  // Sporty tucked-in rider + racing helmet with visor
+  // Side kickstand (hidden while riding, visible when parked empty!)
+  const kickstand = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.44, 6), frameMat);
+  kickstand.name = 'kickstand';
+  kickstand.position.set(-0.18, 0.2, -0.1);
+  kickstand.rotation.z = -0.42;
+  kickstand.visible = false;
+  bikeGroup.add(kickstand);
+
+  // Sporty tucked-in rider + racing helmet with visor (grouped so parked bike is 100% empty!)
+  const bikeRiderGroup = new THREE.Group();
+  bikeRiderGroup.name = 'bikeRider';
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.54, 0.28), riderSuitMat);
   torso.position.set(0, 1.04, -0.05);
   torso.rotation.x = 0.58;
-  bikeGroup.add(torso);
+  bikeRiderGroup.add(torso);
 
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), helmetMat);
   helmet.position.set(0, 1.3, 0.18);
-  bikeGroup.add(helmet);
+  bikeRiderGroup.add(helmet);
 
   const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.14), glassMat);
   visor.position.set(0, 1.29, 0.31);
-  bikeGroup.add(visor);
+  bikeRiderGroup.add(visor);
+  bikeGroup.add(bikeRiderGroup);
 
   bikeGroup.scale.setScalar(0.58);
   bikeGroup.visible = false;
@@ -366,6 +427,11 @@ export function createDriveVehicle(scene) {
     }
   });
   const parkedBike = bikeGroup.clone();
+  const parkedRider = parkedBike.getObjectByName('bikeRider');
+  if (parkedRider) parkedRider.visible = false;
+  const parkedStand = parkedBike.getObjectByName('kickstand');
+  if (parkedStand) parkedStand.visible = true;
+  parkedBike.rotation.z = -0.14;
   parkedGroup.add(parkedCar, parkedBike);
   scene.add(parkedGroup);
   const parked = {
@@ -575,6 +641,15 @@ export function createDriveVehicle(scene) {
     },
     isActive() {
       return state.active;
+    },
+    getState() {
+      return {
+        active: state.active,
+        vehicle: state.vehicle,
+        x: state.pos.x,
+        z: state.pos.z,
+        yaw: state.yaw,
+      };
     },
     enterNearestVehicle() {
       if (!state.active || state.vehicle !== 'person') return null;

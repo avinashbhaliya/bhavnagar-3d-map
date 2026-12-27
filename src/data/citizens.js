@@ -19,7 +19,27 @@ export const INITIAL_CITIZENS = [
   {
     handle: '@avinash_bhaliya',
     taluka: 'taluka-talaja',
-    role: 'Creator',
+    role: 'Creator & Engineer',
+  },
+  {
+    handle: '@bhavnagar_eng',
+    taluka: 'taluka-bhavnagar',
+  },
+  {
+    handle: '@talaja_gam',
+    taluka: 'taluka-talaja',
+  },
+  {
+    handle: '@mahuva_coast',
+    taluka: 'taluka-mahuva',
+  },
+  {
+    handle: '@sihor_tech',
+    taluka: 'taluka-sihor',
+  },
+  {
+    handle: '@palitana_hills',
+    taluka: 'taluka-palitana',
   },
 ];
 
