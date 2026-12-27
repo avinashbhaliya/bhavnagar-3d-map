@@ -1171,21 +1171,17 @@ body,
   }
   .top-actions {
     width: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    justify-content: flex-start;
-    gap: 6px;
-    padding-bottom: 2px;
-  }
-  .top-actions::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    overflow: visible;
+    justify-content: space-between;
+    gap: 4px;
   }
   .pill-btn {
-    flex-shrink: 0;
-    padding: 5px 10px;
-    font-size: 11px;
+    flex: 1 1 auto;
+    text-align: center;
+    padding: 5px 6px;
+    font-size: 10.5px;
+    line-height: 1.15;
     white-space: nowrap;
   }
   .virtual-joystick {

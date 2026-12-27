@@ -309,7 +309,7 @@ export default function BhavnagarMap({
       const w = container.clientWidth;
       const h = container.clientHeight;
       const padX = w < 768 ? 58 : 72;
-      const safeTop = w < 768 ? 116 : 86;
+      const safeTop = w < 768 ? 130 : 86;
       const safeBot = w < 768 ? h - 66 : h - 42;
 
       for (const anchor of placeAnchors) {
