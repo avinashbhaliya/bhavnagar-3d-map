@@ -3,14 +3,12 @@ import BhavnagarMap from './components/BhavnagarMap.jsx';
 import { DISTRICT_INFO, PLACES } from './data/bhavnagarData.js';
 import { INITIAL_CITIZENS } from './data/citizens.js';
 import { supabase } from './lib/supabaseClient.js';
-import { generateStoryPoster } from './utils/shareCard.js';
 import { heliAudio } from './utils/heliAudio.js';
 import { vehicleAudio } from './utils/vehicleAudio.js';
 import { darshanAudio } from './utils/darshanAudio.js';
 import { walkAudio } from './utils/walkAudio.js';
 
 const STORAGE_KEY = 'bhavnagar_citizens_v1';
-const LANG_STORAGE_KEY = 'bhavnagar_lang_v1';
 const SKIP_MODAL_KEY = 'bhavnagar_modal_skipped_v1';
 const MY_CITIZEN_KEY = 'bhavnagar_my_citizen_v1';
 
@@ -30,14 +28,7 @@ function loadLocalCitizens() {
 }
 
 export default function App() {
-  const [lang, setLang] = useState(() => {
-    try {
-      const saved = localStorage.getItem(LANG_STORAGE_KEY);
-      return saved === 'en' || saved === 'gu' ? saved : 'gu';
-    } catch {
-      return 'gu';
-    }
-  });
+  const [lang, setLang] = useState('gu');
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState('');
   const [tab, setTab] = useState('all'); // 'all' | 'landmark' | 'taluka'
@@ -103,9 +94,6 @@ export default function App() {
   };
   const [driveMuted, setDriveMuted] = useState(false);
   const driveInputRef = useRef(null);
-  const [storyBlobUrl, setStoryBlobUrl] = useState(null);
-  const [storyBlob, setStoryBlob] = useState(null);
-  const captureRef = useRef(null);
   const [newHandle, setNewHandle] = useState('');
   const [newTaluka, setNewTaluka] = useState('');
   const [copiedMsg, setCopiedMsg] = useState(false);
@@ -228,14 +216,6 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(LANG_STORAGE_KEY, lang);
-    } catch {
-      // ignore
-    }
-  }, [lang]);
-
   // Show "Build a house in your name" prompt 12s after opening only if not skipped before
   useEffect(() => {
     if (isReelMode) return;
@@ -335,54 +315,6 @@ export default function App() {
     setMobileListOpen(false);
     setSelectedId(null);
     setFlyCounter((c) => c + 1);
-  };
-
-  const handleCreateStory = async (citizenObj) => {
-    if (!captureRef.current) return;
-    const dataUrl = captureRef.current();
-    let savedSelf = null;
-    try {
-      const raw = localStorage.getItem(MY_CITIZEN_KEY);
-      if (raw) savedSelf = JSON.parse(raw);
-    } catch {
-      // ignore
-    }
-    const nonTestCitizen = citizens.find((c) => c?.handle && !c.handle.toLowerCase().includes('test'));
-    const targetCitizen =
-      citizenObj ||
-      activeCitizen ||
-      savedSelf ||
-      nonTestCitizen ||
-      { handle: '@bhavnagar_citizen', taluka: selectedPlace?.id || 'taluka-bhavnagar' };
-    const talukaObj = PLACES.find((p) => p.id === (selectedPlace?.id || targetCitizen.taluka));
-    const blob = await generateStoryPoster({
-      canvasDataUrl: dataUrl,
-      handle: targetCitizen.handle,
-      talukaName: talukaObj?.[lang].name || 'Bhavnagar',
-      lang,
-    });
-    if (!blob) return;
-    if (storyBlobUrl) URL.revokeObjectURL(storyBlobUrl);
-    setStoryBlob(blob);
-    setStoryBlobUrl(URL.createObjectURL(blob));
-  };
-
-  const handleShareStory = async () => {
-    if (!storyBlob) return;
-    const file = new File([storyBlob], 'bhavnagar-3d-house.jpg', { type: 'image/jpeg' });
-    const text =
-      lang === 'gu'
-        ? '🏠 મેં ભાવનગર 3D નકશામાં મારું ઘર બનાવ્યું! તમે પણ બનાવો 👉 https://bhavnagar-3d-map.vercel.app'
-        : '🏠 I built my house on the Bhavnagar 3D Map! Build yours 👉 https://bhavnagar-3d-map.vercel.app';
-    try {
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], text });
-        return;
-      }
-    } catch {
-      return;
-    }
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   };
 
   const cycleTimeOfDay = () => {
@@ -572,7 +504,6 @@ export default function App() {
         biliBurst={biliBurst}
         petalBurst={petalBurst}
         driveInputRef={driveInputRef}
-        captureRef={captureRef}
         onHeliProgress={setHeliInfo}
         onTideChange={setTideLevel}
         onDarshanArrive={() => {
@@ -719,9 +650,6 @@ export default function App() {
           </button>
           <button type="button" className="pill-btn" onClick={cycleTimeOfDay}>
             {timeOfDay === 'day' ? '☀️ Day' : timeOfDay === 'sunset' ? '🌅 Sunset' : '🌙 Night'}
-          </button>
-          <button type="button" className="pill-btn" onClick={() => handleCreateStory()}>
-            📸 {lang === 'gu' ? 'Story' : 'Story'}
           </button>
           <button
             type="button"
@@ -1339,13 +1267,6 @@ export default function App() {
             </span>
           </div>
           <div className="citizen-visit-actions">
-            <button
-              type="button"
-              className="pill-btn"
-              onClick={() => handleCreateStory(activeCitizen)}
-            >
-              🖼️ Story
-            </button>
             <a
               href={`https://instagram.com/${activeCitizen.handle.replace(/^@/, '')}`}
               target="_blank"
@@ -1452,30 +1373,6 @@ export default function App() {
       )}
 
       {toastMsg && <div className="toast-banner">{toastMsg}</div>}
-
-      {/* Instagram Story Share Poster Preview */}
-      {storyBlobUrl && (
-        <div className="modal-backdrop" onClick={() => setStoryBlobUrl(null)}>
-          <div className="story-modal" onClick={(e) => e.stopPropagation()}>
-            <img src={storyBlobUrl} alt="Bhavnagar 3D Story" className="story-preview-img" />
-            <div className="modal-actions">
-              <button type="button" className="pill-btn insta" onClick={handleShareStory}>
-                📲 {lang === 'gu' ? 'Share Story / WhatsApp' : 'Share Story / WhatsApp'}
-              </button>
-              <a
-                href={storyBlobUrl}
-                download="bhavnagar-3d-house.jpg"
-                className="pill-btn gold visit-link"
-              >
-                ⬇️ Save
-              </a>
-              <button type="button" className="pill-btn" onClick={() => setStoryBlobUrl(null)}>
-                {lang === 'gu' ? 'બંધ કરો' : 'Close'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {!driveActive && !darshanActive && <div className="hint-bar">{ui.hint}</div>}
     </div>
