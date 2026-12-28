@@ -13,118 +13,233 @@ import {
   isOnRoadOrRiver,
 } from './placementCheck.js';
 
+function addColoredPart(parts, geo, r, g, b, scale = 0.58) {
+  const nonIdx = geo.index ? geo.toNonIndexed() : geo.clone();
+  if (nonIdx.attributes.uv) nonIdx.deleteAttribute('uv');
+  if (scale !== 1) nonIdx.scale(scale, scale, scale);
+  nonIdx.computeVertexNormals();
+  const count = nonIdx.attributes.position.count;
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    colors[i * 3] = r;
+    colors[i * 3 + 1] = g;
+    colors[i * 3 + 2] = b;
+  }
+  nonIdx.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  parts.push(nonIdx);
+}
+
 /**
- * Builds a stylized low-poly 3D car geometry (body + cabin + 4 wheels) oriented along +Z,
- * with vertex colors so instanceColor tints the car body while keeping dark windows & tires.
+ * Builds the same Lamborghini-style wedge Supercar geometry as the player's car
+ * (oriented along +Z at 0.58x scale), with vertex colors so instanceColor tints the body.
  */
 function createCarGeometry() {
   const parts = [];
-  const addPart = (geo, r, g, b) => {
-    const nonIdx = geo.index ? geo.toNonIndexed() : geo;
-    const count = nonIdx.attributes.position.count;
-    const colors = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      colors[i * 3] = r;
-      colors[i * 3 + 1] = g;
-      colors[i * 3 + 2] = b;
-    }
-    nonIdx.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    parts.push(nonIdx);
-  };
 
-  // Car lower body (white vertex color -> tinted by instanceColor)
-  const body = new THREE.BoxGeometry(0.66, 0.24, 1.42);
-  body.translate(0, 0.22, 0);
-  addPart(body, 1, 1, 1);
+  // Aggressive wedge side profile extruded along X
+  const wedgeShape = new THREE.Shape();
+  wedgeShape.moveTo(-1.35, 0.18);
+  wedgeShape.lineTo(1.38, 0.16);
+  wedgeShape.lineTo(1.42, 0.34);
+  wedgeShape.lineTo(0.45, 0.58);
+  wedgeShape.lineTo(-0.08, 0.82);
+  wedgeShape.lineTo(-0.78, 0.68);
+  wedgeShape.lineTo(-1.35, 0.56);
+  wedgeShape.closePath();
 
-  // Cabin / windshield (dark tinted glass)
-  const cabin = new THREE.BoxGeometry(0.52, 0.21, 0.72);
-  cabin.translate(0, 0.43, -0.06);
-  addPart(cabin, 0.18, 0.25, 0.34);
+  const bodyGeo = new THREE.ExtrudeGeometry(wedgeShape, {
+    depth: 1.24,
+    bevelEnabled: true,
+    bevelThickness: 0.05,
+    bevelSize: 0.04,
+    bevelSegments: 2,
+  });
+  bodyGeo.translate(0, 0, -0.62);
+  bodyGeo.rotateY(-Math.PI / 2);
+  addColoredPart(parts, bodyGeo, 1, 1, 1);
 
-  // Roof cap (body color)
-  const roof = new THREE.BoxGeometry(0.48, 0.04, 0.56);
-  roof.translate(0, 0.54, -0.08);
-  addPart(roof, 1, 1, 1);
+  // Tinted cockpit canopy
+  const canopy = new THREE.BoxGeometry(0.98, 0.24, 1.15);
+  canopy.rotateX(0.18);
+  canopy.translate(0, 0.68, 0.05);
+  addColoredPart(parts, canopy, 0.12, 0.2, 0.32);
 
-  // 4 Wheels (dark rubber)
-  const wheelCoords = [
-    [-0.33, 0.13, 0.44],
-    [0.33, 0.13, 0.44],
-    [-0.33, 0.13, -0.44],
-    [0.33, 0.13, -0.44],
-  ];
-  for (const [wx, wy, wz] of wheelCoords) {
-    const w = new THREE.CylinderGeometry(0.13, 0.13, 0.09, 10);
+  // Rear carbon GT wing spoiler + struts + endplates
+  const wing = new THREE.BoxGeometry(1.38, 0.06, 0.34);
+  wing.translate(0, 0.87, -1.25);
+  addColoredPart(parts, wing, 0.1, 0.12, 0.16);
+  for (const sx of [-0.42, 0.42]) {
+    const strut = new THREE.BoxGeometry(0.06, 0.26, 0.14);
+    strut.translate(sx, 0.72, -1.22);
+    addColoredPart(parts, strut, 0.1, 0.12, 0.16);
+  }
+  for (const ex of [-0.69, 0.69]) {
+    const endplate = new THREE.BoxGeometry(0.04, 0.2, 0.38);
+    endplate.translate(ex, 0.86, -1.25);
+    addColoredPart(parts, endplate, 0.1, 0.12, 0.16);
+  }
+
+  // Front splitter, side skirts, side air intakes, side mirrors & diffuser fins
+  const splitter = new THREE.BoxGeometry(1.32, 0.06, 0.3);
+  splitter.translate(0, 0.16, 1.32);
+  addColoredPart(parts, splitter, 0.1, 0.12, 0.16);
+
+  for (const side of [-1, 1]) {
+    const skirt = new THREE.BoxGeometry(0.08, 0.08, 1.9);
+    skirt.translate(side * 0.65, 0.17, 0);
+    addColoredPart(parts, skirt, 0.1, 0.12, 0.16);
+
+    const intake = new THREE.BoxGeometry(0.06, 0.22, 0.44);
+    intake.translate(side * 0.63, 0.42, -0.35);
+    addColoredPart(parts, intake, 0.1, 0.12, 0.16);
+
+    const mirror = new THREE.BoxGeometry(0.18, 0.08, 0.12);
+    mirror.translate(side * 0.72, 0.62, 0.42);
+    addColoredPart(parts, mirror, 1, 1, 1);
+  }
+
+  for (const fx of [-0.42, -0.14, 0.14, 0.42]) {
+    const fin = new THREE.BoxGeometry(0.04, 0.14, 0.22);
+    fin.translate(fx, 0.2, -1.36);
+    addColoredPart(parts, fin, 0.1, 0.12, 0.16);
+  }
+
+  // Wide sport wheels + gold alloy rims
+  for (const [wx, wz] of [[-0.64, 0.82], [0.64, 0.82], [-0.66, -0.82], [0.66, -0.82]]) {
+    const w = new THREE.CylinderGeometry(0.24, 0.24, 0.2, 12);
     w.rotateZ(Math.PI / 2);
-    w.translate(wx, wy, wz);
-    addPart(w, 0.12, 0.12, 0.14);
+    w.translate(wx, 0.24, wz);
+    addColoredPart(parts, w, 0.1, 0.11, 0.14);
+
+    const rim = new THREE.CylinderGeometry(0.14, 0.14, 0.22, 8);
+    rim.rotateZ(Math.PI / 2);
+    rim.translate(wx, 0.24, wz);
+    addColoredPart(parts, rim, 0.96, 0.8, 0.12);
+  }
+
+  // Headlights & glowing taillights
+  for (const hx of [-0.44, 0.44]) {
+    const hl = new THREE.BoxGeometry(0.22, 0.07, 0.08);
+    hl.translate(hx, 0.36, 1.38);
+    addColoredPart(parts, hl, 1.0, 0.97, 0.75);
+
+    const tl = new THREE.BoxGeometry(0.3, 0.09, 0.08);
+    tl.translate(hx, 0.46, -1.36);
+    addColoredPart(parts, tl, 0.98, 0.2, 0.2);
+  }
+  const tailBar = new THREE.BoxGeometry(0.56, 0.04, 0.06);
+  tailBar.translate(0, 0.46, -1.36);
+  addColoredPart(parts, tailBar, 0.98, 0.2, 0.2);
+
+  // Dual exhaust pipes
+  for (const ex of [-0.26, 0.26]) {
+    const pipe = new THREE.CylinderGeometry(0.065, 0.075, 0.22, 8);
+    pipe.rotateX(Math.PI / 2);
+    pipe.translate(ex, 0.24, -1.4);
+    addColoredPart(parts, pipe, 0.6, 0.65, 0.72);
   }
 
   return mergeGeometries(parts, false);
 }
 
 /**
- * Builds distinct motorcycle geometries (sport, cruiser, commuter) with rider & helmet.
+ * Builds the same sleek Superbike + tucked rider geometry as the player's bike
+ * (oriented along +Z at 0.58x scale), tinted by instanceColor on the fairing/tank/tail.
  */
 function createTrafficBikeGeometry(variant = 'sport') {
   const parts = [];
-  const addPart = (geo, r, g, b) => {
-    const count = geo.attributes.position.count;
-    const colors = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      colors[i * 3] = r;
-      colors[i * 3 + 1] = g;
-      colors[i * 3 + 2] = b;
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    parts.push(geo);
-  };
 
-  // Wheels
-  const wheelR = variant === 'commuter' ? 0.14 : 0.17;
-  for (const wz of [-0.38, 0.38]) {
-    const w = new THREE.CylinderGeometry(wheelR, wheelR, 0.08, 10);
-    w.rotateZ(Math.PI / 2);
-    w.translate(0, wheelR, wz);
-    addPart(w, 0.1, 0.1, 0.12);
+  // Racing tires + gold alloy rims
+  for (const wz of [0.82, -0.78]) {
+    const bw = new THREE.CylinderGeometry(0.28, 0.28, 0.2, 12);
+    bw.rotateZ(Math.PI / 2);
+    bw.translate(0, 0.28, wz);
+    addColoredPart(parts, bw, 0.1, 0.11, 0.14);
+
+    const bRim = new THREE.CylinderGeometry(0.16, 0.16, 0.22, 8);
+    bRim.rotateZ(Math.PI / 2);
+    bRim.translate(0, 0.28, wz);
+    addColoredPart(parts, bRim, 0.96, 0.8, 0.12);
   }
 
-  // Tank / body fairing (instance color multiplies white 1,1,1)
-  if (variant === 'sport') {
-    const fairing = new THREE.BoxGeometry(0.22, 0.24, 0.68);
-    fairing.translate(0, 0.34, 0.04);
-    addPart(fairing, 1, 1, 1);
-    const visor = new THREE.BoxGeometry(0.2, 0.16, 0.22);
-    visor.rotateX(-0.45);
-    visor.translate(0, 0.48, 0.32);
-    addPart(visor, 0.08, 0.12, 0.2);
-  } else if (variant === 'cruiser') {
-    const tank = new THREE.BoxGeometry(0.24, 0.2, 0.56);
-    tank.translate(0, 0.35, 0.02);
-    addPart(tank, 1, 1, 1);
-    const exhaust = new THREE.CylinderGeometry(0.035, 0.04, 0.62, 6);
-    exhaust.rotateX(Math.PI / 2);
-    exhaust.translate(0.14, 0.2, -0.18);
-    addPart(exhaust, 0.8, 0.84, 0.88);
-  } else {
-    const body = new THREE.BoxGeometry(0.26, 0.24, 0.66);
-    body.translate(0, 0.3, -0.02);
-    addPart(body, 1, 1, 1);
-    const apron = new THREE.BoxGeometry(0.24, 0.32, 0.14);
-    apron.translate(0, 0.34, 0.28);
-    addPart(apron, 1, 1, 1);
+  // Front fork + engine belly + aerodynamic fairing (tinted by instanceColor)
+  const fork = new THREE.CylinderGeometry(0.06, 0.06, 0.85, 8);
+  fork.rotateX(-0.42);
+  fork.translate(0, 0.56, 0.65);
+  addColoredPart(parts, fork, 0.96, 0.8, 0.12);
+
+  const engine = new THREE.BoxGeometry(0.36, 0.34, 0.9);
+  engine.translate(0, 0.42, 0.02);
+  addColoredPart(parts, engine, 0.12, 0.14, 0.18);
+
+  const fairing = new THREE.BoxGeometry(0.42, 0.42, 1.35);
+  fairing.translate(0, 0.66, 0.16);
+  addColoredPart(parts, fairing, 1, 1, 1);
+
+  const noseCowl = new THREE.ConeGeometry(0.26, 0.55, 4);
+  noseCowl.rotateY(Math.PI / 4);
+  noseCowl.rotateX(Math.PI / 2.2);
+  noseCowl.translate(0, 0.72, 0.88);
+  addColoredPart(parts, noseCowl, 1, 1, 1);
+
+  const windscreen = new THREE.BoxGeometry(0.32, 0.24, 0.32);
+  windscreen.rotateX(-0.6);
+  windscreen.translate(0, 0.94, 0.64);
+  addColoredPart(parts, windscreen, 0.12, 0.2, 0.32);
+
+  for (const hx of [-0.1, 0.1]) {
+    const hl = new THREE.BoxGeometry(0.09, 0.05, 0.06);
+    hl.translate(hx, 0.72, 1.02);
+    addColoredPart(parts, hl, 1.0, 0.97, 0.75);
   }
 
-  // Rider torso + helmet
-  const rider = new THREE.BoxGeometry(0.24, 0.34, 0.18);
-  rider.rotateX(variant === 'sport' ? 0.38 : 0.12);
-  rider.translate(0, 0.6, -0.08);
-  addPart(rider, 0.12, 0.16, 0.24);
+  // Tail cowl + taillight + swingarm + seat + exhausts + mirrors + handlebar
+  const tailCowl = new THREE.BoxGeometry(0.28, 0.18, 0.65);
+  tailCowl.rotateX(0.28);
+  tailCowl.translate(0, 0.82, -0.62);
+  addColoredPart(parts, tailCowl, 1, 1, 1);
 
-  const helm = new THREE.SphereGeometry(0.11, 8, 8);
-  helm.translate(0, variant === 'sport' ? 0.8 : 0.84, variant === 'sport' ? 0.04 : -0.04);
-  addPart(helm, 0.94, 0.96, 0.98);
+  const tailLight = new THREE.BoxGeometry(0.18, 0.06, 0.06);
+  tailLight.translate(0, 0.86, -0.94);
+  addColoredPart(parts, tailLight, 0.98, 0.2, 0.2);
+
+  const swingarm = new THREE.BoxGeometry(0.24, 0.09, 0.72);
+  swingarm.translate(0, 0.34, -0.45);
+  addColoredPart(parts, swingarm, 0.12, 0.14, 0.18);
+
+  const seat = new THREE.BoxGeometry(0.3, 0.09, 0.52);
+  seat.translate(0, 0.84, -0.18);
+  addColoredPart(parts, seat, 0.1, 0.12, 0.15);
+
+  for (const ex of [-0.14, 0.14]) {
+    const pipe = new THREE.CylinderGeometry(0.045, 0.055, 0.55, 6);
+    pipe.rotateX(Math.PI / 2.3);
+    pipe.translate(ex, 0.52, -0.78);
+    addColoredPart(parts, pipe, 0.96, 0.8, 0.12);
+
+    const bMirror = new THREE.BoxGeometry(0.14, 0.06, 0.08);
+    bMirror.translate(ex * 2.3, 1.0, 0.62);
+    addColoredPart(parts, bMirror, 0.12, 0.14, 0.18);
+  }
+
+  const handleBar = new THREE.BoxGeometry(0.68, 0.05, 0.07);
+  handleBar.translate(0, 0.88, 0.45);
+  addColoredPart(parts, handleBar, 0.12, 0.14, 0.18);
+
+  // Sporty tucked-in rider + racing helmet + visor
+  const lean = variant === 'cruiser' ? 0.25 : 0.58;
+  const torso = new THREE.BoxGeometry(0.36, 0.54, 0.28);
+  torso.rotateX(lean);
+  torso.translate(0, 1.04, -0.05);
+  addColoredPart(parts, torso, 0.1, 0.12, 0.18);
+
+  const helmet = new THREE.SphereGeometry(0.18, 10, 8);
+  helmet.translate(0, 1.3, 0.18);
+  addColoredPart(parts, helmet, 0.96, 0.97, 0.99);
+
+  const visor = new THREE.BoxGeometry(0.24, 0.09, 0.14);
+  visor.translate(0, 1.29, 0.31);
+  addColoredPart(parts, visor, 0.12, 0.2, 0.32);
 
   return mergeGeometries(parts, false);
 }
