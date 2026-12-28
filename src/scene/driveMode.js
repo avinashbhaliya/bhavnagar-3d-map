@@ -154,92 +154,114 @@ export function createDriveVehicle(scene) {
   carGroup.scale.setScalar(0.58);
   root.add(carGroup);
 
-  // 2. Sleek Superbike (Ducati / Ninja style) + Tucked Rider Model
+  // 2. Sculpted Ninja / Ducati Style Superbike + Full-Limb Tucked Rider
   const bikeGroup = new THREE.Group();
   const bikeRedMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.22, metalness: 0.45 });
   const frameMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.45, metalness: 0.5 });
   const rimGoldMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.25, metalness: 0.8 });
+  const discMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.25, metalness: 0.85 });
   const riderSuitMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.55 });
+  const riderJeanMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.8 });
   const helmetMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.2 });
 
-  // Wide racing tires + gold alloy rims
-  for (const wz of [0.82, -0.78]) {
-    const bw = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.2, 16), wheelMat);
+  // Wide racing tires + alloy rims + brake discs + mudguard fenders
+  for (const [wz, r] of [[0.84, 0.29], [-0.82, 0.3]]) {
+    const bw = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.18, 16), wheelMat);
     bw.rotation.z = Math.PI / 2;
-    bw.position.set(0, 0.28, wz);
+    bw.position.set(0, r, wz);
     bikeGroup.add(bw);
 
-    const bRim = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.22, 10), rimGoldMat);
+    const bRim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, 0.2, 10), rimGoldMat);
     bRim.rotation.z = Math.PI / 2;
-    bRim.position.set(0, 0.28, wz);
+    bRim.position.set(0, r, wz);
     bikeGroup.add(bRim);
+
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.45, r * 0.45, 0.21, 10), discMat);
+    disc.rotation.z = Math.PI / 2;
+    disc.position.set(0, r, wz);
+    bikeGroup.add(disc);
   }
 
-  // Front angled fork + swingarm
-  const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.85, 8), rimGoldMat);
-  fork.position.set(0, 0.56, 0.65);
-  fork.rotation.x = -0.42;
-  bikeGroup.add(fork);
+  // Front mudguard fender & rear tire hugger
+  const frontFender = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.36), bikeRedMat);
+  frontFender.position.set(0, 0.58, 0.78);
+  frontFender.rotation.x = 0.22;
+  bikeGroup.add(frontFender);
 
-  // Lower engine belly pan + sculpted aerodynamic fairing
-  const engine = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.9), frameMat);
-  engine.position.set(0, 0.42, 0.02);
+  // Twin upside-down gold front forks
+  for (const fx of [-0.1, 0.1]) {
+    const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.82, 8), rimGoldMat);
+    fork.position.set(fx, 0.62, 0.64);
+    fork.rotation.x = -0.46;
+    bikeGroup.add(fork);
+  }
+
+  // Exposed dark engine block & trellis frame
+  const engine = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.32, 0.68), frameMat);
+  engine.position.set(0, 0.44, 0.08);
   bikeGroup.add(engine);
 
-  const fairing = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 1.35), bikeRedMat);
-  fairing.position.set(0, 0.66, 0.16);
+  // Sculpted aerodynamic Ninja side fairing + curved fuel tank + upswept tail (ExtrudeGeometry)
+  const bikeProfile = new THREE.Shape();
+  bikeProfile.moveTo(-0.88, 0.86); // sharp tail tip
+  bikeProfile.lineTo(-0.34, 0.72); // rider seat dip
+  bikeProfile.quadraticCurveTo(0.08, 0.96, 0.42, 0.88); // sculpted fuel tank hump
+  bikeProfile.lineTo(0.92, 0.74); // aggressive nose cowl
+  bikeProfile.lineTo(0.76, 0.52); // lower nose air intake
+  bikeProfile.lineTo(0.22, 0.34); // belly pan
+  bikeProfile.lineTo(-0.18, 0.42); // mid fairing cutout
+  bikeProfile.lineTo(-0.56, 0.66); // under-tail
+  bikeProfile.closePath();
+
+  const bikeBodyGeo = new THREE.ExtrudeGeometry(bikeProfile, {
+    depth: 0.26,
+    bevelEnabled: true,
+    bevelThickness: 0.035,
+    bevelSize: 0.025,
+    bevelSegments: 2,
+  });
+  bikeBodyGeo.translate(0, 0, -0.13);
+  bikeBodyGeo.rotateY(-Math.PI / 2);
+  const fairing = new THREE.Mesh(bikeBodyGeo, bikeRedMat);
   fairing.castShadow = true;
   bikeGroup.add(fairing);
 
-  // Aggressive nose cowl + smoked racing windscreen + dual LED headlights
-  const noseCowl = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.55, 4), bikeRedMat);
-  noseCowl.rotation.x = Math.PI / 2.2;
-  noseCowl.rotation.y = Math.PI / 4;
-  noseCowl.position.set(0, 0.72, 0.88);
-  bikeGroup.add(noseCowl);
-
-  const windscreen = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.32), glassMat);
-  windscreen.position.set(0, 0.94, 0.64);
-  windscreen.rotation.x = -0.6;
+  const windscreen = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.34), glassMat);
+  windscreen.position.set(0, 0.92, 0.68);
+  windscreen.rotation.x = -0.68;
   bikeGroup.add(windscreen);
 
-  for (const hx of [-0.1, 0.1]) {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.06), headMat);
-    hl.position.set(hx, 0.72, 1.02);
+  for (const hx of [-0.08, 0.08]) {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.045, 0.06), headMat);
+    hl.position.set(hx, 0.7, 0.93);
     bikeGroup.add(hl);
   }
 
-  // Sharp upswept tail section, LED taillight, rear swingarm, side mirrors & twin silver exhausts
-  const tailCowl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.65), bikeRedMat);
-  tailCowl.position.set(0, 0.82, -0.62);
-  tailCowl.rotation.x = 0.28;
-  bikeGroup.add(tailCowl);
-
-  const bikeTailLight = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.06), tailGlowMat);
-  bikeTailLight.position.set(0, 0.86, -0.94);
+  const bikeTailLight = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.06), tailGlowMat);
+  bikeTailLight.position.set(0, 0.84, -0.9);
   bikeGroup.add(bikeTailLight);
 
-  const swingarm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.72), frameMat);
-  swingarm.position.set(0, 0.34, -0.45);
+  const swingarm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.72), frameMat);
+  swingarm.position.set(0, 0.34, -0.48);
   bikeGroup.add(swingarm);
 
-  const sportSeat = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.52), frameMat);
-  sportSeat.position.set(0, 0.84, -0.18);
+  const sportSeat = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.44), frameMat);
+  sportSeat.position.set(0, 0.78, -0.18);
   bikeGroup.add(sportSeat);
 
   for (const ex of [-0.14, 0.14]) {
-    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.55, 8), rimGoldMat);
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.052, 0.54, 8), discMat);
     pipe.rotation.x = Math.PI / 2.3;
-    pipe.position.set(ex, 0.52, -0.78);
+    pipe.position.set(ex, 0.48, -0.66);
     bikeGroup.add(pipe);
 
-    const bMirror = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.08), frameMat);
-    bMirror.position.set(ex * 2.3, 1.0, 0.62);
+    const bMirror = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.07), frameMat);
+    bMirror.position.set(ex * 2.1, 0.98, 0.62);
     bikeGroup.add(bMirror);
   }
 
-  const handleBar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.05, 0.07), frameMat);
-  handleBar.position.set(0, 0.88, 0.45);
+  const handleBar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.045, 0.06), frameMat);
+  handleBar.position.set(0, 0.87, 0.46);
   bikeGroup.add(handleBar);
 
   // Side kickstand (hidden while riding, visible when parked empty!)
@@ -250,20 +272,47 @@ export function createDriveVehicle(scene) {
   kickstand.visible = false;
   bikeGroup.add(kickstand);
 
-  // Sporty tucked-in rider + racing helmet with visor (grouped so parked bike is 100% empty!)
+  // Full-Limb Tucked Rider (torso + arms gripping handlebars + bent legs on footpegs + helmet)
   const bikeRiderGroup = new THREE.Group();
   bikeRiderGroup.name = 'bikeRider';
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.54, 0.28), riderSuitMat);
-  torso.position.set(0, 1.04, -0.05);
-  torso.rotation.x = 0.58;
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.48, 0.22), riderSuitMat);
+  torso.position.set(0, 1.02, -0.02);
+  torso.rotation.x = 0.68;
   bikeRiderGroup.add(torso);
 
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), helmetMat);
-  helmet.position.set(0, 1.3, 0.18);
+  // Arms reaching forward to handlebars + legs gripping tank to footpegs
+  for (const side of [-1, 1]) {
+    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.044, 0.34, 8), riderSuitMat);
+    upperArm.position.set(side * 0.2, 1.04, 0.16);
+    upperArm.rotation.set(1.05, 0, side * -0.18);
+    bikeRiderGroup.add(upperArm);
+
+    const foreArm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.036, 0.3, 8), riderSuitMat);
+    foreArm.position.set(side * 0.25, 0.92, 0.36);
+    foreArm.rotation.set(1.35, 0, side * -0.12);
+    bikeRiderGroup.add(foreArm);
+
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.36, 8), riderJeanMat);
+    thigh.position.set(side * 0.16, 0.72, 0.02);
+    thigh.rotation.set(-0.95, 0, side * 0.15);
+    bikeRiderGroup.add(thigh);
+
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.044, 0.36, 8), riderJeanMat);
+    shin.position.set(side * 0.18, 0.48, -0.04);
+    shin.rotation.set(0.38, 0, 0);
+    bikeRiderGroup.add(shin);
+
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.18), frameMat);
+    boot.position.set(side * 0.18, 0.33, -0.12);
+    bikeRiderGroup.add(boot);
+  }
+
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), helmetMat);
+  helmet.position.set(0, 1.24, 0.22);
   bikeRiderGroup.add(helmet);
 
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.14), glassMat);
-  visor.position.set(0, 1.29, 0.31);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.14), glassMat);
+  visor.position.set(0, 1.23, 0.34);
   bikeRiderGroup.add(visor);
   bikeGroup.add(bikeRiderGroup);
 
