@@ -109,8 +109,10 @@ export default function BhavnagarMap({
       const camera = new THREE.PerspectiveCamera(52, containerW / containerH, 0.5, 3200);
       camera.position.set(...OVERVIEW_CAMERA.pos);
 
+      const isMobile =
+        containerW < 768 || /Mobi|Android/i.test(navigator.userAgent || '');
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !isMobile,
         powerPreference: 'high-performance',
         preserveDrawingBuffer: true,
       });
@@ -118,7 +120,7 @@ export default function BhavnagarMap({
         captureRef.current = () => renderer.domElement.toDataURL('image/jpeg', 0.92);
       }
       renderer.setClearColor('#9dc3d8', 1);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5));
       renderer.setSize(containerW, containerH);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.12;
@@ -126,18 +128,20 @@ export default function BhavnagarMap({
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       container.appendChild(renderer.domElement);
 
-      composer = new EffectComposer(renderer);
-      composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      composer.setSize(containerW, containerH);
-      composer.addPass(new RenderPass(scene, camera));
-      bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(containerW, containerH),
-        0.28, // strength (daytime subtle; boosted at sunset/night)
-        0.42, // radius
-        0.90  // high threshold so only HDR emissive lights bloom
-      );
-      composer.addPass(bloomPass);
-      composer.addPass(new OutputPass());
+      if (!isMobile) {
+        composer = new EffectComposer(renderer);
+        composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        composer.setSize(containerW, containerH);
+        composer.addPass(new RenderPass(scene, camera));
+        bloomPass = new UnrealBloomPass(
+          new THREE.Vector2(containerW, containerH),
+          0.28, // strength (daytime subtle; boosted at sunset/night)
+          0.42, // radius
+          0.90  // high threshold so only HDR emissive lights bloom
+        );
+        composer.addPass(bloomPass);
+        composer.addPass(new OutputPass());
+      }
 
       contextLostHandler = (ev) => {
         ev.preventDefault();
@@ -167,7 +171,8 @@ export default function BhavnagarMap({
     const sun = new THREE.DirectionalLight('#fff5df', 2.25);
     sun.position.set(240, 320, 180);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    const shadowSize = isMobile ? 1024 : 2048;
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.03;
     sun.shadow.camera.near = 20;
@@ -398,7 +403,11 @@ export default function BhavnagarMap({
         }
       }
 
-      composer.render();
+      if (composer) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
       if (!firstFrameNotified) {
         firstFrameNotified = true;
         onReadyRef.current?.();

@@ -142,35 +142,26 @@ export function createPeople(scene) {
 
   const silkPBR = getSilkPBR();
   const makeSilkMat = () =>
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: '#ffffff',
       normalMap: silkPBR.normalMap,
-      normalScale: new THREE.Vector2(0.5, 0.5),
+      normalScale: new THREE.Vector2(0.45, 0.45),
       roughnessMap: silkPBR.roughnessMap,
-      roughness: 0.30,
-      metalness: 0.08,
-      sheen: 1.0,
-      sheenColor: new THREE.Color('#fef08a'),
-      sheenRoughness: 0.25,
+      roughness: 0.34,
+      metalness: 0.12,
     });
   const makeSkinMat = () =>
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: '#ffffff',
-      roughness: 0.48,
+      roughness: 0.5,
       metalness: 0.0,
-      sheen: 0.45,
-      sheenColor: new THREE.Color('#ffb38a'),
-      sheenRoughness: 0.58,
       emissive: new THREE.Color('#3b1508'),
       emissiveIntensity: 0.14,
-      clearcoat: 0.1,
-      clearcoatRoughness: 0.45,
     });
-  const goldJewelryMat = new THREE.MeshPhysicalMaterial({
+  const goldJewelryMat = new THREE.MeshStandardMaterial({
     color: '#fbbf24',
-    metalness: 0.94,
-    roughness: 0.15,
-    clearcoat: 1.0,
+    metalness: 0.92,
+    roughness: 0.18,
     emissive: new THREE.Color('#b45309'),
     emissiveIntensity: 0.18,
   });
