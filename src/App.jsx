@@ -55,8 +55,8 @@ export default function App() {
   const [sprintOn, setSprintOn] = useState(false);
   const [joyKnob, setJoyKnob] = useState({ x: 0, y: 0 });
   const joyDragRef = useRef({ active: false, pointerId: null, cx: 0, cy: 0 });
-  const [steerDeg, setSteerDeg] = useState(0);
-  const steerDragRef = useRef({ active: false, pointerId: null, startX: 0 });
+  const [steerLeft, setSteerLeft] = useState(false);
+  const [steerRight, setSteerRight] = useState(false);
   const [pedalGas, setPedalGas] = useState(false);
   const [pedalBrake, setPedalBrake] = useState(false);
   const heliActiveRef = useRef(false);
@@ -922,29 +922,59 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Bottom-Left: < > Left / Right Steering Arrow Buttons */}
+              {/* Bottom-Left: < > Left / Right Racing Steering Buttons */}
               <div className="race-steer-arrows">
                 <button
                   type="button"
-                  className="race-steer-btn"
-                  onPointerDown={() => driveInputRef.current?.setInput?.('left', true)}
-                  onPointerUp={() => driveInputRef.current?.setInput?.('left', false)}
-                  onPointerLeave={() => driveInputRef.current?.setInput?.('left', false)}
-                  onPointerCancel={() => driveInputRef.current?.setInput?.('left', false)}
+                  className={`race-steer-btn ${steerLeft ? 'pressed' : ''}`}
+                  onPointerDown={() => {
+                    setSteerLeft(true);
+                    driveInputRef.current?.setInput?.('left', true);
+                  }}
+                  onPointerUp={() => {
+                    setSteerLeft(false);
+                    driveInputRef.current?.setInput?.('left', false);
+                  }}
+                  onPointerLeave={() => {
+                    setSteerLeft(false);
+                    driveInputRef.current?.setInput?.('left', false);
+                  }}
+                  onPointerCancel={() => {
+                    setSteerLeft(false);
+                    driveInputRef.current?.setInput?.('left', false);
+                  }}
                   aria-label="Steer Left"
                 >
-                  &lt;
+                  <svg viewBox="0 0 24 24" className="steer-chevron" aria-hidden="true">
+                    <path d="M15.5 4.5 L8 12 L15.5 19.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <span className="pedal-tag">{lang === 'gu' ? 'ડાબે' : 'LEFT'}</span>
                 </button>
                 <button
                   type="button"
-                  className="race-steer-btn"
-                  onPointerDown={() => driveInputRef.current?.setInput?.('right', true)}
-                  onPointerUp={() => driveInputRef.current?.setInput?.('right', false)}
-                  onPointerLeave={() => driveInputRef.current?.setInput?.('right', false)}
-                  onPointerCancel={() => driveInputRef.current?.setInput?.('right', false)}
+                  className={`race-steer-btn ${steerRight ? 'pressed' : ''}`}
+                  onPointerDown={() => {
+                    setSteerRight(true);
+                    driveInputRef.current?.setInput?.('right', true);
+                  }}
+                  onPointerUp={() => {
+                    setSteerRight(false);
+                    driveInputRef.current?.setInput?.('right', false);
+                  }}
+                  onPointerLeave={() => {
+                    setSteerRight(false);
+                    driveInputRef.current?.setInput?.('right', false);
+                  }}
+                  onPointerCancel={() => {
+                    setSteerRight(false);
+                    driveInputRef.current?.setInput?.('right', false);
+                  }}
                   aria-label="Steer Right"
                 >
-                  &gt;
+                  <svg viewBox="0 0 24 24" className="steer-chevron" aria-hidden="true">
+                    <path d="M8.5 4.5 L16 12 L8.5 19.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <span className="pedal-tag">{lang === 'gu' ? 'જમણે' : 'RIGHT'}</span>
                 </button>
               </div>
 
