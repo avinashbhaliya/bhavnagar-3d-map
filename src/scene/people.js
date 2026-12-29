@@ -274,7 +274,7 @@ export function createPeople(scene) {
     p.kYaw = Math.atan2(p.kvx, p.kvz);
   };
 
-  const updateSet = (set, time, dt, trafficColliders) => {
+  const updateSet = (set, time, dt, trafficColliders, camPos) => {
     const {
       list,
       isFemale,
@@ -297,6 +297,13 @@ export function createPeople(scene) {
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
       if (p.kCooldown > 0) p.kCooldown = Math.max(0, p.kCooldown - dt);
+
+      if (p.inited && !p.knocked && camPos) {
+        const cdx = p.baseX - camPos.x;
+        const cdz = p.baseZ - camPos.z;
+        if (cdx * cdx + cdz * cdz > 75 * 75) continue;
+      }
+      p.inited = true;
 
       if (p.knocked) {
         p.kTime += dt;
@@ -361,8 +368,9 @@ export function createPeople(scene) {
       const yaw = Math.atan2(dx, dz);
 
       const npcR = 0.28;
-      for (let k = 0; k < obstacles.length; k++) {
-        const ob = obstacles[k];
+      const localObs = p.localObstacles || obstacles;
+      for (let k = 0; k < localObs.length; k++) {
+        const ob = localObs[k];
         const ox = px - ob.x;
         const oz = pz - ob.z;
         const minDist = ob.r + npcR;
@@ -625,6 +633,17 @@ export function createPeople(scene) {
   return {
     setObstacles(list) {
       obstacles = Array.isArray(list) ? list : [];
+      const bindLocal = (arr) => {
+        for (let i = 0; i < arr.length; i++) {
+          const p = arr[i];
+          const maxReach = Math.hypot(p.rx, p.rz) + 2.0;
+          p.localObstacles = obstacles.filter(
+            (ob) => Math.hypot(ob.x - p.baseX, ob.z - p.baseZ) <= maxReach + ob.r
+          );
+        }
+      };
+      bindLocal(maleSet.list);
+      bindLocal(femaleSet.list);
     },
     hitByVehicle(vx, vz, speed, hitX, hitZ, hitRadius = 0.85) {
       let hit = false;
@@ -645,9 +664,12 @@ export function createPeople(scene) {
       checkList(femaleSet.list);
       return hit;
     },
-    update(time, dt = 0.016, trafficColliders = null) {
-      updateSet(maleSet, time, dt, trafficColliders);
-      updateSet(femaleSet, time, dt, trafficColliders);
+    update(time, dt = 0.016, trafficColliders = null, camPos = null, camDist = 0) {
+      const showPeople = camDist <= 210;
+      if (group.visible !== showPeople) group.visible = showPeople;
+      if (!showPeople) return;
+      updateSet(maleSet, time, dt, trafficColliders, camPos);
+      updateSet(femaleSet, time, dt, trafficColliders, camPos);
     },
   };
 }

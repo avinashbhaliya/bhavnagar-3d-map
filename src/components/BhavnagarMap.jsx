@@ -395,9 +395,10 @@ export default function BhavnagarMap({
       if (onTideChangeRef.current && Math.floor(elapsed * 2) !== Math.floor((elapsed - dt) * 2)) {
         onTideChangeRef.current(terrain.getTideLevel());
       }
+      const liveCamDist = camera.position.distanceTo(controls.target);
       landmarks.update(elapsed);
       roadsAndNature.update(elapsed);
-      people.update(elapsed, dt, roadsAndNature.trafficColliders);
+      people.update(elapsed, dt, roadsAndNature.trafficColliders, camera.position, liveCamDist);
 
       if (helicopter.isFlying()) {
         const info = helicopter.update(dt, elapsed, camera, controls);
