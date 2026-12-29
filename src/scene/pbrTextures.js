@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 
+const isMobileTex =
+  typeof window !== 'undefined' &&
+  (window.innerWidth < 768 || /Mobi|Android/i.test(navigator.userAgent || ''));
+const TEX_ANISO = isMobileTex ? 1 : 2;
+
 const cache = {};
 
 function makePRNG(seed) {
@@ -38,7 +43,7 @@ function heightToNormalTexture(heights, size, strength = 2.0, repeat = 1) {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeat, repeat);
-  tex.anisotropy = 4;
+  tex.anisotropy = TEX_ANISO;
   tex.needsUpdate = true;
   return tex;
 }
@@ -57,14 +62,14 @@ function heightToGrayTexture(heights, size, minVal, maxVal, repeat = 1) {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeat, repeat);
-  tex.anisotropy = 4;
+  tex.anisotropy = TEX_ANISO;
   tex.needsUpdate = true;
   return tex;
 }
 
 export function getAsphaltPBR() {
   if (cache.asphalt) return cache.asphalt;
-  const size = 256;
+  const size = 128;
   const rand = makePRNG(101);
   const heights = new Float32Array(size * size);
 
@@ -101,7 +106,7 @@ export function getAsphaltPBR() {
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = TEX_ANISO;
 
   const normalMap = heightToNormalTexture(heights, size, 2.2, 1);
   const roughnessMap = heightToGrayTexture(heights, size, 0.58, 0.92, 1);
@@ -112,7 +117,7 @@ export function getAsphaltPBR() {
 
 export function getTerrainPBR() {
   if (cache.terrain) return cache.terrain;
-  const size = 256;
+  const size = 128;
   const rand = makePRNG(202);
   const heights = new Float32Array(size * size);
 
@@ -167,7 +172,7 @@ export function getConcretePBR() {
   map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(2, 2);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = TEX_ANISO;
 
   const normalMap = heightToNormalTexture(heights, size, 1.8, 2);
   const roughnessMap = heightToGrayTexture(heights, size, 0.65, 0.92, 2);
@@ -269,7 +274,7 @@ export function getSandstonePBR() {
   map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(2, 2);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  map.anisotropy = TEX_ANISO;
 
   const normalMap = heightToNormalTexture(heights, size, 2.4, 2);
   const roughnessMap = heightToGrayTexture(heights, size, 0.62, 0.92, 2);

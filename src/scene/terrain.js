@@ -221,7 +221,10 @@ export function createTerrain(scene) {
   scene.add(new THREE.Mesh(skyGeo, skyMat));
 
   // 2. Terrain Mesh (1040 x 980 to include surrounding districts & across-gulf coast at 1.4x)
-  const segs = 260;
+  const isMobileTerrain =
+    typeof window !== 'undefined' &&
+    (window.innerWidth < 768 || /Mobi|Android/i.test(navigator.userAgent || ''));
+  const segs = isMobileTerrain ? 150 : 240;
   const geo = new THREE.PlaneGeometry(1040, 980, segs, segs);
   geo.rotateX(-Math.PI / 2);
   geo.translate(36, 0, 12);
@@ -443,7 +446,7 @@ export function createTerrain(scene) {
   scene.add(lake);
 
   // 5. Instanced Regional Trees (scattered across plains)
-  const treeCount = 900;
+  const treeCount = isMobileTerrain ? 500 : 900;
   const trunkGeo = new THREE.CylinderGeometry(0.14, 0.22, 1.2, 6);
   trunkGeo.translate(0, 0.6, 0);
   const crownGeo = new THREE.ConeGeometry(0.85, 1.8, 7);

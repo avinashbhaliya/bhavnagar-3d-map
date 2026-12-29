@@ -114,17 +114,20 @@ export default function BhavnagarMap({
       renderer = new THREE.WebGLRenderer({
         antialias: !isMobile,
         powerPreference: 'high-performance',
-        preserveDrawingBuffer: true,
+        preserveDrawingBuffer: !isMobile,
       });
       if (captureRef) {
-        captureRef.current = () => renderer.domElement.toDataURL('image/jpeg', 0.92);
+        captureRef.current = () => {
+          renderer.render(scene, camera);
+          return renderer.domElement.toDataURL('image/jpeg', 0.92);
+        };
       }
       renderer.setClearColor('#9dc3d8', 1);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5));
+      renderer.setPixelRatio(isMobile ? 0.85 : Math.min(window.devicePixelRatio || 1, 1.25));
       renderer.setSize(containerW, containerH);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.12;
-      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.enabled = !isMobile;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       container.appendChild(renderer.domElement);
 
@@ -170,8 +173,8 @@ export default function BhavnagarMap({
 
     const sun = new THREE.DirectionalLight('#fff5df', 2.25);
     sun.position.set(240, 320, 180);
-    sun.castShadow = true;
-    const shadowSize = isMobile ? 1024 : 2048;
+    sun.castShadow = !isMobile;
+    const shadowSize = isMobile ? 512 : 1536;
     sun.shadow.mapSize.set(shadowSize, shadowSize);
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.03;
