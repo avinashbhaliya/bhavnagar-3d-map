@@ -480,15 +480,11 @@ export function createDriveVehicle(scene) {
   pHead.castShadow = true;
   personGroup.add(pHead);
 
-  // Soft rounded nose & warm face key light
+  // Soft rounded nose
   const pNose = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), skinMat);
   pNose.scale.set(0.8, 1.15, 1.1);
   pNose.position.set(0, 1.605, 0.136);
   personGroup.add(pNose);
-
-  const faceKeyLight = new THREE.PointLight('#fff1e0', 0.9, 2.4, 2.0);
-  faceKeyLight.position.set(0.24, 1.82, 0.52);
-  personGroup.add(faceKeyLight);
 
   for (const ex of [-0.044, 0.044]) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), eyeMat);

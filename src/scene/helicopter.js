@@ -197,7 +197,8 @@ export function createHelicopter(scene) {
   const syncLight = () => {
     lampLens.visible = nightActive;
     lightCone.visible = nightActive;
-    spot.visible = nightActive;
+    // Keep SpotLight visible=true always so switching Day->Night never recompiles scene shaders!
+    spot.visible = true;
     spot.intensity = nightActive ? 8 : 0;
   };
   syncLight();
