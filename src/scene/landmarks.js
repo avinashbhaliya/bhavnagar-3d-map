@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getCoastX, getTerrainHeight } from './terrain.js';
 import { isClearForHouse, isOnRoadOrRiver } from './placementCheck.js';
 import { createCityBuildingTextures, createHouseTextures } from './buildingTextures.js';
+import { getSandstonePBR } from './pbrTextures.js';
 import { PLACES } from '../data/bhavnagarData.js';
 import { walkAudio } from '../utils/walkAudio.js';
 
@@ -55,9 +56,24 @@ export function createLandmarks(scene) {
   const cityTex = createCityBuildingTextures();
   const houseTex = createHouseTextures();
 
-  const marbleMat = new THREE.MeshStandardMaterial({ color: '#f5efe4', roughness: 0.55 });
-  const creamStoneMat = new THREE.MeshStandardMaterial({ color: '#e6d7bd', roughness: 0.75 });
-  const sandstoneMat = new THREE.MeshStandardMaterial({ color: '#d4b483', roughness: 0.8 });
+  const sandstonePBR = getSandstonePBR();
+  const marbleMat = new THREE.MeshStandardMaterial({ color: '#f5efe4', roughness: 0.48, metalness: 0.04 });
+  const creamStoneMat = new THREE.MeshStandardMaterial({
+    color: '#efe0c6',
+    map: sandstonePBR.map,
+    normalMap: sandstonePBR.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: sandstonePBR.roughnessMap,
+    roughness: 0.76,
+  });
+  const sandstoneMat = new THREE.MeshStandardMaterial({
+    color: '#dfbe8f',
+    map: sandstonePBR.map,
+    normalMap: sandstonePBR.normalMap,
+    normalScale: new THREE.Vector2(1.05, 1.05),
+    roughnessMap: sandstonePBR.roughnessMap,
+    roughness: 0.82,
+  });
   const goldMat = new THREE.MeshStandardMaterial({ color: '#f7c843', metalness: 0.75, roughness: 0.25 });
   const saffronMat = new THREE.MeshStandardMaterial({ color: '#ff7315', roughness: 0.6, side: THREE.DoubleSide });
   const concreteMat = new THREE.MeshStandardMaterial({ color: '#b5bac2', roughness: 0.85 });

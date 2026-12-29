@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getCoastX, getTerrainHeight } from './terrain.js';
 import { getLakeWaterAt, getRiverFlowAt, getRoadSurfaceOffset, getShatrunjayaSurfaceOffset } from './placementCheck.js';
+import { getSilkPBR } from './pbrTextures.js';
 
 /**
  * Populates towns, beaches, temples, and ports across Bhavnagar district
@@ -86,41 +88,97 @@ export function createPeople(scene) {
       new THREE.Vector2(waistR * 1.04, -half),
       new THREE.Vector2(0, -half),
     ];
-    const g = new THREE.LatheGeometry(pts, 12);
+    const g = new THREE.LatheGeometry(pts, 16);
     g.scale(1.14, 1, 0.68);
     return g;
   };
   const maleTorsoGeo = makeTorsoGeo(0.195, 0.145, 0.52);
   const femaleTorsoGeo = makeTorsoGeo(0.16, 0.125, 0.44);
-  const skirtGeo = new THREE.CylinderGeometry(0.135, 0.23, 0.42, 10);
+  const skirtGeo = new THREE.CylinderGeometry(0.135, 0.23, 0.42, 14);
   skirtGeo.scale(1.1, 1, 0.85);
-  const hipGeo = new THREE.CylinderGeometry(0.15, 0.155, 0.18, 10);
+  const hipGeo = new THREE.CylinderGeometry(0.15, 0.155, 0.18, 12);
   hipGeo.scale(1.1, 1, 0.7);
 
-  const headGeo = new THREE.SphereGeometry(0.132, 10, 10);
-  headGeo.scale(0.88, 1.08, 0.94);
-  const hairCapGeo = new THREE.SphereGeometry(0.14, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58);
+  const headGeo = new THREE.SphereGeometry(0.132, 16, 14);
+  headGeo.scale(0.89, 1.07, 0.95);
+  const hairCapGeo = new THREE.SphereGeometry(0.14, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58);
   hairCapGeo.scale(0.9, 1.04, 0.98);
   const longHairGeo = new THREE.CapsuleGeometry(0.085, 0.28, 4, 8);
   longHairGeo.scale(1.25, 1, 0.55);
 
-  const legGeo = new THREE.CapsuleGeometry(0.055, 0.54, 4, 8);
-  const armGeo = new THREE.CapsuleGeometry(0.042, 0.44, 4, 8);
+  const legGeo = new THREE.CapsuleGeometry(0.055, 0.54, 5, 10);
+  const armGeo = new THREE.CapsuleGeometry(0.042, 0.44, 5, 10);
+
+  // Tiny gold beads necklace, pendant & jhumka earrings for female characters
+  const beadParts = [];
+  for (let b = 0; b < 9; b++) {
+    const a = -1.15 + (b / 8) * 2.3;
+    const bead = new THREE.SphereGeometry(0.014, 6, 6);
+    bead.translate(Math.sin(a) * 0.105, 1.26 - Math.cos(a) * 0.045, Math.cos(a) * 0.085);
+    beadParts.push(bead);
+  }
+  const pendant = new THREE.SphereGeometry(0.022, 8, 8);
+  pendant.scale(1, 1.3, 0.65);
+  pendant.translate(0, 1.205, 0.095);
+  beadParts.push(pendant);
+  for (const ex of [-0.118, 0.118]) {
+    const jhumka = new THREE.SphereGeometry(0.018, 6, 6);
+    jhumka.scale(0.8, 1.4, 0.8);
+    jhumka.translate(ex, 1.43, 0.01);
+    beadParts.push(jhumka);
+  }
+  const femaleGoldGeo = mergeGeometries(beadParts);
+
+  const silkPBR = getSilkPBR();
+  const makeSilkMat = () =>
+    new THREE.MeshPhysicalMaterial({
+      color: '#ffffff',
+      normalMap: silkPBR.normalMap,
+      normalScale: new THREE.Vector2(0.5, 0.5),
+      roughnessMap: silkPBR.roughnessMap,
+      roughness: 0.30,
+      metalness: 0.08,
+      sheen: 1.0,
+      sheenColor: new THREE.Color('#fef08a'),
+      sheenRoughness: 0.25,
+    });
+  const makeSkinMat = () =>
+    new THREE.MeshPhysicalMaterial({
+      color: '#ffffff',
+      roughness: 0.48,
+      metalness: 0.0,
+      sheen: 0.45,
+      sheenColor: new THREE.Color('#ffb38a'),
+      sheenRoughness: 0.58,
+      emissive: new THREE.Color('#3b1508'),
+      emissiveIntensity: 0.14,
+      clearcoat: 0.1,
+      clearcoatRoughness: 0.45,
+    });
+  const goldJewelryMat = new THREE.MeshPhysicalMaterial({
+    color: '#fbbf24',
+    metalness: 0.94,
+    roughness: 0.15,
+    clearcoat: 1.0,
+    emissive: new THREE.Color('#b45309'),
+    emissiveIntensity: 0.18,
+  });
 
   const makeGroup = (list, isFemale) => {
     const n = list.length;
     const mat = () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 });
-    const torsos = new THREE.InstancedMesh(isFemale ? femaleTorsoGeo : maleTorsoGeo, mat(), n);
-    const lowers = new THREE.InstancedMesh(isFemale ? skirtGeo : hipGeo, mat(), n);
-    const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.62 }), n);
+    const torsos = new THREE.InstancedMesh(isFemale ? femaleTorsoGeo : maleTorsoGeo, makeSilkMat(), n);
+    const lowers = new THREE.InstancedMesh(isFemale ? skirtGeo : hipGeo, isFemale ? makeSilkMat() : mat(), n);
+    const heads = new THREE.InstancedMesh(headGeo, makeSkinMat(), n);
     const hairs = new THREE.InstancedMesh(hairCapGeo, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 }), n);
     const backHairs = isFemale
       ? new THREE.InstancedMesh(longHairGeo, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 }), n)
       : null;
+    const goldJewels = isFemale ? new THREE.InstancedMesh(femaleGoldGeo, goldJewelryMat, n) : null;
     const leftLegs = new THREE.InstancedMesh(legGeo, mat(), n);
     const rightLegs = new THREE.InstancedMesh(legGeo, mat(), n);
-    const leftArms = new THREE.InstancedMesh(armGeo, mat(), n);
-    const rightArms = new THREE.InstancedMesh(armGeo, mat(), n);
+    const leftArms = new THREE.InstancedMesh(armGeo, makeSkinMat(), n);
+    const rightArms = new THREE.InstancedMesh(armGeo, makeSkinMat(), n);
 
     torsos.castShadow = true;
     const col = new THREE.Color();
@@ -137,7 +195,8 @@ export function createPeople(scene) {
     }
     group.add(torsos, lowers, heads, hairs, leftLegs, rightLegs, leftArms, rightArms);
     if (backHairs) group.add(backHairs);
-    return { list, isFemale, torsos, lowers, heads, hairs, backHairs, leftLegs, rightLegs, leftArms, rightArms };
+    if (goldJewels) group.add(goldJewels);
+    return { list, isFemale, torsos, lowers, heads, hairs, backHairs, goldJewels, leftLegs, rightLegs, leftArms, rightArms };
   };
 
   const maleSet = makeGroup(males, false);
@@ -147,7 +206,7 @@ export function createPeople(scene) {
   let obstacles = [];
 
   const updateSet = (set, time) => {
-    const { list, isFemale, torsos, lowers, heads, hairs, backHairs, leftLegs, rightLegs, leftArms, rightArms } = set;
+    const { list, isFemale, torsos, lowers, heads, hairs, backHairs, goldJewels, leftLegs, rightLegs, leftArms, rightArms } = set;
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
       const t = time * p.speed + p.phase;
@@ -225,6 +284,13 @@ export function createPeople(scene) {
           dummy.updateMatrix();
           backHairs.setMatrixAt(i, dummy.matrix);
         }
+        if (goldJewels) {
+          dummy.position.set(px + sinY * 0.35 * sc, swimY - 0.55 * sc, pz + cosY * 0.35 * sc);
+          dummy.rotation.set(0.22, yaw, 0);
+          dummy.scale.setScalar(sc);
+          dummy.updateMatrix();
+          goldJewels.setMatrixAt(i, dummy.matrix);
+        }
 
         // Kicking legs behind
         const legX = cosY * 0.09 * sc;
@@ -259,68 +325,84 @@ export function createPeople(scene) {
         continue;
       }
 
+      // Walking weight transfer (lateral sway, pelvic roll, counter-twist) + natural arm swing
+      const walkSin = Math.sin(t * 8.5);
+      const walkCos = Math.cos(t * 8.5);
+      const swayX = cosY * walkSin * 0.024 * sc;
+      const swayZ = -sinY * walkSin * 0.024 * sc;
+      const torsoTwist = -walkSin * 0.075;
+      const torsoRoll = walkCos * 0.04;
+
       // Torso
-      dummy.position.set(px, py + (1.06 + bob) * sc, pz);
-      dummy.rotation.set(0, yaw, 0);
+      dummy.position.set(px + swayX, py + (1.06 + bob) * sc, pz + swayZ);
+      dummy.rotation.set(0.05, yaw + torsoTwist, torsoRoll);
       dummy.scale.setScalar(sc);
       dummy.updateMatrix();
       torsos.setMatrixAt(i, dummy.matrix);
 
       // Kurti skirt (female) or hips/shorts (male)
-      dummy.position.set(px, py + ((isFemale ? 0.74 : 0.78) + bob) * sc, pz);
-      dummy.rotation.set(0, yaw, 0);
+      dummy.position.set(px + swayX * 1.1, py + ((isFemale ? 0.74 : 0.78) + bob) * sc, pz + swayZ * 1.1);
+      dummy.rotation.set(0, yaw, -torsoRoll * 0.8);
       dummy.scale.setScalar(sc);
       dummy.updateMatrix();
       lowers.setMatrixAt(i, dummy.matrix);
 
       // Head & Hair
-      dummy.position.set(px, py + (1.48 + bob) * sc, pz);
+      dummy.position.set(px + swayX * 0.7, py + (1.48 + bob) * sc, pz + swayZ * 0.7);
       dummy.rotation.set(0, yaw, 0);
       dummy.scale.setScalar(sc);
       dummy.updateMatrix();
       heads.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(px, py + (1.5 + bob) * sc, pz);
+      dummy.position.set(px + swayX * 0.7, py + (1.5 + bob) * sc, pz + swayZ * 0.7);
       dummy.rotation.set(-0.18, yaw, 0);
       dummy.scale.setScalar(sc);
       dummy.updateMatrix();
       hairs.setMatrixAt(i, dummy.matrix);
 
       if (backHairs) {
-        dummy.position.set(px - sinY * 0.11 * sc, py + (1.34 + bob) * sc, pz - cosY * 0.11 * sc);
+        dummy.position.set(px + swayX * 0.7 - sinY * 0.11 * sc, py + (1.34 + bob) * sc, pz + swayZ * 0.7 - cosY * 0.11 * sc);
         dummy.rotation.set(0.12, yaw, 0);
         dummy.scale.setScalar(sc);
         dummy.updateMatrix();
         backHairs.setMatrixAt(i, dummy.matrix);
       }
 
+      if (goldJewels) {
+        dummy.position.set(px + swayX * 0.85, py + bob * sc, pz + swayZ * 0.85);
+        dummy.rotation.set(0, yaw + torsoTwist * 0.5, 0);
+        dummy.scale.setScalar(sc);
+        dummy.updateMatrix();
+        goldJewels.setMatrixAt(i, dummy.matrix);
+      }
+
       // Legs
       const legX = cosY * 0.09 * sc;
       const legZ = -sinY * 0.09 * sc;
-      dummy.position.set(px + legX, py + 0.36 * sc, pz + legZ);
+      dummy.position.set(px + legX + swayX * 0.5, py + 0.36 * sc, pz + legZ + swayZ * 0.5);
       dummy.rotation.set(stride, yaw, 0);
       dummy.scale.setScalar(sc);
       dummy.updateMatrix();
       leftLegs.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(px - legX, py + 0.36 * sc, pz - legZ);
+      dummy.position.set(px - legX + swayX * 0.5, py + 0.36 * sc, pz - legZ + swayZ * 0.5);
       dummy.rotation.set(-stride, yaw, 0);
       dummy.scale.setScalar(sc);
       dummy.updateMatrix();
       rightLegs.setMatrixAt(i, dummy.matrix);
 
-      // Arms tucked smoothly into sloped shoulders
+      // Natural opposite-phase arm swing tucked into sloped shoulders
       const armOffset = (isFemale ? 0.175 : 0.205) * sc;
       const armX = cosY * armOffset;
       const armZ = -sinY * armOffset;
-      dummy.position.set(px + armX, py + (1.02 + bob) * sc, pz + armZ);
-      dummy.rotation.set(-stride * 0.85, yaw, 0.08);
+      dummy.position.set(px + armX + swayX, py + (1.02 + bob) * sc, pz + armZ + swayZ);
+      dummy.rotation.set(-stride * 0.95, yaw, 0.09 + Math.max(0, -walkSin) * 0.04);
       dummy.scale.setScalar(sc);
       dummy.updateMatrix();
       leftArms.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(px - armX, py + (1.02 + bob) * sc, pz - armZ);
-      dummy.rotation.set(stride * 0.85, yaw, -0.08);
+      dummy.position.set(px - armX + swayX, py + (1.02 + bob) * sc, pz - armZ + swayZ);
+      dummy.rotation.set(stride * 0.95, yaw, -0.09 - Math.max(0, walkSin) * 0.04);
       dummy.scale.setScalar(sc);
       dummy.updateMatrix();
       rightArms.setMatrixAt(i, dummy.matrix);
@@ -331,6 +413,7 @@ export function createPeople(scene) {
     heads.instanceMatrix.needsUpdate = true;
     hairs.instanceMatrix.needsUpdate = true;
     if (backHairs) backHairs.instanceMatrix.needsUpdate = true;
+    if (goldJewels) goldJewels.instanceMatrix.needsUpdate = true;
     leftLegs.instanceMatrix.needsUpdate = true;
     rightLegs.instanceMatrix.needsUpdate = true;
     leftArms.instanceMatrix.needsUpdate = true;

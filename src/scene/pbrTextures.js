@@ -210,3 +210,69 @@ export function getMetalPBR() {
   cache.metal = { normalMap, roughnessMap };
   return cache.metal;
 }
+
+export function getSilkPBR() {
+  if (cache.silk) return cache.silk;
+  const size = 64;
+  const heights = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      // Fine diagonal satin/silk weave
+      const warp = Math.sin((x + y * 0.5) * (Math.PI * 0.5)) * 0.28;
+      const weft = Math.cos((y - x * 0.5) * (Math.PI * 0.5)) * 0.22;
+      heights[y * size + x] = 0.5 + warp + weft;
+    }
+  }
+  const normalMap = heightToNormalTexture(heights, size, 0.9, 6);
+  const roughnessMap = heightToGrayTexture(heights, size, 0.22, 0.42, 6);
+  cache.silk = { normalMap, roughnessMap };
+  return cache.silk;
+}
+
+export function getSandstonePBR() {
+  if (cache.sandstone) return cache.sandstone;
+  const size = 128;
+  const rand = makePRNG(505);
+  const heights = new Float32Array(size * size);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      // Ashlar stone blocks + carved horizontal temple frieze/lattice relief
+      const course = y % 32 < 2 || ((x + (Math.floor(y / 32) % 2) * 32) % 64 < 2);
+      const band = y % 32;
+      const carvedMotif =
+        band > 8 && band < 24
+          ? Math.sin((x / size) * Math.PI * 16) * Math.sin(((band - 8) / 16) * Math.PI) * 0.28
+          : 0;
+      const grain = (rand() - 0.5) * 0.16;
+      const h = Math.min(1, Math.max(0, (course ? 0.18 : 0.62) + carvedMotif + grain));
+      heights[y * size + x] = h;
+
+      const warm = 195 + h * 55;
+      const idx = (y * size + x) * 4;
+      img.data[idx] = Math.min(255, Math.round(warm * 1.03));
+      img.data[idx + 1] = Math.min(255, Math.round(warm * 0.92));
+      img.data[idx + 2] = Math.min(255, Math.round(warm * 0.76));
+      img.data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  const map = new THREE.CanvasTexture(canvas);
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 2);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+
+  const normalMap = heightToNormalTexture(heights, size, 2.4, 2);
+  const roughnessMap = heightToGrayTexture(heights, size, 0.62, 0.92, 2);
+  cache.sandstone = { map, normalMap, roughnessMap };
+  return cache.sandstone;
+}
