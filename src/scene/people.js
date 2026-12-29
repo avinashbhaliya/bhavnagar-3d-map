@@ -108,6 +108,17 @@ export function createPeople(scene) {
 
   const legGeo = new THREE.CapsuleGeometry(0.055, 0.54, 5, 10);
   const armGeo = new THREE.CapsuleGeometry(0.042, 0.44, 5, 10);
+  const sleeveGeo = new THREE.CapsuleGeometry(0.056, 0.1, 4, 8);
+  const neckGeo = new THREE.CylinderGeometry(0.05, 0.062, 0.14, 10);
+  const noseGeo = new THREE.SphereGeometry(0.02, 6, 6);
+  noseGeo.scale(0.8, 1.15, 1.1);
+  const eyeL = new THREE.SphereGeometry(0.015, 6, 6);
+  eyeL.translate(-0.042, 0.02, 0.118);
+  const eyeR = new THREE.SphereGeometry(0.015, 6, 6);
+  eyeR.translate(0.042, 0.02, 0.118);
+  const smileGeo = new THREE.BoxGeometry(0.044, 0.01, 0.012);
+  smileGeo.translate(0, -0.048, 0.118);
+  const faceDetailGeo = mergeGeometries([eyeL, eyeR, smileGeo]);
 
   // Tiny gold beads necklace, pendant & jhumka earrings for female characters
   const beadParts = [];
@@ -179,6 +190,15 @@ export function createPeople(scene) {
     const rightLegs = new THREE.InstancedMesh(legGeo, mat(), n);
     const leftArms = new THREE.InstancedMesh(armGeo, makeSkinMat(), n);
     const rightArms = new THREE.InstancedMesh(armGeo, makeSkinMat(), n);
+    const leftSleeves = new THREE.InstancedMesh(sleeveGeo, makeSilkMat(), n);
+    const rightSleeves = new THREE.InstancedMesh(sleeveGeo, makeSilkMat(), n);
+    const necks = new THREE.InstancedMesh(neckGeo, makeSkinMat(), n);
+    const noses = new THREE.InstancedMesh(noseGeo, makeSkinMat(), n);
+    const faces = new THREE.InstancedMesh(
+      faceDetailGeo,
+      new THREE.MeshStandardMaterial({ color: '#1e1b18', roughness: 0.4 }),
+      n
+    );
 
     torsos.castShadow = true;
     const col = new THREE.Color();
@@ -186,17 +206,53 @@ export function createPeople(scene) {
       torsos.setColorAt(i, col.set(list[i].top));
       lowers.setColorAt(i, col.set(isFemale ? list[i].top : list[i].pant));
       heads.setColorAt(i, col.set(list[i].skin));
+      necks.setColorAt(i, col.set(list[i].skin));
+      noses.setColorAt(i, col.set(list[i].skin));
       hairs.setColorAt(i, col.set(list[i].hair));
       if (backHairs) backHairs.setColorAt(i, col.set(list[i].hair));
       leftLegs.setColorAt(i, col.set(list[i].pant));
       rightLegs.setColorAt(i, col.set(list[i].pant));
       leftArms.setColorAt(i, col.set(list[i].skin));
       rightArms.setColorAt(i, col.set(list[i].skin));
+      leftSleeves.setColorAt(i, col.set(list[i].top));
+      rightSleeves.setColorAt(i, col.set(list[i].top));
     }
-    group.add(torsos, lowers, heads, hairs, leftLegs, rightLegs, leftArms, rightArms);
+    group.add(
+      torsos,
+      lowers,
+      heads,
+      necks,
+      noses,
+      faces,
+      hairs,
+      leftLegs,
+      rightLegs,
+      leftArms,
+      rightArms,
+      leftSleeves,
+      rightSleeves
+    );
     if (backHairs) group.add(backHairs);
     if (goldJewels) group.add(goldJewels);
-    return { list, isFemale, torsos, lowers, heads, hairs, backHairs, goldJewels, leftLegs, rightLegs, leftArms, rightArms };
+    return {
+      list,
+      isFemale,
+      torsos,
+      lowers,
+      heads,
+      necks,
+      noses,
+      faces,
+      hairs,
+      backHairs,
+      goldJewels,
+      leftLegs,
+      rightLegs,
+      leftArms,
+      rightArms,
+      leftSleeves,
+      rightSleeves,
+    };
   };
 
   const maleSet = makeGroup(males, false);
@@ -205,10 +261,107 @@ export function createPeople(scene) {
   const dummy = new THREE.Object3D();
   let obstacles = [];
 
-  const updateSet = (set, time) => {
-    const { list, isFemale, torsos, lowers, heads, hairs, backHairs, goldJewels, leftLegs, rightLegs, leftArms, rightArms } = set;
+  const launchPerson = (p, vx, vz, speed, hitX, hitZ) => {
+    const dx = p.x - hitX;
+    const dz = p.z - hitZ;
+    const d = Math.hypot(dx, dz) || 1;
+    const spd = Math.max(4, Math.abs(speed));
+    const vLen = Math.hypot(vx, vz) || 1;
+    const dirX = (dx / d) * 0.55 + (vx / vLen) * 0.45;
+    const dirZ = (dz / d) * 0.55 + (vz / vLen) * 0.45;
+    const nLen = Math.hypot(dirX, dirZ) || 1;
+    const launchH = Math.min(30, Math.max(10, spd * 1.75));
+    p.knocked = true;
+    p.kx = p.x;
+    p.kz = p.z;
+    p.ky = 0.05;
+    p.kvx = (dirX / nLen) * launchH;
+    p.kvz = (dirZ / nLen) * launchH;
+    p.kvy = Math.min(15, Math.max(6.2, spd * 0.78));
+    p.kTime = 0;
+    p.kCooldown = 3.6;
+    p.kYaw = Math.atan2(p.kvx, p.kvz);
+  };
+
+  const updateSet = (set, time, dt, trafficColliders) => {
+    const {
+      list,
+      isFemale,
+      torsos,
+      lowers,
+      heads,
+      necks,
+      noses,
+      faces,
+      hairs,
+      backHairs,
+      goldJewels,
+      leftLegs,
+      rightLegs,
+      leftArms,
+      rightArms,
+      leftSleeves,
+      rightSleeves,
+    } = set;
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
+      if (p.kCooldown > 0) p.kCooldown = Math.max(0, p.kCooldown - dt);
+
+      if (p.knocked) {
+        p.kTime += dt;
+        p.kx += p.kvx * dt;
+        p.kz += p.kvz * dt;
+        p.kvy -= 22.0 * dt;
+        p.ky += p.kvy * dt;
+        if (p.ky <= 0) {
+          if (p.kTime < 1.3 && Math.abs(p.kvy) > 2.4) {
+            p.kvy = -p.kvy * 0.36;
+            p.kvx *= 0.56;
+            p.kvz *= 0.56;
+            p.ky = 0.01;
+          } else {
+            p.ky = 0;
+            p.kvx *= 0.86;
+            p.kvz *= 0.86;
+          }
+        }
+        if (p.kTime > 3.2) {
+          p.knocked = false;
+        }
+        p.x = p.kx;
+        p.z = p.kz;
+        const groundY = Math.max(0.25, getTerrainHeight(p.kx, p.kz)) + getRoadSurfaceOffset(p.kx, p.kz);
+        const py = groundY + p.ky;
+        const sc = p.scale;
+        const spin = p.ky > 0.08 ? p.kTime * 8.5 : Math.PI * 0.48;
+        const yaw = p.kYaw || 0;
+        const cosY = Math.cos(yaw);
+        const sinY = Math.sin(yaw);
+
+        const setRag = (inst, ox, oy, oz, rx = spin, rz = spin * 0.4) => {
+          dummy.position.set(p.kx + ox * sc, py + oy * sc, p.kz + oz * sc);
+          dummy.rotation.set(rx, yaw, rz);
+          dummy.scale.setScalar(sc);
+          dummy.updateMatrix();
+          inst.setMatrixAt(i, dummy.matrix);
+        };
+        setRag(torsos, 0, 0.72, 0);
+        setRag(lowers, -sinY * 0.12, 0.55, -cosY * 0.12);
+        setRag(heads, sinY * 0.18, 0.92, cosY * 0.18);
+        setRag(necks, sinY * 0.13, 0.84, cosY * 0.13);
+        setRag(noses, sinY * 0.2, 0.91, cosY * 0.2);
+        setRag(faces, sinY * 0.18, 0.92, cosY * 0.18);
+        setRag(hairs, sinY * 0.18, 0.94, cosY * 0.18);
+        if (backHairs) setRag(backHairs, sinY * 0.1, 0.86, cosY * 0.1);
+        if (goldJewels) setRag(goldJewels, 0, 0.15, 0);
+        setRag(leftLegs, cosY * 0.12, 0.35, -sinY * 0.12, spin + 0.6);
+        setRag(rightLegs, -cosY * 0.12, 0.35, sinY * 0.12, spin - 0.6);
+        setRag(leftArms, cosY * 0.24, 0.76, -sinY * 0.24, spin - 0.9);
+        setRag(rightArms, -cosY * 0.24, 0.76, sinY * 0.24, spin + 0.9);
+        setRag(leftSleeves, cosY * 0.21, 0.78, -sinY * 0.21, spin - 0.7);
+        setRag(rightSleeves, -cosY * 0.21, 0.78, sinY * 0.21, spin + 0.7);
+        continue;
+      }
       const t = time * p.speed + p.phase;
       let px = p.baseX + Math.sin(t) * p.rx;
       let pz = p.baseZ + (p.isGhat ? Math.sin(t) * p.rz : Math.cos(t * 0.85) * p.rz);
@@ -240,6 +393,24 @@ export function createPeople(scene) {
         Math.max(0.25, getTerrainHeight(px, pz)) +
         roadOff +
         getShatrunjayaSurfaceOffset(px, pz);
+      p.x = px;
+      p.z = pz;
+
+      // Traffic cars & bikes also knock NPCs away on impact
+      if (trafficColliders && p.kCooldown <= 0 && !inWater) {
+        for (let c = 0; c < trafficColliders.length; c++) {
+          const tc = trafficColliders[c];
+          const hr = (tc.r || 0.55) + 0.25;
+          const dx = px - tc.x;
+          const dz = pz - tc.z;
+          if (dx * dx + dz * dz < hr * hr) {
+            const ty = tc.yaw || 0;
+            launchPerson(p, Math.sin(ty), Math.cos(ty), 11, tc.x, tc.z);
+            break;
+          }
+        }
+        if (p.knocked) continue;
+      }
       const stride = Math.sin(t * 8.5) * 0.4;
       const bob = Math.abs(Math.sin(t * 8.5)) * 0.035;
       const sc = p.scale;
@@ -270,6 +441,14 @@ export function createPeople(scene) {
         dummy.scale.setScalar(sc);
         dummy.updateMatrix();
         heads.setMatrixAt(i, dummy.matrix);
+        noses.setMatrixAt(i, dummy.matrix);
+        faces.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(px + sinY * 0.52 * sc, swimY + 0.14 * sc, pz + cosY * 0.52 * sc);
+        dummy.rotation.set(1.0, yaw, 0);
+        dummy.scale.setScalar(sc);
+        dummy.updateMatrix();
+        necks.setMatrixAt(i, dummy.matrix);
 
         dummy.position.set(px + sinY * 0.64 * sc, swimY + 0.22 * sc, pz + cosY * 0.64 * sc);
         dummy.rotation.set(0.05, yaw, 0);
@@ -316,12 +495,14 @@ export function createPeople(scene) {
         dummy.scale.setScalar(sc);
         dummy.updateMatrix();
         leftArms.setMatrixAt(i, dummy.matrix);
+        leftSleeves.setMatrixAt(i, dummy.matrix);
 
         dummy.position.set(px + sinY * 0.44 * sc - armX, swimY + 0.06 * sc, pz + cosY * 0.44 * sc - armZ);
         dummy.rotation.set(pitch - 1.15 - swimKick * 1.35, yaw, -0.2);
         dummy.scale.setScalar(sc);
         dummy.updateMatrix();
         rightArms.setMatrixAt(i, dummy.matrix);
+        rightSleeves.setMatrixAt(i, dummy.matrix);
         continue;
       }
 
@@ -347,12 +528,25 @@ export function createPeople(scene) {
       dummy.updateMatrix();
       lowers.setMatrixAt(i, dummy.matrix);
 
-      // Head & Hair
+      // Head, Neck, Nose, Eyes/Smile & Hair
+      dummy.position.set(px + swayX * 0.7, py + (1.33 + bob) * sc, pz + swayZ * 0.7);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.setScalar(sc);
+      dummy.updateMatrix();
+      necks.setMatrixAt(i, dummy.matrix);
+
       dummy.position.set(px + swayX * 0.7, py + (1.48 + bob) * sc, pz + swayZ * 0.7);
       dummy.rotation.set(0, yaw, 0);
       dummy.scale.setScalar(sc);
       dummy.updateMatrix();
       heads.setMatrixAt(i, dummy.matrix);
+      faces.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(px + swayX * 0.7 + sinY * 0.125 * sc, py + (1.465 + bob) * sc, pz + swayZ * 0.7 + cosY * 0.125 * sc);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.setScalar(sc);
+      dummy.updateMatrix();
+      noses.setMatrixAt(i, dummy.matrix);
 
       dummy.position.set(px + swayX * 0.7, py + (1.5 + bob) * sc, pz + swayZ * 0.7);
       dummy.rotation.set(-0.18, yaw, 0);
@@ -401,16 +595,31 @@ export function createPeople(scene) {
       dummy.updateMatrix();
       leftArms.setMatrixAt(i, dummy.matrix);
 
+      dummy.position.set(px + armX + swayX, py + (1.17 + bob) * sc, pz + armZ + swayZ);
+      dummy.rotation.set(-stride * 0.95, yaw, 0.09 + Math.max(0, -walkSin) * 0.04);
+      dummy.scale.setScalar(sc);
+      dummy.updateMatrix();
+      leftSleeves.setMatrixAt(i, dummy.matrix);
+
       dummy.position.set(px - armX + swayX, py + (1.02 + bob) * sc, pz - armZ + swayZ);
       dummy.rotation.set(stride * 0.95, yaw, -0.09 - Math.max(0, walkSin) * 0.04);
       dummy.scale.setScalar(sc);
       dummy.updateMatrix();
       rightArms.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(px - armX + swayX, py + (1.17 + bob) * sc, pz - armZ + swayZ);
+      dummy.rotation.set(stride * 0.95, yaw, -0.09 - Math.max(0, walkSin) * 0.04);
+      dummy.scale.setScalar(sc);
+      dummy.updateMatrix();
+      rightSleeves.setMatrixAt(i, dummy.matrix);
     }
 
     torsos.instanceMatrix.needsUpdate = true;
     lowers.instanceMatrix.needsUpdate = true;
     heads.instanceMatrix.needsUpdate = true;
+    necks.instanceMatrix.needsUpdate = true;
+    noses.instanceMatrix.needsUpdate = true;
+    faces.instanceMatrix.needsUpdate = true;
     hairs.instanceMatrix.needsUpdate = true;
     if (backHairs) backHairs.instanceMatrix.needsUpdate = true;
     if (goldJewels) goldJewels.instanceMatrix.needsUpdate = true;
@@ -418,15 +627,36 @@ export function createPeople(scene) {
     rightLegs.instanceMatrix.needsUpdate = true;
     leftArms.instanceMatrix.needsUpdate = true;
     rightArms.instanceMatrix.needsUpdate = true;
+    leftSleeves.instanceMatrix.needsUpdate = true;
+    rightSleeves.instanceMatrix.needsUpdate = true;
   };
 
   return {
     setObstacles(list) {
       obstacles = Array.isArray(list) ? list : [];
     },
-    update(time) {
-      updateSet(maleSet, time);
-      updateSet(femaleSet, time);
+    hitByVehicle(vx, vz, speed, hitX, hitZ, hitRadius = 0.85) {
+      let hit = false;
+      const checkList = (list) => {
+        for (let i = 0; i < list.length; i++) {
+          const p = list[i];
+          if (p.kCooldown > 0) continue;
+          const dx = p.x - hitX;
+          const dz = p.z - hitZ;
+          const minD = hitRadius + 0.35;
+          if (dx * dx + dz * dz < minD * minD) {
+            launchPerson(p, vx, vz, speed, hitX, hitZ);
+            hit = true;
+          }
+        }
+      };
+      checkList(maleSet.list);
+      checkList(femaleSet.list);
+      return hit;
+    },
+    update(time, dt = 0.016, trafficColliders = null) {
+      updateSet(maleSet, time, dt, trafficColliders);
+      updateSet(femaleSet, time, dt, trafficColliders);
     },
   };
 }
