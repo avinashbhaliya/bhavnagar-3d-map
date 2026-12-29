@@ -1,6 +1,10 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createTerrain, getCoastX, getTerrainHeight } from '../scene/terrain.js';
 import { isClearForHouse, getNearestRoadPoint, HIGHWAY_CORRIDORS, DISTRICT_ROADS } from '../scene/placementCheck.js';
 import { createHouseTextures } from '../scene/buildingTextures.js';
@@ -93,6 +97,8 @@ export default function BhavnagarMap({
     scene.fog = new THREE.FogExp2('#9dc3d8', 0.00085);
 
     let renderer;
+    let composer;
+    let bloomPass;
     let controls;
     let rafId = 0;
     let contextLostHandler;
@@ -119,6 +125,19 @@ export default function BhavnagarMap({
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       container.appendChild(renderer.domElement);
+
+      composer = new EffectComposer(renderer);
+      composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      composer.setSize(containerW, containerH);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(containerW, containerH),
+        0.28, // strength (daytime subtle; boosted at sunset/night)
+        0.42, // radius
+        0.90  // high threshold so only HDR emissive lights bloom
+      );
+      composer.addPass(bloomPass);
+      composer.addPass(new OutputPass());
 
       contextLostHandler = (ev) => {
         ev.preventDefault();
@@ -176,7 +195,7 @@ export default function BhavnagarMap({
     driveSystem.setAnimalObstacles(landmarks.animalColliders || []);
     people.setObstacles(allStaticObstacles);
 
-    sceneSystemsRef.current = { scene, camera, controls, renderer, hemi, sun, terrain, landmarks, roadsAndNature, helicopter, driveSystem };
+    sceneSystemsRef.current = { scene, camera, controls, renderer, composer, bloomPass, hemi, sun, terrain, landmarks, roadsAndNature, helicopter, driveSystem };
 
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('reel') === '1') {
       window.__REEL_CAM__ = {
@@ -378,7 +397,7 @@ export default function BhavnagarMap({
         }
       }
 
-      renderer.render(scene, camera);
+      composer.render();
       if (!firstFrameNotified) {
         firstFrameNotified = true;
         onReadyRef.current?.();
@@ -489,9 +508,13 @@ export default function BhavnagarMap({
 
     const onResize = () => {
       if (!container) return;
-      camera.aspect = Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight);
+      const rw = Math.max(1, container.clientWidth);
+      const rh = Math.max(1, container.clientHeight);
+      camera.aspect = rw / rh;
       camera.updateProjectionMatrix();
-      renderer.setSize(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight));
+      renderer.setSize(rw, rh);
+      composer?.setSize(rw, rh);
+      bloomPass?.setSize(rw, rh);
     };
     window.addEventListener('resize', onResize);
 
@@ -503,6 +526,8 @@ export default function BhavnagarMap({
         renderer.domElement.removeEventListener('webglcontextlost', contextLostHandler);
       }
       controls.dispose();
+      bloomPass?.dispose?.();
+      composer?.dispose?.();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
@@ -644,7 +669,12 @@ export default function BhavnagarMap({
     }
     sys.terrain.setAtmosphere(timeOfDay);
     sys.landmarks.setTimeOfDay(timeOfDay);
+    sys.roadsAndNature?.setTimeOfDay?.(timeOfDay);
     sys.helicopter?.setNightMode(timeOfDay === 'night');
+    if (sys.bloomPass) {
+      sys.bloomPass.strength = timeOfDay === 'night' ? 0.72 : timeOfDay === 'sunset' ? 0.46 : 0.28;
+      sys.bloomPass.threshold = timeOfDay === 'night' ? 0.80 : timeOfDay === 'sunset' ? 0.85 : 0.90;
+    }
 
     if (timeOfDay === 'night') {
       sys.scene.fog.color.set('#13243b');

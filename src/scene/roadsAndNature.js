@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getBankTerrainHeight, getCoastX, getTerrainHeight } from './terrain.js';
+import { getAsphaltPBR, getConcretePBR } from './pbrTextures.js';
 import {
   HIGHWAY_CORRIDORS,
   DISTRICT_ROADS,
@@ -412,9 +413,16 @@ export function createRoadsAndNature(scene) {
   // ==========================================
   // 1. REAL ROAD NETWORK (OSM / OSRM Routes)
   // ==========================================
+  const asphaltPBR = getAsphaltPBR();
+  const concretePBR = getConcretePBR();
   const nhMat = new THREE.MeshStandardMaterial({
     color: '#2b313d',
-    roughness: 0.85,
+    map: asphaltPBR.map,
+    normalMap: asphaltPBR.normalMap,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: asphaltPBR.roughnessMap,
+    roughness: 0.86,
+    metalness: 0.06,
     side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -2,
@@ -422,7 +430,12 @@ export function createRoadsAndNature(scene) {
   });
   const shMat = new THREE.MeshStandardMaterial({
     color: '#454d5c',
+    map: asphaltPBR.map,
+    normalMap: asphaltPBR.normalMap,
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughnessMap: asphaltPBR.roughnessMap,
     roughness: 0.88,
+    metalness: 0.04,
     side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -442,8 +455,19 @@ export function createRoadsAndNature(scene) {
   const addBridgesForCurve = (curve, isNH) => {
     const steps = isNH ? 260 : 120;
     let bridgeCooldown = 0;
-    const bridgeDeckMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.72 });
-    const railMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.65 });
+    const bridgeDeckMat = new THREE.MeshStandardMaterial({
+      color: '#cbd5e1',
+      map: concretePBR.map,
+      normalMap: concretePBR.normalMap,
+      roughnessMap: concretePBR.roughnessMap,
+      roughness: 0.76,
+    });
+    const railMat = new THREE.MeshStandardMaterial({
+      color: '#64748b',
+      normalMap: concretePBR.normalMap,
+      roughness: 0.62,
+      metalness: 0.25,
+    });
     for (let s = 0; s <= steps; s++) {
       if (bridgeCooldown > 0) {
         bridgeCooldown--;
@@ -515,6 +539,57 @@ export function createRoadsAndNature(scene) {
     group.add(stripe);
     addBridgesForCurve(curve, true);
   });
+
+  // Highway Streetlamps along NH-51 (2 instanced draw calls total, blooms at night/sunset)
+  const lampPts = [];
+  nhCurves.forEach((curve) => {
+    const count = Math.max(8, Math.floor(curve.getLength() / 22));
+    for (let i = 1; i < count; i++) {
+      const t = i / count;
+      const pt = curve.getPointAt(t);
+      const tan = curve.getTangentAt(t);
+      const hLen = Math.hypot(tan.x, tan.z) || 1;
+      const side = i % 2 === 0 ? 1 : -1;
+      const lx = pt.x + (-tan.z / hLen) * 1.45 * side;
+      const lz = pt.z + (tan.x / hLen) * 1.45 * side;
+      const ly = Math.max(0.2, getBankTerrainHeight(lx, lz)) + sampleBridgeLift(lx, lz);
+      if (ly > 0.25) {
+        lampPts.push({ x: lx, y: ly, z: lz, yaw: Math.atan2(tan.x, tan.z) + (side > 0 ? Math.PI / 2 : -Math.PI / 2) });
+      }
+    }
+  });
+  const lampBulbMat = new THREE.MeshStandardMaterial({
+    color: '#fef3c7',
+    emissive: '#fbbf24',
+    emissiveIntensity: 0.25,
+    roughness: 0.2,
+  });
+  if (lampPts.length > 0) {
+    const poleGeo = new THREE.CylinderGeometry(0.035, 0.05, 1.55, 6);
+    poleGeo.translate(0, 0.775, 0);
+    const poleMat = new THREE.MeshStandardMaterial({
+      color: '#475569',
+      roughness: 0.45,
+      metalness: 0.7,
+    });
+    const bulbGeo = new THREE.BoxGeometry(0.22, 0.06, 0.12);
+    bulbGeo.translate(0.14, 1.56, 0);
+
+    const poleInst = new THREE.InstancedMesh(poleGeo, poleMat, lampPts.length);
+    const bulbInst = new THREE.InstancedMesh(bulbGeo, lampBulbMat, lampPts.length);
+    const lampDummy = new THREE.Object3D();
+    lampPts.forEach((lp, idx) => {
+      lampDummy.position.set(lp.x, lp.y, lp.z);
+      lampDummy.rotation.set(0, lp.yaw, 0);
+      lampDummy.scale.setScalar(1);
+      lampDummy.updateMatrix();
+      poleInst.setMatrixAt(idx, lampDummy.matrix);
+      bulbInst.setMatrixAt(idx, lampDummy.matrix);
+    });
+    poleInst.instanceMatrix.needsUpdate = true;
+    bulbInst.instanceMatrix.needsUpdate = true;
+    group.add(poleInst, bulbInst);
+  }
 
   DISTRICT_ROADS.forEach((pts) => {
     const { mesh, curve } = buildTerrainRibbon(pts, 0.72, 0.08, shMat, 65, 'road');
@@ -1087,6 +1162,9 @@ export function createRoadsAndNature(scene) {
       for (let bi = 0; bi < bikeEntries.length; bi += 4) {
         bikeEntries[bi].inst.instanceMatrix.needsUpdate = true;
       }
+    },
+    setTimeOfDay(mode) {
+      lampBulbMat.emissiveIntensity = mode === 'night' ? 2.6 : mode === 'sunset' ? 1.5 : 0.15;
     },
   };
 }

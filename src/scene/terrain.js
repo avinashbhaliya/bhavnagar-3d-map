@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { getRiverFlowAt, isOnRoadOrRiver } from './placementCheck.js';
+import { getTerrainPBR } from './pbrTextures.js';
 
 function clamp(v, min = 0, max = 1) {
   return Math.min(max, Math.max(min, v));
@@ -276,8 +278,12 @@ export function createTerrain(scene) {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
 
+  const terrainPBR = getTerrainPBR();
   const terrainMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
+    normalMap: terrainPBR.normalMap,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughnessMap: terrainPBR.roughnessMap,
     roughness: 0.92,
     metalness: 0.02,
   });
@@ -288,6 +294,9 @@ export function createTerrain(scene) {
   // Seamless outer mainland Gujarat extensions (North & West behind Ahmedabad, Botad, Amreli)
   const outerLandMat = new THREE.MeshStandardMaterial({
     color: '#b8b49c',
+    normalMap: terrainPBR.normalMap,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughnessMap: terrainPBR.roughnessMap,
     roughness: 0.95,
     metalness: 0.0,
   });
@@ -365,10 +374,25 @@ export function createTerrain(scene) {
         sea *= mix(1.0, 0.25, uNight);
         vec3 c = mix(sea, sky, fresnel * 0.62);
         c += vec3(1.0, 0.9, 0.7) * pow(max(dot(r, uSun), 0.0), 140.0) * (2.2 * (1.0 - uNight * 0.8));
-        gl_FragColor = vec4(c, 0.88);
+        gl_FragColor = vec4(c, 0.58);
       }
     `,
   });
+  const isMobileDevice =
+    typeof window !== 'undefined' &&
+    (window.innerWidth < 768 || /Mobi|Android/i.test(navigator.userAgent || ''));
+  const reflSize = isMobileDevice ? 256 : 512;
+  const reflectorGeo = new THREE.PlaneGeometry(1350, 1350);
+  const waterReflector = new Reflector(reflectorGeo, {
+    clipBias: 0.003,
+    textureWidth: reflSize,
+    textureHeight: reflSize,
+    color: 0x5c8b99,
+  });
+  waterReflector.rotation.x = -Math.PI / 2;
+  waterReflector.position.y = 0.04;
+  scene.add(waterReflector);
+
   const waterMesh = new THREE.Mesh(waterGeo, waterMat);
   waterMesh.position.y = 0.05;
   scene.add(waterMesh);
@@ -425,10 +449,12 @@ export function createTerrain(scene) {
   // 4. Bortalav (Gaurishankar Lake) near Bhavnagar City
   const lakeGeo = new THREE.CircleGeometry(8.6, 24);
   lakeGeo.rotateX(-Math.PI / 2);
-  const lakeMat = new THREE.MeshStandardMaterial({
+  const lakeMat = new THREE.MeshPhysicalMaterial({
     color: '#25799e',
-    roughness: 0.18,
-    metalness: 0.25,
+    roughness: 0.12,
+    metalness: 0.18,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.1,
   });
   const lake = new THREE.Mesh(lakeGeo, lakeMat);
   lake.position.set(84, 1.35, -54.6);
@@ -516,6 +542,11 @@ export function createTerrain(scene) {
       skyMat.uniforms.uSunset.value = isSunset;
       waterMat.uniforms.uNight.value = isNight;
       waterMat.uniforms.uSunset.value = isSunset;
+      if (waterReflector.material?.uniforms?.color) {
+        waterReflector.material.uniforms.color.value.set(
+          isNight ? 0x1e3346 : isSunset ? 0x7c5a52 : 0x5c8b99
+        );
+      }
     },
     update(time, cameraPos) {
       waterMat.uniforms.uTime.value = time;
@@ -528,6 +559,7 @@ export function createTerrain(scene) {
         currentTideLevel = tideWave * 0.5 + 0.5;
       }
       const tideOffset = (currentTideLevel - 0.5) * 0.68 + 0.33;
+      waterReflector.position.y = 0.04 + tideOffset;
       waterMesh.position.y = 0.05 + tideOffset;
       bhavnagarShore.position.y = tideOffset;
       bhavnagarShore.material.opacity = 0.55 + 0.22 * Math.sin(time * 2.2);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getBankTerrainHeight, getCoastX, getTerrainHeight, isInsideBhavnagarDistrict } from './terrain.js';
 import { getLakeWaterAt, getRiverFlowAt, getRoadSurfaceOffset, getShatrunjayaSurfaceOffset } from './placementCheck.js';
+import { getCarbonPBR, getMetalPBR } from './pbrTextures.js';
 import { walkAudio } from '../utils/walkAudio.js';
 
 /**
@@ -14,9 +15,23 @@ export function createDriveVehicle(scene) {
   const _camDir = new THREE.Vector3();
 
   // 1. Sleek Lamborghini-Style Wedge Supercar Model
+  const carbonPBR = getCarbonPBR();
+  const metalPBR = getMetalPBR();
   const carGroup = new THREE.Group();
-  const lamboMat = new THREE.MeshStandardMaterial({ color: '#ff5500', roughness: 0.22, metalness: 0.45 });
-  const carbonMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.5, metalness: 0.3 });
+  const lamboMat = new THREE.MeshPhysicalMaterial({
+    color: '#ff5500',
+    roughness: 0.18,
+    metalness: 0.45,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
+  });
+  const carbonMat = new THREE.MeshStandardMaterial({
+    color: '#111827',
+    normalMap: carbonPBR.normalMap,
+    roughnessMap: carbonPBR.roughnessMap,
+    roughness: 0.46,
+    metalness: 0.35,
+  });
   const glassMat = new THREE.MeshStandardMaterial({
     color: '#0f172a',
     emissive: '#0284c7',
@@ -25,9 +40,25 @@ export function createDriveVehicle(scene) {
     metalness: 0.8,
   });
   const wheelMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.75 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.25, metalness: 0.8 });
-  const headMat = new THREE.MeshBasicMaterial({ color: '#fef9c3' });
-  const tailMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+  const rimMat = new THREE.MeshStandardMaterial({
+    color: '#facc15',
+    normalMap: metalPBR.normalMap,
+    roughnessMap: metalPBR.roughnessMap,
+    roughness: 0.22,
+    metalness: 0.85,
+  });
+  const headMat = new THREE.MeshStandardMaterial({
+    color: '#fef9c3',
+    emissive: '#fef08a',
+    emissiveIntensity: 2.2,
+    roughness: 0.15,
+  });
+  const tailMat = new THREE.MeshStandardMaterial({
+    color: '#ef4444',
+    emissive: '#ef4444',
+    emissiveIntensity: 1.8,
+    roughness: 0.2,
+  });
 
   // Aggressive wedge side profile extruded along X
   const wedgeShape = new THREE.Shape();
@@ -110,7 +141,7 @@ export function createDriveVehicle(scene) {
   const tailGlowMat = new THREE.MeshStandardMaterial({
     color: '#ff1f1f',
     emissive: '#ef4444',
-    emissiveIntensity: 1.4,
+    emissiveIntensity: 2.1,
     roughness: 0.2,
   });
   for (const hx of [-0.44, 0.44]) {
@@ -121,16 +152,43 @@ export function createDriveVehicle(scene) {
     const tl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.08), tailGlowMat);
     tl.position.set(hx, 0.46, -1.36);
     carGroup.add(tl);
+
+    // Aero carbon side mirrors
+    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.09), carbonMat);
+    mirror.position.set(hx * 1.56, 0.62, 0.34);
+    carGroup.add(mirror);
+  }
+  // Front carbon aero lip & rear diffuser fins
+  const frontAeroLip = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.04, 0.22), carbonMat);
+  frontAeroLip.position.set(0, 0.16, 1.36);
+  carGroup.add(frontAeroLip);
+  for (const dfx of [-0.36, -0.12, 0.12, 0.36]) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.1, 0.2), carbonMat);
+    fin.position.set(dfx, 0.18, -1.35);
+    carGroup.add(fin);
   }
   const tailBar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 0.06), tailGlowMat);
   tailBar.position.set(0, 0.46, -1.36);
   carGroup.add(tailBar);
 
   // Twin rear titanium exhaust pipes + animated supercar nitro flame & gas puffs
-  const exhaustMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.85, roughness: 0.2 });
+  const exhaustMat = new THREE.MeshStandardMaterial({
+    color: '#94a3b8',
+    normalMap: metalPBR.normalMap,
+    roughnessMap: metalPBR.roughnessMap,
+    metalness: 0.88,
+    roughness: 0.18,
+  });
   const nitroFlames = [];
   const exhaustPuffs = [];
-  const flameMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.88 });
+  const flameMat = new THREE.MeshStandardMaterial({
+    color: '#38bdf8',
+    emissive: '#0ea5e9',
+    emissiveIntensity: 3.0,
+    transparent: true,
+    opacity: 0.9,
+    roughness: 0.1,
+  });
   for (const ex of [-0.26, 0.26]) {
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.22, 10), exhaustMat);
     pipe.rotation.x = Math.PI / 2;
@@ -156,10 +214,31 @@ export function createDriveVehicle(scene) {
 
   // 2. Sculpted Ninja / Ducati Style Superbike + Full-Limb Tucked Rider
   const bikeGroup = new THREE.Group();
-  const bikeRedMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.22, metalness: 0.45 });
-  const frameMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.45, metalness: 0.5 });
-  const rimGoldMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.25, metalness: 0.8 });
-  const discMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.25, metalness: 0.85 });
+  const bikeRedMat = new THREE.MeshPhysicalMaterial({
+    color: '#dc2626',
+    roughness: 0.18,
+    metalness: 0.45,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
+  });
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: '#111827',
+    normalMap: carbonPBR.normalMap,
+    roughness: 0.45,
+    metalness: 0.5,
+  });
+  const rimGoldMat = new THREE.MeshStandardMaterial({
+    color: '#facc15',
+    normalMap: metalPBR.normalMap,
+    roughness: 0.22,
+    metalness: 0.85,
+  });
+  const discMat = new THREE.MeshStandardMaterial({
+    color: '#cbd5e1',
+    normalMap: metalPBR.normalMap,
+    roughness: 0.22,
+    metalness: 0.88,
+  });
   const riderSuitMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.55 });
   const riderJeanMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.8 });
   const helmetMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.2 });
