@@ -468,55 +468,57 @@ export function createRoadsAndNature(scene) {
       roughness: 0.62,
       metalness: 0.25,
     });
-    for (let s = 0; s <= steps; s++) {
+    for (let s = 1; s < steps; s++) {
       if (bridgeCooldown > 0) {
         bridgeCooldown--;
         continue;
       }
       const ptOnRoad = curve.getPointAt(s / steps);
-      if (isNearRiver(ptOnRoad.x, ptOnRoad.z, 2.0)) {
+      const dCurr = getRiverFlowAt(ptOnRoad.x, ptOnRoad.z).dist;
+      if (dCurr < 1.65) {
+        const ptPrev = curve.getPointAt((s - 1) / steps);
+        const ptNext = curve.getPointAt((s + 1) / steps);
+        const dPrev = getRiverFlowAt(ptPrev.x, ptPrev.z).dist;
+        const dNext = getRiverFlowAt(ptNext.x, ptNext.z).dist;
+        // Only place at the exact river centerline (local minimum of distance to river)
+        if (dCurr > dPrev || dCurr > dNext) continue;
+
         const tan = curve.getTangentAt(s / steps);
         const roadTopY =
           Math.max(0.18, getBankTerrainHeight(ptOnRoad.x, ptOnRoad.z)) +
           sampleBridgeLift(ptOnRoad.x, ptOnRoad.z) +
           (isNH ? 0.09 : 0.08);
         const w = isNH ? 2.42 : 1.52;
-        const deckLen = 4.6;
+        const deckLen = 4.2;
 
         const bridgeGroup = new THREE.Group();
         bridgeGroup.position.set(ptOnRoad.x, roadTopY, ptOnRoad.z);
         bridgeGroup.rotation.y = Math.atan2(tan.x, tan.z);
 
-        // Culvert concrete base strictly BELOW the asphalt road (never covering the road!)
-        const underSlab = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.22, deckLen), bridgeDeckMat);
-        underSlab.position.y = -0.15;
-        underSlab.receiveShadow = true;
-        bridgeGroup.add(underSlab);
-
-        // 2 Circular Concrete Culvert Pipes ("bhungla") underneath the road so river water passes through
-        const pipeLen = w + 0.42;
+        // 2 Circular Concrete Culvert Pipes ("bhungla") underneath the asphalt road (no cement slab on road!)
+        const pipeLen = w + 0.44;
         const pipeBoreMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.9 });
         for (const pz of [-0.95, 0.95]) {
-          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, pipeLen, 12), bridgeDeckMat);
+          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, pipeLen, 12), bridgeDeckMat);
           pipe.rotation.z = Math.PI / 2;
           pipe.position.set(0, -0.52, pz);
           bridgeGroup.add(pipe);
 
-          const bore = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, pipeLen + 0.03, 10), pipeBoreMat);
+          const bore = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, pipeLen + 0.03, 10), pipeBoreMat);
           bore.rotation.z = Math.PI / 2;
           bore.position.set(0, -0.52, pz);
           bridgeGroup.add(bore);
         }
 
-        // Low side concrete parapets / railings strictly on outer edges (road stays 100% clear)
-        for (const rx of [-w * 0.5 - 0.06, w * 0.5 + 0.06]) {
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, deckLen), railMat);
-          rail.position.set(rx, 0.14, 0);
+        // Low side railings strictly on outer edges (asphalt road & yellow line stay 100% clean)
+        for (const rx of [-w * 0.5 - 0.08, w * 0.5 + 0.08]) {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.32, deckLen), railMat);
+          rail.position.set(rx, 0.12, 0);
           bridgeGroup.add(rail);
         }
 
         group.add(bridgeGroup);
-        bridgeCooldown = isNH ? 24 : 18;
+        bridgeCooldown = isNH ? 18 : 14;
       }
     }
   };
