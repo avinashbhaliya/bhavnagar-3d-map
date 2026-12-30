@@ -55,8 +55,8 @@ export default function App() {
   const [sprintOn, setSprintOn] = useState(false);
   const [joyKnob, setJoyKnob] = useState({ x: 0, y: 0 });
   const joyDragRef = useRef({ active: false, pointerId: null, cx: 0, cy: 0 });
-  const [steerLeft, setSteerLeft] = useState(false);
-  const [steerRight, setSteerRight] = useState(false);
+  const [steerDeg, setSteerDeg] = useState(0);
+  const steerDragRef = useRef({ active: false, pointerId: null, startX: 0 });
   const [pedalGas, setPedalGas] = useState(false);
   const [pedalBrake, setPedalBrake] = useState(false);
   const heliActiveRef = useRef(false);
@@ -922,60 +922,45 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Bottom-Left: < > Left / Right Racing Steering Buttons */}
-              <div className="race-steer-arrows">
-                <button
-                  type="button"
-                  className={`race-steer-btn ${steerLeft ? 'pressed' : ''}`}
-                  onPointerDown={() => {
-                    setSteerLeft(true);
-                    driveInputRef.current?.setInput?.('left', true);
-                  }}
-                  onPointerUp={() => {
-                    setSteerLeft(false);
-                    driveInputRef.current?.setInput?.('left', false);
-                  }}
-                  onPointerLeave={() => {
-                    setSteerLeft(false);
-                    driveInputRef.current?.setInput?.('left', false);
-                  }}
-                  onPointerCancel={() => {
-                    setSteerLeft(false);
-                    driveInputRef.current?.setInput?.('left', false);
-                  }}
-                  aria-label="Steer Left"
+              {/* Bottom-Left: Rotatable Sport Steering Wheel */}
+              <div
+                className="race-steering-wrap"
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  steerDragRef.current = { active: true, pointerId: e.pointerId, startX: e.clientX };
+                }}
+                onPointerMove={(e) => {
+                  if (!steerDragRef.current.active || steerDragRef.current.pointerId !== e.pointerId) return;
+                  const dx = e.clientX - steerDragRef.current.startX;
+                  const norm = Math.max(-1, Math.min(1, dx / 58));
+                  setSteerDeg(norm * 110);
+                  driveInputRef.current?.setJoystick?.(norm, 0);
+                }}
+                onPointerUp={(e) => {
+                  if (steerDragRef.current.pointerId !== e.pointerId) return;
+                  steerDragRef.current.active = false;
+                  setSteerDeg(0);
+                  driveInputRef.current?.setJoystick?.(0, 0);
+                }}
+                onPointerCancel={() => {
+                  steerDragRef.current.active = false;
+                  setSteerDeg(0);
+                  driveInputRef.current?.setJoystick?.(0, 0);
+                }}
+                aria-label="Steering Wheel"
+              >
+                <svg
+                  viewBox="0 0 120 120"
+                  className="race-steering-svg"
+                  style={{ transform: `rotate(${steerDeg}deg)` }}
                 >
-                  <svg viewBox="0 0 24 24" className="steer-chevron" aria-hidden="true">
-                    <path d="M15.5 4.5 L8 12 L15.5 19.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  <span className="pedal-tag">{lang === 'gu' ? 'ડાબે' : 'LEFT'}</span>
-                </button>
-                <button
-                  type="button"
-                  className={`race-steer-btn ${steerRight ? 'pressed' : ''}`}
-                  onPointerDown={() => {
-                    setSteerRight(true);
-                    driveInputRef.current?.setInput?.('right', true);
-                  }}
-                  onPointerUp={() => {
-                    setSteerRight(false);
-                    driveInputRef.current?.setInput?.('right', false);
-                  }}
-                  onPointerLeave={() => {
-                    setSteerRight(false);
-                    driveInputRef.current?.setInput?.('right', false);
-                  }}
-                  onPointerCancel={() => {
-                    setSteerRight(false);
-                    driveInputRef.current?.setInput?.('right', false);
-                  }}
-                  aria-label="Steer Right"
-                >
-                  <svg viewBox="0 0 24 24" className="steer-chevron" aria-hidden="true">
-                    <path d="M8.5 4.5 L16 12 L8.5 19.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  <span className="pedal-tag">{lang === 'gu' ? 'જમણે' : 'RIGHT'}</span>
-                </button>
+                  <circle cx="60" cy="60" r="50" fill="none" stroke="#1e293b" strokeWidth="14" />
+                  <circle cx="60" cy="60" r="50" fill="none" stroke="#475569" strokeWidth="8" />
+                  <path d="M52 10 A50 50 0 0 1 68 10" fill="none" stroke="#ef4444" strokeWidth="10" strokeLinecap="round" />
+                  <path d="M14 58 L46 58 M74 58 L106 58 M60 72 L60 106" stroke="#334155" strokeWidth="10" strokeLinecap="round" />
+                  <circle cx="60" cy="60" r="16" fill="#0f172a" stroke="#facc15" strokeWidth="3" />
+                  <circle cx="60" cy="60" r="5" fill="#facc15" />
+                </svg>
               </div>
 
               {/* Bottom-Right: Brake & Accelerator Pedals ONLY */}

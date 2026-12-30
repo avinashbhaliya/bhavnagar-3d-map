@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { getBankTerrainHeight, getCoastX, getTerrainHeight, isInsideBhavnagarDistrict } from './terrain.js';
 import { getLakeWaterAt, getRiverFlowAt, getRoadSurfaceOffset, getShatrunjayaSurfaceOffset } from './placementCheck.js';
-import { getCarbonPBR, getMetalPBR, getSilkPBR } from './pbrTextures.js';
 import { walkAudio } from '../utils/walkAudio.js';
 
 /**
@@ -15,23 +14,9 @@ export function createDriveVehicle(scene) {
   const _camDir = new THREE.Vector3();
 
   // 1. Sleek Lamborghini-Style Wedge Supercar Model
-  const carbonPBR = getCarbonPBR();
-  const metalPBR = getMetalPBR();
   const carGroup = new THREE.Group();
-  const lamboMat = new THREE.MeshPhysicalMaterial({
-    color: '#ff5500',
-    roughness: 0.18,
-    metalness: 0.45,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
-  });
-  const carbonMat = new THREE.MeshStandardMaterial({
-    color: '#111827',
-    normalMap: carbonPBR.normalMap,
-    roughnessMap: carbonPBR.roughnessMap,
-    roughness: 0.46,
-    metalness: 0.35,
-  });
+  const lamboMat = new THREE.MeshStandardMaterial({ color: '#ff5500', roughness: 0.22, metalness: 0.45 });
+  const carbonMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.5, metalness: 0.3 });
   const glassMat = new THREE.MeshStandardMaterial({
     color: '#0f172a',
     emissive: '#0284c7',
@@ -40,25 +25,9 @@ export function createDriveVehicle(scene) {
     metalness: 0.8,
   });
   const wheelMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.75 });
-  const rimMat = new THREE.MeshStandardMaterial({
-    color: '#facc15',
-    normalMap: metalPBR.normalMap,
-    roughnessMap: metalPBR.roughnessMap,
-    roughness: 0.22,
-    metalness: 0.85,
-  });
-  const headMat = new THREE.MeshStandardMaterial({
-    color: '#fef9c3',
-    emissive: '#fef08a',
-    emissiveIntensity: 2.2,
-    roughness: 0.15,
-  });
-  const tailMat = new THREE.MeshStandardMaterial({
-    color: '#ef4444',
-    emissive: '#ef4444',
-    emissiveIntensity: 1.8,
-    roughness: 0.2,
-  });
+  const rimMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.25, metalness: 0.8 });
+  const headMat = new THREE.MeshBasicMaterial({ color: '#fef9c3' });
+  const tailMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
 
   // Aggressive wedge side profile extruded along X
   const wedgeShape = new THREE.Shape();
@@ -141,7 +110,7 @@ export function createDriveVehicle(scene) {
   const tailGlowMat = new THREE.MeshStandardMaterial({
     color: '#ff1f1f',
     emissive: '#ef4444',
-    emissiveIntensity: 2.1,
+    emissiveIntensity: 1.4,
     roughness: 0.2,
   });
   for (const hx of [-0.44, 0.44]) {
@@ -152,43 +121,16 @@ export function createDriveVehicle(scene) {
     const tl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.08), tailGlowMat);
     tl.position.set(hx, 0.46, -1.36);
     carGroup.add(tl);
-
-    // Aero carbon side mirrors
-    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.09), carbonMat);
-    mirror.position.set(hx * 1.56, 0.62, 0.34);
-    carGroup.add(mirror);
-  }
-  // Front carbon aero lip & rear diffuser fins
-  const frontAeroLip = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.04, 0.22), carbonMat);
-  frontAeroLip.position.set(0, 0.16, 1.36);
-  carGroup.add(frontAeroLip);
-  for (const dfx of [-0.36, -0.12, 0.12, 0.36]) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.1, 0.2), carbonMat);
-    fin.position.set(dfx, 0.18, -1.35);
-    carGroup.add(fin);
   }
   const tailBar = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 0.06), tailGlowMat);
   tailBar.position.set(0, 0.46, -1.36);
   carGroup.add(tailBar);
 
   // Twin rear titanium exhaust pipes + animated supercar nitro flame & gas puffs
-  const exhaustMat = new THREE.MeshStandardMaterial({
-    color: '#94a3b8',
-    normalMap: metalPBR.normalMap,
-    roughnessMap: metalPBR.roughnessMap,
-    metalness: 0.88,
-    roughness: 0.18,
-  });
+  const exhaustMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.85, roughness: 0.2 });
   const nitroFlames = [];
   const exhaustPuffs = [];
-  const flameMat = new THREE.MeshStandardMaterial({
-    color: '#38bdf8',
-    emissive: '#0ea5e9',
-    emissiveIntensity: 3.0,
-    transparent: true,
-    opacity: 0.9,
-    roughness: 0.1,
-  });
+  const flameMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.88 });
   for (const ex of [-0.26, 0.26]) {
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.22, 10), exhaustMat);
     pipe.rotation.x = Math.PI / 2;
@@ -214,31 +156,10 @@ export function createDriveVehicle(scene) {
 
   // 2. Sculpted Ninja / Ducati Style Superbike + Full-Limb Tucked Rider
   const bikeGroup = new THREE.Group();
-  const bikeRedMat = new THREE.MeshPhysicalMaterial({
-    color: '#dc2626',
-    roughness: 0.18,
-    metalness: 0.45,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
-  });
-  const frameMat = new THREE.MeshStandardMaterial({
-    color: '#111827',
-    normalMap: carbonPBR.normalMap,
-    roughness: 0.45,
-    metalness: 0.5,
-  });
-  const rimGoldMat = new THREE.MeshStandardMaterial({
-    color: '#facc15',
-    normalMap: metalPBR.normalMap,
-    roughness: 0.22,
-    metalness: 0.85,
-  });
-  const discMat = new THREE.MeshStandardMaterial({
-    color: '#cbd5e1',
-    normalMap: metalPBR.normalMap,
-    roughness: 0.22,
-    metalness: 0.88,
-  });
+  const bikeRedMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.22, metalness: 0.45 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.45, metalness: 0.5 });
+  const rimGoldMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.25, metalness: 0.8 });
+  const discMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.25, metalness: 0.85 });
   const riderSuitMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.55 });
   const riderJeanMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.8 });
   const helmetMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.2 });
@@ -399,44 +320,12 @@ export function createDriveVehicle(scene) {
   bikeGroup.visible = false;
   root.add(bikeGroup);
 
-  // 3. Organic Soft-Round Human Explorer Avatar (SSS skin, silk cloth, soft face key light)
-  const silkPBR = getSilkPBR();
+  // 3. Organic Low-Poly Human Explorer Avatar (smooth capsules, rounded shoulders, face/eyes, sneakers)
   const personGroup = new THREE.Group();
-  const shirtMat = new THREE.MeshPhysicalMaterial({
-    color: '#2563eb',
-    normalMap: silkPBR.normalMap,
-    normalScale: new THREE.Vector2(0.55, 0.55),
-    roughnessMap: silkPBR.roughnessMap,
-    roughness: 0.32,
-    metalness: 0.08,
-    sheen: 1.0,
-    sheenColor: new THREE.Color('#93c5fd'),
-    sheenRoughness: 0.25,
-  });
-  const sleeveMat = new THREE.MeshPhysicalMaterial({
-    color: '#1d4ed8',
-    normalMap: silkPBR.normalMap,
-    normalScale: new THREE.Vector2(0.55, 0.55),
-    roughnessMap: silkPBR.roughnessMap,
-    roughness: 0.34,
-    metalness: 0.08,
-    sheen: 1.0,
-    sheenColor: new THREE.Color('#bfdbfe'),
-    sheenRoughness: 0.28,
-  });
-  const shortsMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.78 });
-  const skinMat = new THREE.MeshPhysicalMaterial({
-    color: '#c68642',
-    roughness: 0.48,
-    metalness: 0.0,
-    sheen: 0.45,
-    sheenColor: new THREE.Color('#ffb38a'),
-    sheenRoughness: 0.58,
-    emissive: new THREE.Color('#3b1508'),
-    emissiveIntensity: 0.16,
-    clearcoat: 0.12,
-    clearcoatRoughness: 0.45,
-  });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.65 });
+  const sleeveMat = new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.68 });
+  const shortsMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.8 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#c68642', roughness: 0.62 });
   const hairMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.85 });
   const eyeMat = new THREE.MeshBasicMaterial({ color: '#0f172a' });
   const smileMat = new THREE.MeshBasicMaterial({ color: '#7c2d12' });
@@ -473,18 +362,12 @@ export function createDriveVehicle(scene) {
   pNeck.position.set(0, 1.46, 0);
   personGroup.add(pNeck);
 
-  const pHeadGeo = new THREE.SphereGeometry(0.138, 20, 16);
-  pHeadGeo.scale(0.89, 1.07, 0.95);
+  const pHeadGeo = new THREE.SphereGeometry(0.138, 14, 12);
+  pHeadGeo.scale(0.88, 1.08, 0.94);
   const pHead = new THREE.Mesh(pHeadGeo, skinMat);
   pHead.position.set(0, 1.62, 0.01);
   pHead.castShadow = true;
   personGroup.add(pHead);
-
-  // Soft rounded nose
-  const pNose = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), skinMat);
-  pNose.scale.set(0.8, 1.15, 1.1);
-  pNose.position.set(0, 1.605, 0.136);
-  personGroup.add(pNose);
 
   for (const ex of [-0.044, 0.044]) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), eyeMat);
@@ -653,7 +536,6 @@ export function createDriveVehicle(scene) {
   let dynamicObstacles = [];
   let trafficObstacles = [];
   let animalObstacles = [];
-  let peopleHitHandler = null;
 
   return {
     setStaticObstacles(list) {
@@ -667,9 +549,6 @@ export function createDriveVehicle(scene) {
     },
     setAnimalObstacles(list) {
       animalObstacles = Array.isArray(list) ? list : [];
-    },
-    setPeopleHitHandler(fn) {
-      peopleHitHandler = typeof fn === 'function' ? fn : null;
     },
     start(vehicle = 'car', startX = 144.15, startZ = 11.24, startYaw = -0.08, camera = null, controls = null) {
       state.active = true;
@@ -1103,13 +982,6 @@ export function createDriveVehicle(scene) {
           resolvedZ += (dz / d) * (minD - d);
         }
       }
-      if (!isPerson && peopleHitHandler && Math.abs(state.speed) > 1.2) {
-        const vx = Math.sin(state.yaw) * state.speed;
-        const vz = Math.cos(state.yaw) * state.speed;
-        if (peopleHitHandler(clampedX, resolvedZ, vx, vz, state.speed, playerRadius)) {
-          walkAudio.playCrash(Math.min(1.0, Math.abs(state.speed) / 10));
-        }
-      }
       if (collided) {
         if (Math.abs(state.speed) > 2.4) {
           walkAudio.playCrash(Math.min(1.0, Math.abs(state.speed) / 14));
@@ -1273,7 +1145,7 @@ export function createDriveVehicle(scene) {
           rightArmPivot.rotation.z = -0.36;
           pTorso.rotation.y = 0;
         } else {
-          personGroup.rotation.x = 0.07 * Math.min(1, Math.abs(state.speed) / 8);
+          personGroup.rotation.x = 0;
           const moveRatio = Math.min(1, Math.abs(state.speed) / 8);
           const prevStepIdx = Math.floor(state.walkPhase / Math.PI);
           state.walkPhase += dt * (4 + Math.abs(state.speed) * 0.9);
@@ -1282,22 +1154,14 @@ export function createDriveVehicle(scene) {
             walkAudio.playStep(false, input.sprint);
           }
           const swing = Math.sin(state.walkPhase) * 0.72 * moveRatio;
-          const weightShift = Math.sin(state.walkPhase) * 0.028 * moveRatio;
-          const torsoRoll = Math.cos(state.walkPhase) * 0.042 * moveRatio;
           leftLegPivot.rotation.x = swing;
           rightLegPivot.rotation.x = -swing;
-          // Natural opposite-phase arm swing with subtle outward shoulder arc
-          leftArmPivot.rotation.x = -swing * 0.92;
-          rightArmPivot.rotation.x = swing * 0.92;
-          leftArmPivot.rotation.z = -0.09 - Math.max(0, -Math.sin(state.walkPhase)) * 0.04 * moveRatio;
-          rightArmPivot.rotation.z = 0.09 + Math.max(0, Math.sin(state.walkPhase)) * 0.04 * moveRatio;
-          // Walking weight transfer (lateral hip/torso sway, pelvic roll, counter-twist, double-freq bounce)
-          pTorso.position.x = weightShift;
-          pPelvis.position.x = weightShift * 1.15;
-          pTorso.rotation.y = -Math.sin(state.walkPhase) * 0.085 * moveRatio;
-          pTorso.rotation.z = torsoRoll;
-          pPelvis.rotation.z = -torsoRoll * 0.85;
-          personGroup.position.y = Math.abs(Math.sin(state.walkPhase)) * 0.055 * moveRatio;
+          leftArmPivot.rotation.x = -swing * 0.85;
+          rightArmPivot.rotation.x = swing * 0.85;
+          leftArmPivot.rotation.z = -0.08;
+          rightArmPivot.rotation.z = 0.08;
+          pTorso.rotation.y = Math.sin(state.walkPhase) * 0.06 * moveRatio;
+          personGroup.position.y = Math.abs(Math.sin(state.walkPhase)) * 0.05 * moveRatio;
         }
       }
 

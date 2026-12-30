@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getBankTerrainHeight, getCoastX, getTerrainHeight } from './terrain.js';
-import { getAsphaltPBR, getConcretePBR } from './pbrTextures.js';
 import {
   HIGHWAY_CORRIDORS,
   DISTRICT_ROADS,
@@ -413,16 +412,9 @@ export function createRoadsAndNature(scene) {
   // ==========================================
   // 1. REAL ROAD NETWORK (OSM / OSRM Routes)
   // ==========================================
-  const asphaltPBR = getAsphaltPBR();
-  const concretePBR = getConcretePBR();
   const nhMat = new THREE.MeshStandardMaterial({
     color: '#2b313d',
-    map: asphaltPBR.map,
-    normalMap: asphaltPBR.normalMap,
-    normalScale: new THREE.Vector2(0.75, 0.75),
-    roughnessMap: asphaltPBR.roughnessMap,
-    roughness: 0.86,
-    metalness: 0.06,
+    roughness: 0.85,
     side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -2,
@@ -430,12 +422,7 @@ export function createRoadsAndNature(scene) {
   });
   const shMat = new THREE.MeshStandardMaterial({
     color: '#454d5c',
-    map: asphaltPBR.map,
-    normalMap: asphaltPBR.normalMap,
-    normalScale: new THREE.Vector2(0.65, 0.65),
-    roughnessMap: asphaltPBR.roughnessMap,
     roughness: 0.88,
-    metalness: 0.04,
     side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -455,70 +442,64 @@ export function createRoadsAndNature(scene) {
   const addBridgesForCurve = (curve, isNH) => {
     const steps = isNH ? 260 : 120;
     let bridgeCooldown = 0;
-    const bridgeDeckMat = new THREE.MeshStandardMaterial({
-      color: '#cbd5e1',
-      map: concretePBR.map,
-      normalMap: concretePBR.normalMap,
-      roughnessMap: concretePBR.roughnessMap,
-      roughness: 0.76,
-    });
-    const railMat = new THREE.MeshStandardMaterial({
-      color: '#64748b',
-      normalMap: concretePBR.normalMap,
-      roughness: 0.62,
-      metalness: 0.25,
-    });
-    for (let s = 1; s < steps; s++) {
+    const bridgeDeckMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.72 });
+    const railMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.65 });
+    for (let s = 0; s <= steps; s++) {
       if (bridgeCooldown > 0) {
         bridgeCooldown--;
         continue;
       }
       const ptOnRoad = curve.getPointAt(s / steps);
-      const dCurr = getRiverFlowAt(ptOnRoad.x, ptOnRoad.z).dist;
-      if (dCurr < 1.65) {
-        const ptPrev = curve.getPointAt((s - 1) / steps);
-        const ptNext = curve.getPointAt((s + 1) / steps);
-        const dPrev = getRiverFlowAt(ptPrev.x, ptPrev.z).dist;
-        const dNext = getRiverFlowAt(ptNext.x, ptNext.z).dist;
-        // Only place at the exact river centerline (local minimum of distance to river)
-        if (dCurr > dPrev || dCurr > dNext) continue;
-
+      if (isNearRiver(ptOnRoad.x, ptOnRoad.z, 2.0)) {
         const tan = curve.getTangentAt(s / steps);
-        const roadTopY =
-          Math.max(0.18, getBankTerrainHeight(ptOnRoad.x, ptOnRoad.z)) +
-          sampleBridgeLift(ptOnRoad.x, ptOnRoad.z) +
-          (isNH ? 0.09 : 0.08);
-        const w = isNH ? 2.42 : 1.52;
-        const deckLen = 4.2;
+        const bankY = Math.max(0.4, getBankTerrainHeight(ptOnRoad.x, ptOnRoad.z));
+        const w = isNH ? 2.15 : 1.45;
+        const deckLen = 5.4;
+        const rampLen = 2.8;
+        const deckTopY = bankY + 0.56;
+        const roadY = bankY + (isNH ? 0.28 : 0.23);
 
         const bridgeGroup = new THREE.Group();
-        bridgeGroup.position.set(ptOnRoad.x, roadTopY, ptOnRoad.z);
+        bridgeGroup.position.set(ptOnRoad.x, deckTopY, ptOnRoad.z);
         bridgeGroup.rotation.y = Math.atan2(tan.x, tan.z);
 
-        // 2 Circular Concrete Culvert Pipes ("bhungla") underneath the asphalt road (no cement slab on road!)
-        const pipeLen = w + 0.44;
-        const pipeBoreMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.9 });
-        for (const pz of [-0.95, 0.95]) {
-          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, pipeLen, 12), bridgeDeckMat);
-          pipe.rotation.z = Math.PI / 2;
-          pipe.position.set(0, -0.52, pz);
-          bridgeGroup.add(pipe);
+        // Main horizontal bridge slab (underneath the lifted road ribbon)
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.24, deckLen), bridgeDeckMat);
+        deck.position.y = -0.14;
+        deck.castShadow = true;
+        deck.receiveShadow = true;
+        bridgeGroup.add(deck);
 
-          const bore = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, pipeLen + 0.03, 10), pipeBoreMat);
-          bore.rotation.z = Math.PI / 2;
-          bore.position.set(0, -0.52, pz);
-          bridgeGroup.add(bore);
+        // Sloped approach ramps on both ends tucking cleanly into road surface (zero floating gap)
+        const drop = deckTopY - roadY + 0.18;
+        const rampAngle = Math.atan2(drop, rampLen);
+        const rampHyp = Math.hypot(rampLen, drop);
+        for (const dir of [-1, 1]) {
+          const ramp = new THREE.Mesh(new THREE.BoxGeometry(w, 0.2, rampHyp), bridgeDeckMat);
+          ramp.position.set(0, -0.14 - drop * 0.5, dir * (deckLen * 0.5 + rampLen * 0.5 - 0.1));
+          ramp.rotation.x = dir * rampAngle;
+          ramp.castShadow = true;
+          bridgeGroup.add(ramp);
         }
 
-        // Low side railings strictly on outer edges (asphalt road & yellow line stay 100% clean)
-        for (const rx of [-w * 0.5 - 0.08, w * 0.5 + 0.08]) {
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.32, deckLen), railMat);
-          rail.position.set(rx, 0.12, 0);
+        // Side railings (clear of the road lanes)
+        for (const rx of [-w * 0.48, w * 0.48]) {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, deckLen), railMat);
+          rail.position.set(rx, 0.16, 0);
           bridgeGroup.add(rail);
         }
 
+        // Side support piers down into riverbed (outer edges so they never block road)
+        for (const pz of [-1.9, 1.9]) {
+          for (const px of [-w * 0.42, w * 0.42]) {
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.7, 0.32), railMat);
+            pillar.position.set(px, -0.95, pz);
+            bridgeGroup.add(pillar);
+          }
+        }
+
         group.add(bridgeGroup);
-        bridgeCooldown = isNH ? 18 : 14;
+        bridgeCooldown = isNH ? 24 : 18;
       }
     }
   };
@@ -534,57 +515,6 @@ export function createRoadsAndNature(scene) {
     group.add(stripe);
     addBridgesForCurve(curve, true);
   });
-
-  // Highway Streetlamps along NH-51 (2 instanced draw calls total, blooms at night/sunset)
-  const lampPts = [];
-  nhCurves.forEach((curve) => {
-    const count = Math.max(8, Math.floor(curve.getLength() / 22));
-    for (let i = 1; i < count; i++) {
-      const t = i / count;
-      const pt = curve.getPointAt(t);
-      const tan = curve.getTangentAt(t);
-      const hLen = Math.hypot(tan.x, tan.z) || 1;
-      const side = i % 2 === 0 ? 1 : -1;
-      const lx = pt.x + (-tan.z / hLen) * 1.45 * side;
-      const lz = pt.z + (tan.x / hLen) * 1.45 * side;
-      const ly = Math.max(0.2, getBankTerrainHeight(lx, lz)) + sampleBridgeLift(lx, lz);
-      if (ly > 0.25) {
-        lampPts.push({ x: lx, y: ly, z: lz, yaw: Math.atan2(tan.x, tan.z) + (side > 0 ? Math.PI / 2 : -Math.PI / 2) });
-      }
-    }
-  });
-  const lampBulbMat = new THREE.MeshStandardMaterial({
-    color: '#fef3c7',
-    emissive: '#fbbf24',
-    emissiveIntensity: 0.25,
-    roughness: 0.2,
-  });
-  if (lampPts.length > 0) {
-    const poleGeo = new THREE.CylinderGeometry(0.035, 0.05, 1.55, 6);
-    poleGeo.translate(0, 0.775, 0);
-    const poleMat = new THREE.MeshStandardMaterial({
-      color: '#475569',
-      roughness: 0.45,
-      metalness: 0.7,
-    });
-    const bulbGeo = new THREE.BoxGeometry(0.22, 0.06, 0.12);
-    bulbGeo.translate(0.14, 1.56, 0);
-
-    const poleInst = new THREE.InstancedMesh(poleGeo, poleMat, lampPts.length);
-    const bulbInst = new THREE.InstancedMesh(bulbGeo, lampBulbMat, lampPts.length);
-    const lampDummy = new THREE.Object3D();
-    lampPts.forEach((lp, idx) => {
-      lampDummy.position.set(lp.x, lp.y, lp.z);
-      lampDummy.rotation.set(0, lp.yaw, 0);
-      lampDummy.scale.setScalar(1);
-      lampDummy.updateMatrix();
-      poleInst.setMatrixAt(idx, lampDummy.matrix);
-      bulbInst.setMatrixAt(idx, lampDummy.matrix);
-    });
-    poleInst.instanceMatrix.needsUpdate = true;
-    bulbInst.instanceMatrix.needsUpdate = true;
-    group.add(poleInst, bulbInst);
-  }
 
   DISTRICT_ROADS.forEach((pts) => {
     const { mesh, curve } = buildTerrainRibbon(pts, 0.72, 0.08, shMat, 65, 'road');
@@ -1157,9 +1087,6 @@ export function createRoadsAndNature(scene) {
       for (let bi = 0; bi < bikeEntries.length; bi += 4) {
         bikeEntries[bi].inst.instanceMatrix.needsUpdate = true;
       }
-    },
-    setTimeOfDay(mode) {
-      lampBulbMat.emissiveIntensity = mode === 'night' ? 2.6 : mode === 'sunset' ? 1.5 : 0.15;
     },
   };
 }

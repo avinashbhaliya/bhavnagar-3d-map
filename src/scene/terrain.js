@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { getRiverFlowAt, isOnRoadOrRiver } from './placementCheck.js';
-import { getTerrainPBR } from './pbrTextures.js';
 
 function clamp(v, min = 0, max = 1) {
   return Math.min(max, Math.max(min, v));
@@ -221,10 +220,7 @@ export function createTerrain(scene) {
   scene.add(new THREE.Mesh(skyGeo, skyMat));
 
   // 2. Terrain Mesh (1040 x 980 to include surrounding districts & across-gulf coast at 1.4x)
-  const isMobileTerrain =
-    typeof window !== 'undefined' &&
-    (window.innerWidth < 768 || /Mobi|Android/i.test(navigator.userAgent || ''));
-  const segs = isMobileTerrain ? 150 : 240;
+  const segs = 260;
   const geo = new THREE.PlaneGeometry(1040, 980, segs, segs);
   geo.rotateX(-Math.PI / 2);
   geo.translate(36, 0, 12);
@@ -280,12 +276,8 @@ export function createTerrain(scene) {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
 
-  const terrainPBR = getTerrainPBR();
   const terrainMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    normalMap: terrainPBR.normalMap,
-    normalScale: new THREE.Vector2(0.55, 0.55),
-    roughnessMap: terrainPBR.roughnessMap,
     roughness: 0.92,
     metalness: 0.02,
   });
@@ -296,9 +288,6 @@ export function createTerrain(scene) {
   // Seamless outer mainland Gujarat extensions (North & West behind Ahmedabad, Botad, Amreli)
   const outerLandMat = new THREE.MeshStandardMaterial({
     color: '#b8b49c',
-    normalMap: terrainPBR.normalMap,
-    normalScale: new THREE.Vector2(0.45, 0.45),
-    roughnessMap: terrainPBR.roughnessMap,
     roughness: 0.95,
     metalness: 0.0,
   });
@@ -376,7 +365,7 @@ export function createTerrain(scene) {
         sea *= mix(1.0, 0.25, uNight);
         vec3 c = mix(sea, sky, fresnel * 0.62);
         c += vec3(1.0, 0.9, 0.7) * pow(max(dot(r, uSun), 0.0), 140.0) * (2.2 * (1.0 - uNight * 0.8));
-        gl_FragColor = vec4(c, 0.86);
+        gl_FragColor = vec4(c, 0.88);
       }
     `,
   });
@@ -438,15 +427,15 @@ export function createTerrain(scene) {
   lakeGeo.rotateX(-Math.PI / 2);
   const lakeMat = new THREE.MeshStandardMaterial({
     color: '#25799e',
-    roughness: 0.14,
-    metalness: 0.28,
+    roughness: 0.18,
+    metalness: 0.25,
   });
   const lake = new THREE.Mesh(lakeGeo, lakeMat);
   lake.position.set(84, 1.35, -54.6);
   scene.add(lake);
 
   // 5. Instanced Regional Trees (scattered across plains)
-  const treeCount = isMobileTerrain ? 500 : 900;
+  const treeCount = 900;
   const trunkGeo = new THREE.CylinderGeometry(0.14, 0.22, 1.2, 6);
   trunkGeo.translate(0, 0.6, 0);
   const crownGeo = new THREE.ConeGeometry(0.85, 1.8, 7);
