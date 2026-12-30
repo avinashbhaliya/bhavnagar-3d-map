@@ -536,6 +536,7 @@ export function createDriveVehicle(scene) {
   let dynamicObstacles = [];
   let trafficObstacles = [];
   let animalObstacles = [];
+  let peopleHitHandler = null;
 
   return {
     setStaticObstacles(list) {
@@ -549,6 +550,9 @@ export function createDriveVehicle(scene) {
     },
     setAnimalObstacles(list) {
       animalObstacles = Array.isArray(list) ? list : [];
+    },
+    setPeopleHitHandler(fn) {
+      peopleHitHandler = typeof fn === 'function' ? fn : null;
     },
     start(vehicle = 'car', startX = 144.15, startZ = 11.24, startYaw = -0.08, camera = null, controls = null) {
       state.active = true;
@@ -980,6 +984,13 @@ export function createDriveVehicle(scene) {
           const d = Math.sqrt(d2) || 0.001;
           clampedX += (dx / d) * (minD - d);
           resolvedZ += (dz / d) * (minD - d);
+        }
+      }
+      if (!isPerson && peopleHitHandler && Math.abs(state.speed) > 1.2) {
+        const vx = Math.sin(state.yaw) * state.speed;
+        const vz = Math.cos(state.yaw) * state.speed;
+        if (peopleHitHandler(clampedX, resolvedZ, vx, vz, state.speed, playerRadius)) {
+          walkAudio.playCrash(Math.min(1.0, Math.abs(state.speed) / 10));
         }
       }
       if (collided) {

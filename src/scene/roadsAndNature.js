@@ -444,62 +444,56 @@ export function createRoadsAndNature(scene) {
     let bridgeCooldown = 0;
     const bridgeDeckMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.72 });
     const railMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.65 });
-    for (let s = 0; s <= steps; s++) {
+    for (let s = 1; s < steps; s++) {
       if (bridgeCooldown > 0) {
         bridgeCooldown--;
         continue;
       }
       const ptOnRoad = curve.getPointAt(s / steps);
-      if (isNearRiver(ptOnRoad.x, ptOnRoad.z, 2.0)) {
+      const dCurr = getRiverFlowAt(ptOnRoad.x, ptOnRoad.z).dist;
+      if (dCurr < 1.65) {
+        const ptPrev = curve.getPointAt((s - 1) / steps);
+        const ptNext = curve.getPointAt((s + 1) / steps);
+        const dPrev = getRiverFlowAt(ptPrev.x, ptPrev.z).dist;
+        const dNext = getRiverFlowAt(ptNext.x, ptNext.z).dist;
+        if (dCurr > dPrev || dCurr > dNext) continue;
+
         const tan = curve.getTangentAt(s / steps);
-        const bankY = Math.max(0.4, getBankTerrainHeight(ptOnRoad.x, ptOnRoad.z));
-        const w = isNH ? 2.15 : 1.45;
-        const deckLen = 5.4;
-        const rampLen = 2.8;
-        const deckTopY = bankY + 0.56;
-        const roadY = bankY + (isNH ? 0.28 : 0.23);
+        const roadTopY =
+          Math.max(0.18, getBankTerrainHeight(ptOnRoad.x, ptOnRoad.z)) +
+          sampleBridgeLift(ptOnRoad.x, ptOnRoad.z) +
+          (isNH ? 0.09 : 0.08);
+        const w = isNH ? 2.42 : 1.52;
+        const deckLen = 4.2;
 
         const bridgeGroup = new THREE.Group();
-        bridgeGroup.position.set(ptOnRoad.x, deckTopY, ptOnRoad.z);
+        bridgeGroup.position.set(ptOnRoad.x, roadTopY, ptOnRoad.z);
         bridgeGroup.rotation.y = Math.atan2(tan.x, tan.z);
 
-        // Main horizontal bridge slab (underneath the lifted road ribbon)
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.24, deckLen), bridgeDeckMat);
-        deck.position.y = -0.14;
-        deck.castShadow = true;
-        deck.receiveShadow = true;
-        bridgeGroup.add(deck);
+        // 2 Circular Concrete Culvert Pipes ("bhungla") underneath the asphalt road (no cement slab on road!)
+        const pipeLen = w + 0.44;
+        const pipeBoreMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.9 });
+        for (const pz of [-0.95, 0.95]) {
+          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, pipeLen, 12), bridgeDeckMat);
+          pipe.rotation.z = Math.PI / 2;
+          pipe.position.set(0, -0.52, pz);
+          bridgeGroup.add(pipe);
 
-        // Sloped approach ramps on both ends tucking cleanly into road surface (zero floating gap)
-        const drop = deckTopY - roadY + 0.18;
-        const rampAngle = Math.atan2(drop, rampLen);
-        const rampHyp = Math.hypot(rampLen, drop);
-        for (const dir of [-1, 1]) {
-          const ramp = new THREE.Mesh(new THREE.BoxGeometry(w, 0.2, rampHyp), bridgeDeckMat);
-          ramp.position.set(0, -0.14 - drop * 0.5, dir * (deckLen * 0.5 + rampLen * 0.5 - 0.1));
-          ramp.rotation.x = dir * rampAngle;
-          ramp.castShadow = true;
-          bridgeGroup.add(ramp);
+          const bore = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, pipeLen + 0.03, 10), pipeBoreMat);
+          bore.rotation.z = Math.PI / 2;
+          bore.position.set(0, -0.52, pz);
+          bridgeGroup.add(bore);
         }
 
-        // Side railings (clear of the road lanes)
-        for (const rx of [-w * 0.48, w * 0.48]) {
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, deckLen), railMat);
-          rail.position.set(rx, 0.16, 0);
+        // Low side railings strictly on outer edges (asphalt road & yellow line stay 100% clean)
+        for (const rx of [-w * 0.5 - 0.08, w * 0.5 + 0.08]) {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.32, deckLen), railMat);
+          rail.position.set(rx, 0.12, 0);
           bridgeGroup.add(rail);
         }
 
-        // Side support piers down into riverbed (outer edges so they never block road)
-        for (const pz of [-1.9, 1.9]) {
-          for (const px of [-w * 0.42, w * 0.42]) {
-            const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.7, 0.32), railMat);
-            pillar.position.set(px, -0.95, pz);
-            bridgeGroup.add(pillar);
-          }
-        }
-
         group.add(bridgeGroup);
-        bridgeCooldown = isNH ? 24 : 18;
+        bridgeCooldown = isNH ? 18 : 14;
       }
     }
   };

@@ -146,10 +146,83 @@ export function createPeople(scene) {
   const dummy = new THREE.Object3D();
   let obstacles = [];
 
-  const updateSet = (set, time) => {
+  const launchPerson = (p, vx, vz, speed, hitX, hitZ) => {
+    const dx = p.x - hitX;
+    const dz = p.z - hitZ;
+    const d = Math.hypot(dx, dz) || 1;
+    const spd = Math.max(4, Math.abs(speed));
+    const vLen = Math.hypot(vx, vz) || 1;
+    const dirX = (dx / d) * 0.55 + (vx / vLen) * 0.45;
+    const dirZ = (dz / d) * 0.55 + (vz / vLen) * 0.45;
+    const nLen = Math.hypot(dirX, dirZ) || 1;
+    const launchH = Math.min(30, Math.max(10, spd * 1.75));
+    p.knocked = true;
+    p.kx = p.x;
+    p.kz = p.z;
+    p.ky = 0.05;
+    p.kvx = (dirX / nLen) * launchH;
+    p.kvz = (dirZ / nLen) * launchH;
+    p.kvy = Math.min(15, Math.max(6.2, spd * 0.78));
+    p.kTime = 0;
+    p.kCooldown = 3.6;
+    p.kYaw = Math.atan2(p.kvx, p.kvz);
+  };
+
+  const updateSet = (set, time, dt, trafficColliders) => {
     const { list, isFemale, torsos, lowers, heads, hairs, backHairs, leftLegs, rightLegs, leftArms, rightArms } = set;
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
+      if (p.kCooldown > 0) p.kCooldown = Math.max(0, p.kCooldown - dt);
+
+      if (p.knocked) {
+        p.kTime += dt;
+        p.kx += p.kvx * dt;
+        p.kz += p.kvz * dt;
+        p.kvy -= 22.0 * dt;
+        p.ky += p.kvy * dt;
+        if (p.ky <= 0) {
+          if (p.kTime < 1.3 && Math.abs(p.kvy) > 2.4) {
+            p.kvy = -p.kvy * 0.36;
+            p.kvx *= 0.56;
+            p.kvz *= 0.56;
+            p.ky = 0.01;
+          } else {
+            p.ky = 0;
+            p.kvx *= 0.86;
+            p.kvz *= 0.86;
+          }
+        }
+        if (p.kTime > 3.2) {
+          p.knocked = false;
+        }
+        p.x = p.kx;
+        p.z = p.kz;
+        const groundY = Math.max(0.25, getTerrainHeight(p.kx, p.kz)) + getRoadSurfaceOffset(p.kx, p.kz);
+        const py = groundY + p.ky;
+        const sc = p.scale;
+        const spin = p.ky > 0.08 ? p.kTime * 8.5 : Math.PI * 0.48;
+        const yaw = p.kYaw || 0;
+        const cosY = Math.cos(yaw);
+        const sinY = Math.sin(yaw);
+
+        const setRag = (inst, ox, oy, oz, rx = spin, rz = spin * 0.4) => {
+          dummy.position.set(p.kx + ox * sc, py + oy * sc, p.kz + oz * sc);
+          dummy.rotation.set(rx, yaw, rz);
+          dummy.scale.setScalar(sc);
+          dummy.updateMatrix();
+          inst.setMatrixAt(i, dummy.matrix);
+        };
+        setRag(torsos, 0, 0.72, 0);
+        setRag(lowers, -sinY * 0.12, 0.55, -cosY * 0.12);
+        setRag(heads, sinY * 0.18, 0.92, cosY * 0.18);
+        setRag(hairs, sinY * 0.18, 0.94, cosY * 0.18);
+        if (backHairs) setRag(backHairs, sinY * 0.1, 0.86, cosY * 0.1);
+        setRag(leftLegs, cosY * 0.12, 0.35, -sinY * 0.12, spin + 0.6);
+        setRag(rightLegs, -cosY * 0.12, 0.35, sinY * 0.12, spin - 0.6);
+        setRag(leftArms, cosY * 0.24, 0.76, -sinY * 0.24, spin - 0.9);
+        setRag(rightArms, -cosY * 0.24, 0.76, sinY * 0.24, spin + 0.9);
+        continue;
+      }
       const t = time * p.speed + p.phase;
       let px = p.baseX + Math.sin(t) * p.rx;
       let pz = p.baseZ + (p.isGhat ? Math.sin(t) * p.rz : Math.cos(t * 0.85) * p.rz);
@@ -181,6 +254,23 @@ export function createPeople(scene) {
         Math.max(0.25, getTerrainHeight(px, pz)) +
         roadOff +
         getShatrunjayaSurfaceOffset(px, pz);
+      p.x = px;
+      p.z = pz;
+
+      if (trafficColliders && p.kCooldown <= 0 && !inWater) {
+        for (let c = 0; c < trafficColliders.length; c++) {
+          const tc = trafficColliders[c];
+          const hr = (tc.r || 0.55) + 0.25;
+          const dx = px - tc.x;
+          const dz = pz - tc.z;
+          if (dx * dx + dz * dz < hr * hr) {
+            const ty = tc.yaw || 0;
+            launchPerson(p, Math.sin(ty), Math.cos(ty), 11, tc.x, tc.z);
+            break;
+          }
+        }
+        if (p.knocked) continue;
+      }
       const stride = Math.sin(t * 8.5) * 0.4;
       const bob = Math.abs(Math.sin(t * 8.5)) * 0.035;
       const sc = p.scale;
@@ -341,9 +431,28 @@ export function createPeople(scene) {
     setObstacles(list) {
       obstacles = Array.isArray(list) ? list : [];
     },
-    update(time) {
-      updateSet(maleSet, time);
-      updateSet(femaleSet, time);
+    hitByVehicle(vx, vz, speed, hitX, hitZ, hitRadius = 0.85) {
+      let hit = false;
+      const checkList = (list) => {
+        for (let i = 0; i < list.length; i++) {
+          const p = list[i];
+          if (p.kCooldown > 0) continue;
+          const dx = p.x - hitX;
+          const dz = p.z - hitZ;
+          const minD = hitRadius + 0.35;
+          if (dx * dx + dz * dz < minD * minD) {
+            launchPerson(p, vx, vz, speed, hitX, hitZ);
+            hit = true;
+          }
+        }
+      };
+      checkList(maleSet.list);
+      checkList(femaleSet.list);
+      return hit;
+    },
+    update(time, dt = 0.016, trafficColliders = null) {
+      updateSet(maleSet, time, dt, trafficColliders);
+      updateSet(femaleSet, time, dt, trafficColliders);
     },
   };
 }

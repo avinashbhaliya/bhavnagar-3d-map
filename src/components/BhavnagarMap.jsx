@@ -174,6 +174,7 @@ export default function BhavnagarMap({
     driveSystem.setStaticObstacles(allStaticObstacles);
     driveSystem.setTrafficObstacles(roadsAndNature.trafficColliders || []);
     driveSystem.setAnimalObstacles(landmarks.animalColliders || []);
+    driveSystem.setPeopleHitHandler((x, z, vx, vz, spd, r) => people.hitByVehicle(vx, vz, spd, x, z, r));
     people.setObstacles(allStaticObstacles);
 
     sceneSystemsRef.current = { scene, camera, controls, renderer, hemi, sun, terrain, landmarks, roadsAndNature, helicopter, driveSystem };
@@ -369,7 +370,7 @@ export default function BhavnagarMap({
       }
       landmarks.update(elapsed);
       roadsAndNature.update(elapsed);
-      people.update(elapsed);
+      people.update(elapsed, dt, roadsAndNature.trafficColliders);
 
       if (helicopter.isFlying()) {
         const info = helicopter.update(dt, elapsed, camera, controls);
